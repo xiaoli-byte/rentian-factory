@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="1367.482mm" height="460mm" viewBox="0 0 1367.482 460">
+<!-- Bldg 26 3F gowning / air shower: A1 cleanroom staff entry -->
+<g id="Title" data-name="99 说明 Notes" inkscape:groupmode="layer" inkscape:label="99 说明 Notes">
+<text x="60" y="34" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="18" font-weight="bold" fill="#1d2422" text-anchor="start">26栋3F 更衣 / 风淋：A1 无尘车间人员入口  ·  1:10（图上 1 mm = 实际 10 mm）</text>
+<text x="60" y="56" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="11" font-weight="normal" fill="#5b6662" text-anchor="start">Bldg 26 3F gowning / air shower: A1 cleanroom staff entry · scale 1:10 (1 mm = 10 mm real) · 从更衣区往北看 · View north inside the gowning room</text>
+</g>
+<g id="Ref" data-name="00 参考：墙、门、地面、吊顶（锁定）Reference – lock" inkscape:groupmode="layer" inkscape:label="00 参考：墙、门、地面、吊顶（锁定）Reference – lock">
+<text x="60" y="93.2" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="16.1" font-weight="bold" fill="#1d2422" text-anchor="start">更衣区北面（风淋室入口）  Gowning room, north face (air-shower entry)</text>
+<rect x="60" y="110" width="23" height="300" fill="#eceeed" stroke="#9aa3a8" stroke-width="0.84"/>
+<rect x="83" y="110" width="140" height="300" fill="#eceeed" stroke="#9aa3a8" stroke-width="0.84"/>
+<rect x="83" y="195" width="140" height="215" fill="#d5dde3" stroke="#5f6e7a" stroke-width="1.4"/>
+<text x="153" y="210.4" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="10.5" font-weight="normal" fill="#3a4046" text-anchor="middle">风淋室 Air shower</text>
+<rect x="223" y="110" width="272" height="300" fill="#eceeed" stroke="#9aa3a8" stroke-width="0.84"/>
+<text x="228.6" y="128.2" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="10.5" font-weight="normal" fill="#5f6e7a" text-anchor="start">后退 1.80 m · recessed</text>
+<rect x="445" y="230" width="50" height="180" fill="#cfd4d2"/>
+<polygon points="445,230 445,238.4 453.4,230 445,230" fill="#b5bcb9"/>
+<polygon points="445,246.8 445,255.2 470.2,230 461.8,230" fill="#b5bcb9"/>
+<polygon points="445,263.6 445,272 487,230 478.6,230" fill="#b5bcb9"/>
+<polygon points="495,230.4 445,280.4 445,288.8 495,238.8" fill="#b5bcb9"/>
+<polygon points="495,247.2 445,297.2 445,305.6 495,255.6" fill="#b5bcb9"/>
+<polygon points="495,264 445,314 445,322.4 495,272.4" fill="#b5bcb9"/>
+<polygon points="495,280.8 445,330.8 445,339.2 495,289.2" fill="#b5bcb9"/>
+<polygon points="495,297.6 445,347.6 445,356 495,306" fill="#b5bcb9"/>
+<polygon points="495,314.4 445,364.4 445,372.8 495,322.8" fill="#b5bcb9"/>
+<polygon points="495,331.2 445,381.2 445,389.6 495,339.6" fill="#b5bcb9"/>
+<polygon points="495,348 445,398 445,406.4 495,356.4" fill="#b5bcb9"/>
+<polygon points="495,364.8 449.8,410 458.2,410 495,373.2" fill="#b5bcb9"/>
+<polygon points="495,381.6 466.6,410 475,410 495,390" fill="#b5bcb9"/>
+<polygon points="495,398.4 483.4,410 491.8,410 495,406.8" fill="#b5bcb9"/>
+<text x="470" y="320" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="11.2" font-weight="bold" fill="#3a4046" text-anchor="middle">更衣柜</text>
+<text x="470" y="334" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="9.8" font-weight="normal" fill="#3a4046" text-anchor="middle">Lockers</text>
+<polyline points="83,110 83,410" fill="none" stroke="#5f6e7a" stroke-width="1.12" stroke-dasharray="8.4 5.6"/>
+<polyline points="223,110 223,410" fill="none" stroke="#5f6e7a" stroke-width="1.12" stroke-dasharray="8.4 5.6"/>
+<rect x="115" y="210" width="79" height="200" fill="#ffffff" stroke="#3a4046" stroke-width="1.68"/>
+<text x="154.5" y="300" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="22.4" font-weight="bold" fill="#1d2422" text-anchor="middle">A1</text>
+<text x="154.5" y="318.2" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="10.5" font-weight="normal" fill="#3a4046" text-anchor="middle">风淋室门（进）</text>
+<text x="154.5" y="332.2" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="10.5" font-weight="normal" fill="#3a4046" text-anchor="middle">790 × 2000</text>
+<polyline points="46,410 509,410" fill="none" stroke="#1f2326" stroke-width="3.5"/>
+<polyline points="60,110 495,110" fill="none" stroke="#5f6e7a" stroke-width="1.68" stroke-dasharray="16.8 8.4"/>
+<text x="495" y="104.4" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="10.5" font-weight="normal" fill="#5f6e7a" text-anchor="end">吊顶 3.0 m</text>
+<text x="895" y="93.2" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="16.1" font-weight="bold" fill="#1d2422" text-anchor="start">南楼梯门（楼梯一侧）  South stair door (stair side)</text>
+<rect x="895" y="110" width="220" height="300" fill="#eceeed" stroke="#9aa3a8" stroke-width="0.84"/>
+<rect x="925" y="200" width="150" height="210" fill="#ffffff" stroke="#3a4046" stroke-width="1.68"/>
+<polyline points="1000,200 1000,410" fill="none" stroke="#3a4046" stroke-width="0.84"/>
+<text x="1000" y="294.5" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="22.4" font-weight="bold" fill="#1d2422" text-anchor="middle">A1e</text>
+<text x="1000" y="312.7" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="10.5" font-weight="normal" fill="#3a4046" text-anchor="middle">逃生门（只出不进）</text>
+<text x="1000" y="326.7" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="10.5" font-weight="normal" fill="#3a4046" text-anchor="middle">1500 × 2100</text>
+<polyline points="881,410 1129,410" fill="none" stroke="#1f2326" stroke-width="3.5"/>
+</g>
+<g id="Items" data-name="01 展示区：屏幕（蓝）/ 印刷（橙）Display areas – screens blue, prints orange" inkscape:groupmode="layer" inkscape:label="01 展示区：屏幕（蓝）/ 印刷（橙）Display areas – screens blue, prints orange">
+<rect x="90.5" y="153" width="128" height="32" fill="#2f6fd0" opacity="0.22"/>
+<rect x="90.5" y="153" width="128" height="32" fill="none" stroke="#2f6fd0" stroke-width="1.68"/>
+<text x="154.5" y="138.3" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="11.9" font-weight="bold" fill="#2f6fd0" text-anchor="middle">A1-S1</text>
+<text x="154.5" y="148.8" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="7.7" font-weight="normal" fill="#1d2422" text-anchor="middle">1280×320 · 底 2250</text>
+<rect x="253" y="215.8" width="57" height="98.4" fill="#2f6fd0" opacity="0.22"/>
+<rect x="253" y="215.8" width="57" height="98.4" fill="none" stroke="#2f6fd0" stroke-width="1.68"/>
+<rect x="254.75" y="217.45" width="53.5" height="95.1" fill="none" stroke="#2f6fd0" stroke-width="0.84" stroke-dasharray="5.6 4.2"/>
+<text x="281.5" y="262.9" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="13.3" font-weight="bold" fill="#2f6fd0" text-anchor="middle">A1-S2</text>
+<text x="281.5" y="278.3" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="5.964" font-weight="normal" fill="#1d2422" text-anchor="middle">570×985 · 底 958</text>
+<rect x="335" y="220.5" width="64.4" height="89.1" fill="#e07b1a" opacity="0.22"/>
+<rect x="335" y="220.5" width="64.4" height="89.1" fill="none" stroke="#e07b1a" stroke-width="1.68"/>
+<text x="367.2" y="262.95" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="13.3" font-weight="bold" fill="#e07b1a" text-anchor="middle">A1-P4</text>
+<text x="367.2" y="278.35" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="6.307" font-weight="normal" fill="#1d2422" text-anchor="middle">644×891 · 底 1004</text>
+<rect x="89" y="260" width="20" height="30" fill="#e07b1a" opacity="0.22"/>
+<rect x="89" y="260" width="20" height="30" fill="none" stroke="#e07b1a" stroke-width="1.68"/>
+<text x="99" y="245.3" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="11.9" font-weight="bold" fill="#e07b1a" text-anchor="middle">A1-P5</text>
+<text x="99" y="255.8" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="7.7" font-weight="normal" fill="#1d2422" text-anchor="middle">200×300 · 底 1200</text>
+<rect x="941.5" y="245.2" width="42" height="29.7" fill="#e07b1a" opacity="0.22"/>
+<rect x="941.5" y="245.2" width="42" height="29.7" fill="none" stroke="#e07b1a" stroke-width="1.68"/>
+<text x="962.5" y="230.5" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="11.9" font-weight="bold" fill="#e07b1a" text-anchor="middle">A1e-P6</text>
+<text x="962.5" y="241" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="7.7" font-weight="normal" fill="#1d2422" text-anchor="middle">420×297 · 底 1351</text>
+</g>
+<g id="Dims" data-name="02 尺寸（mm）Dimensions" inkscape:groupmode="layer" inkscape:label="02 尺寸（mm）Dimensions">
+<polyline points="60,440.8 495,440.8" fill="none" stroke="#5f6e7a" stroke-width="0.84"/>
+<polyline points="60,433.8 60,447.8" fill="none" stroke="#5f6e7a" stroke-width="1.12"/>
+<polyline points="89,433.8 89,447.8" fill="none" stroke="#5f6e7a" stroke-width="1.12"/>
+<text x="74.5" y="435.9" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="8.68" font-weight="normal" fill="#3a4046" text-anchor="middle">290</text>
+<polyline points="90.5,433.8 90.5,447.8" fill="none" stroke="#5f6e7a" stroke-width="1.12"/>
+<polyline points="109,433.8 109,447.8" fill="none" stroke="#5f6e7a" stroke-width="1.12"/>
+<polyline points="115,433.8 115,447.8" fill="none" stroke="#5f6e7a" stroke-width="1.12"/>
+<polyline points="194,433.8 194,447.8" fill="none" stroke="#5f6e7a" stroke-width="1.12"/>
+<text x="154.5" y="435.9" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="8.68" font-weight="normal" fill="#3a4046" text-anchor="middle">790</text>
+<polyline points="218.5,433.8 218.5,447.8" fill="none" stroke="#5f6e7a" stroke-width="1.12"/>
+<text x="206.25" y="435.9" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="8.68" font-weight="normal" fill="#3a4046" text-anchor="middle">245</text>
+<polyline points="253,433.8 253,447.8" fill="none" stroke="#5f6e7a" stroke-width="1.12"/>
+<text x="235.75" y="435.9" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="8.68" font-weight="normal" fill="#3a4046" text-anchor="middle">345</text>
+<polyline points="310,433.8 310,447.8" fill="none" stroke="#5f6e7a" stroke-width="1.12"/>
+<text x="281.5" y="435.9" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="8.68" font-weight="normal" fill="#3a4046" text-anchor="middle">570</text>
+<polyline points="335,433.8 335,447.8" fill="none" stroke="#5f6e7a" stroke-width="1.12"/>
+<text x="322.5" y="435.9" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="8.68" font-weight="normal" fill="#3a4046" text-anchor="middle">250</text>
+<polyline points="399.4,433.8 399.4,447.8" fill="none" stroke="#5f6e7a" stroke-width="1.12"/>
+<text x="367.2" y="435.9" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="8.68" font-weight="normal" fill="#3a4046" text-anchor="middle">644</text>
+<polyline points="495,433.8 495,447.8" fill="none" stroke="#5f6e7a" stroke-width="1.12"/>
+<text x="447.2" y="435.9" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="8.68" font-weight="normal" fill="#3a4046" text-anchor="middle">956</text>
+<polyline points="895,440.8 1115,440.8" fill="none" stroke="#5f6e7a" stroke-width="0.84"/>
+<polyline points="895,433.8 895,447.8" fill="none" stroke="#5f6e7a" stroke-width="1.12"/>
+<polyline points="925,433.8 925,447.8" fill="none" stroke="#5f6e7a" stroke-width="1.12"/>
+<text x="910" y="435.9" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="8.68" font-weight="normal" fill="#3a4046" text-anchor="middle">300</text>
+<polyline points="941.5,433.8 941.5,447.8" fill="none" stroke="#5f6e7a" stroke-width="1.12"/>
+<polyline points="983.5,433.8 983.5,447.8" fill="none" stroke="#5f6e7a" stroke-width="1.12"/>
+<text x="962.5" y="435.9" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="8.68" font-weight="normal" fill="#3a4046" text-anchor="middle">420</text>
+<polyline points="1075,433.8 1075,447.8" fill="none" stroke="#5f6e7a" stroke-width="1.12"/>
+<text x="1029.25" y="435.9" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="8.68" font-weight="normal" fill="#3a4046" text-anchor="middle">915</text>
+<polyline points="1115,433.8 1115,447.8" fill="none" stroke="#5f6e7a" stroke-width="1.12"/>
+<text x="1095" y="435.9" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="8.68" font-weight="normal" fill="#3a4046" text-anchor="middle">400</text>
+</g>
+</svg>

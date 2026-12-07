@@ -1,0 +1,883 @@
+<title>稔田楼上各层</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* 版式：同 26栋注塑车间页的布置图板——顶部图签，中间满宽三维舞台（四层切换、可漫游），下面是各层说明和平面图；地面颜色 = 部门，同平面图 */
+:root {
+  --bg: #eef2f0;
+  --surface: #ffffff;
+  --ink: #1c2321;
+  --ink-2: #57625e;
+  --line: #d3dbd8;
+  --accent: #2f7d5c;          /* 环氧地坪绿 */
+  --accent-ink: #ffffff;
+  --alert: #c8372d;           /* 待确认 / 移位 */
+  --alert-bg: #fbe9e7;
+  --stage-top: #dfe7e4;
+  --stage-bot: #c9d3cf;
+  --chip: #e4eae8;
+  --d-prod: #c4e4be; --d-clean: #c8e4d5; --d-qc: #f7e49c; --d-pe: #dac8ee; --d-pmc: #b2ded8; --d-buy: #f2ccda;
+  --d-reg: #e4d2ba; --d-hr: #f2beb8; --d-pub: #d6d8da;   /* 部门色同 make_floor_plans.py，是模型地面的实物色，深浅主题不变 */
+  --f-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --f-mono: "IBM Plex Mono", Consolas, "SFMono-Regular", monospace;
+  --t-1: 0.8rem; --t-2: 0.9rem; --t-3: 1rem; --t-4: 1.2rem; --t-5: 1.6rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111614; --surface: #19201d; --ink: #e4ebe8; --ink-2: #9aa7a2; --line: #2a3430;
+    --accent: #5fb98f; --accent-ink: #0d1411; --alert: #f07a6f; --alert-bg: #3a1f1c;
+    --stage-top: #1f2825; --stage-bot: #141a18; --chip: #232c29;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111614; --surface: #19201d; --ink: #e4ebe8; --ink-2: #9aa7a2; --line: #2a3430;
+  --accent: #5fb98f; --accent-ink: #0d1411; --alert: #f07a6f; --alert-bg: #3a1f1c;
+  --stage-top: #1f2825; --stage-bot: #141a18; --chip: #232c29;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: var(--t-3); line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 48px;
+}
+.wrap { max-width: 1280px; margin: 0 auto; display: grid; gap: 28px; }
+header.sheet {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 12px 24px; align-items: end;
+  border-bottom: 2px solid var(--ink); padding-bottom: 14px;
+}
+header h1 { margin: 0; font-size: var(--t-5); font-weight: 700; letter-spacing: 0.02em; text-wrap: balance; }
+header .sub { color: var(--ink-2); font-size: var(--t-2); }
+.tb { display: grid; grid-template-columns: repeat(3, minmax(0, auto)); gap: 2px 18px; font-size: var(--t-1); color: var(--ink-2); }
+.tb b { display: block; color: var(--ink); font-weight: 500; font-size: var(--t-2); }
+.pill { display: inline-block; padding: 1px 10px; border-radius: 999px; background: var(--alert-bg); color: var(--alert); font-weight: 700; }
+@media (max-width: 720px) { header.sheet { grid-template-columns: 1fr; } .tb { grid-template-columns: repeat(2, auto); } }
+
+/* 三维舞台 */
+.viewer { display: grid; gap: 10px; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.tabs, .views { display: flex; flex-wrap: wrap; gap: 6px; }
+.tools { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.modes { display: inline-flex; }
+.modes button { border-radius: 0; }
+.modes button:first-child { border-radius: 6px 0 0 6px; }
+.modes button:last-child { border-radius: 0 6px 6px 0; margin-left: -1px; }
+.modes button[aria-pressed="true"], .modes button:focus-visible { position: relative; z-index: 1; }
+[hidden] { display: none !important; }
+button {
+  font: inherit; font-size: var(--t-2); color: var(--ink); background: var(--chip); border: 1px solid var(--line);
+  border-radius: 6px; padding: 5px 12px; cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.tabs button { font-weight: 700; }
+#stage {
+  position: relative; height: min(72vh, 760px); min-height: 360px; border-radius: 8px; overflow: hidden;
+  background: linear-gradient(180deg, var(--stage-top), var(--stage-bot)); border: 1px solid var(--line); touch-action: none;
+}
+#stage canvas { display: block; width: 100%; height: 100%; }
+#loading {
+  position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-2); font-size: var(--t-2);
+  pointer-events: none;
+}
+.legend {
+  position: absolute; left: 12px; bottom: 12px; background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; font-size: var(--t-1);
+  display: grid; gap: 4px; max-width: calc(100% - 24px);
+}
+.legend .row { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.sw { display: inline-flex; align-items: center; gap: 6px; }
+.sw i { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
+.corner {
+  position: absolute; right: 12px; top: 10px; display: grid; justify-items: end; gap: 6px;
+  max-width: min(460px, calc(100% - 24px)); pointer-events: none;
+}
+.hint { font-size: var(--t-1); color: var(--ink-2); text-align: right; }
+/* 漫游：操作说明在右上角提示下面；手机上右下角摇杆（在图例上方） */
+.walk-help {
+  font-size: var(--t-1); line-height: 1.5; color: var(--ink); text-align: right; text-wrap: pretty;
+  background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px;
+}
+.walk-help kbd {
+  font-family: var(--f-mono); font-size: 0.95em; padding: 0 4px; border-radius: 3px;
+  background: var(--chip); border: 1px solid var(--line); color: var(--ink);
+}
+#stage.walking canvas { cursor: grab; }
+#stage.walking canvas:active { cursor: grabbing; }
+.joy {
+  position: absolute; right: 16px; bottom: 16px; width: 116px; height: 116px; border-radius: 50%; touch-action: none;
+  background: color-mix(in srgb, var(--surface) 45%, transparent); border: 2px solid color-mix(in srgb, var(--ink) 28%, transparent);
+}
+.knob {
+  position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%;
+  background: var(--accent); opacity: 0.92; box-shadow: 0 1px 4px rgb(0 0 0 / 0.25); pointer-events: none;
+}
+@media (max-width: 560px) { .hint { display: none; } #stage { height: 62vh; } }
+
+/* 内容区 */
+section { display: grid; gap: 12px; }
+section h2 { margin: 0; font-size: var(--t-4); display: flex; align-items: baseline; gap: 10px; }
+section h2 small { font-size: var(--t-1); color: var(--ink-2); font-weight: 400; font-family: var(--f-mono); letter-spacing: 0.04em; }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 28px; }
+.notes > div { min-width: 0; }
+.notes h3 { margin: 0 0 4px; font-size: var(--t-2); color: var(--ink-2); font-weight: 500; letter-spacing: 0.04em; }
+.notes ul, .notes ol { margin: 0; padding-left: 1.2em; font-size: var(--t-2); }
+.notes li { margin: 2px 0; }
+.num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.plan { background: #ffffff; border: 1px solid var(--line); border-radius: 6px; overflow-x: auto; }
+.plan img { display: block; width: 100%; min-width: 760px; max-width: none; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+figure { margin: 0; display: grid; gap: 4px; min-width: 0; }
+figure img { width: 100%; height: auto; border-radius: 4px; border: 1px solid var(--line); background: #ffffff; }
+.plans { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+figcaption { font-size: var(--t-1); color: var(--ink-2); }
+footer { font-size: var(--t-1); color: var(--ink-2); border-top: 1px solid var(--line); padding-top: 10px; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+/* 中英文：每段文字写两份（lang="zh" / lang="en"），按 <html data-lang> 只显示一份 */
+:root[data-lang="en"] body [lang="zh"], :root:not([data-lang="en"]) body [lang="en"] { display: none !important; }
+</style>
+
+<div class="wrap">
+  <header class="sheet">
+    <div>
+      <h1><span lang="zh">26栋 · 28栋 楼上各层（2F / 3F）</span><span lang="en">Bldg 26 · Bldg 28 upper floors (2F / 3F)</span></h1>
+      <div class="sub"><span lang="zh">三维模型（按装修公司实测平面布置图还原）：拖动旋转、滚轮或双指缩放、右键或双指平移；点「漫游」以人眼高度在楼层里走动</span><span lang="en">3D model reproduced from the contractor's surveyed layout plans: drag to rotate, scroll or pinch to zoom, right-drag or two-finger drag to pan; choose “Walk” to move through a floor at eye level</span></div>
+    </div>
+    <div class="tb">
+      <div><span lang="zh">楼层</span><span lang="en">Floors</span><b><span lang="zh">26栋、28栋 2F / 3F</span><span lang="en">Bldg 26, 28 · 2F / 3F</span></b></div>
+      <div><span lang="zh">每层可分配</span><span lang="en">Assignable per floor</span><b class="num">≈ 1,180–1,230 m²</b></div>
+      <div><span lang="zh">楼上需求 / 可分配</span><span lang="en">Upper floors: need / assignable</span><b class="num">4,650 / 4,817 m²</b></div>
+      <div><span lang="zh">依据</span><span lang="en">Basis</span><b><span lang="zh">装修公司实测平面布置图 V.1（2026-11-13）</span><span lang="en">Contractor's surveyed layout plans V.1 (2026-11-13)</span></b></div>
+      <div><span lang="zh">日期</span><span lang="en">Date</span><b class="num">2026-11-17</b></div>
+      <div><span lang="zh">状态</span><span lang="en">Status</span><b><span class="pill"><span lang="zh">按装修图还原，待确认</span><span lang="en">Reproduced from the contractor's plans, to be confirmed</span></span></b></div>
+    </div>
+  </header>
+
+  <div class="viewer">
+    <div class="bar">
+      <div class="tabs" id="tabs" role="group" aria-label="楼层 / Floors">
+        <button data-key="26-2F" aria-pressed="true"><span lang="zh">26栋 2F</span><span lang="en">Bldg 26 2F</span></button>
+        <button data-key="26-3F" aria-pressed="false"><span lang="zh">26栋 3F</span><span lang="en">Bldg 26 3F</span></button>
+        <button data-key="28-2F" aria-pressed="false"><span lang="zh">28栋 2F</span><span lang="en">Bldg 28 2F</span></button>
+        <button data-key="28-3F" aria-pressed="false"><span lang="zh">28栋 3F</span><span lang="en">Bldg 28 3F</span></button>
+      </div>
+      <div class="views" id="views" role="group" aria-label="视角 / Views"></div>
+      <div class="tools">
+        <div class="modes" role="group" aria-label="查看模式 / View mode">
+          <button id="mode-orbit" aria-pressed="true"><span lang="zh">环绕</span><span lang="en">Orbit</span></button>
+          <button id="mode-walk" aria-pressed="false"><span lang="zh">漫游</span><span lang="en">Walk</span></button>
+        </div>
+        <button id="btn-labels" aria-pressed="true"><span lang="zh">显示标注</span><span lang="en">Labels</span></button>
+        <div class="modes" role="group" aria-label="语言 / Language">
+          <button data-setlang="zh" aria-pressed="true">中文</button>
+          <button data-setlang="en" aria-pressed="false">EN</button>
+        </div>
+      </div>
+    </div>
+    <div id="stage">
+      <div id="loading">正在载入模型…</div>
+      <div class="corner">
+        <div class="hint"><span lang="zh">地面颜色 = 部门；地上细线框 = 地面划线区（不砌墙）；青色玻璃 = 玻璃隔断 / 内窗；房间名下是面积（按隔墙中心线算）</span><span lang="en">Floor colour = department; thin floor outline = floor-marked zone (no walls); teal glass = glazed partition / internal window; area under each room name (to wall centrelines)</span></div>
+        <div class="walk-help" id="walk-help" hidden></div>
+      </div>
+      <div class="joy" id="joy" hidden><div class="knob" id="knob"></div></div>
+      <div class="legend" id="legend">
+        <div class="row">
+          <span class="sw"><i style="background:var(--d-prod)"></i><span lang="zh">生产部</span><span lang="en">Production</span></span>
+          <span class="sw"><i style="background:var(--d-clean)"></i><span lang="zh">无尘车间</span><span lang="en">Cleanroom</span></span>
+          <span class="sw"><i style="background:var(--d-qc)"></i><span lang="zh">品质部</span><span lang="en">Quality</span></span>
+          <span class="sw"><i style="background:var(--d-pe)"></i><span lang="zh">PE部</span><span lang="en">PE</span></span>
+          <span class="sw"><i style="background:var(--d-pmc)"></i>PMC</span>
+          <span class="sw"><i style="background:var(--d-buy)"></i><span lang="zh">大货采购</span><span lang="en">Purchasing</span></span>
+          <span class="sw"><i style="background:var(--d-reg)"></i><span lang="zh">法规部</span><span lang="en">Regulatory</span></span>
+          <span class="sw"><i style="background:var(--d-hr)"></i><span lang="zh">人力资源部</span><span lang="en">HR</span></span>
+          <span class="sw"><i style="background:#b3cfed"></i><span lang="zh">装配式可拆装隔墙</span><span lang="en">Demountable modular partition</span></span>
+        </div>
+        <div class="row" style="color:var(--ink-2)"><span lang="zh">仓位颜色深一点，休息、会议浅一点；灰 = 走廊、楼梯、货梯、洗手间</span><span lang="en">Storage a shade darker, break and meeting rooms lighter; grey = corridor, stairs, lift, toilets</span></div>
+      </div>
+    </div>
+  </div>
+
+  <section>
+    <h2><span lang="zh">各层放了什么</span><span lang="en">What is on each floor</span> <small>FLOORS</small></h2>
+    <div class="notes">
+      <div>
+        <h3><span lang="zh">26栋 2F · 车间、车缝、裁切 / 绣花</span><span lang="en">Bldg 26 2F · Workshops, sewing, cutting / embroidery</span></h3>
+        <ul lang="zh">
+          <li>北半边：车间（中）263 m²（图上面积，下同），里面地面划出预留自动化产线 150 m²；东墙边一排小房间：治具房 32、模具区 37（装修图上误标成排废房）、排废房 16、冲磁房 20；排废房、冲磁房的隔墙做装配式可拆装（浅蓝色墙板）。</li>
+          <li>南半边：车缝车间 223、裁切 / 绣花车间 219（南墙东头吊装口卷闸门，高 3.4 m）；两间之间南头一跨图上没有墙，相通。</li>
+          <li>西侧：车间（西）228 和物料暂放（裁切）45，和走廊之间是地面划线；垂直输送机在西北楼梯南边。</li>
+          <li>图上没有画产线台、设备，所以模型里这一层没有产线。</li>
+        </ul>
+        <ul lang="en">
+          <li>North half: workshop (middle) 263 m² (drawing figures here and below), with a floor-marked automation reserve of 150 m² inside; a row of small rooms on the east wall: fixture room 32, mold area 37 (mislabelled 'exhaust room' on the contractor's drawing), exhaust room 16, magnetising room 20; the exhaust and magnetising rooms have demountable modular partitions (light-blue panels).</li>
+          <li>South half: sewing 223 and cutting / embroidery 219 (hoisting roller door, 3.4 m high, at the east end of the south wall); no wall between them in the southern bay, so they connect.</li>
+          <li>West side: workshop (west) 228 and material staging (cutting) 45, floor-marked against the corridor; the vertical conveyor is south of the NW stair.</li>
+          <li>The drawing shows no line benches or equipment, so this floor has no lines in the model.</li>
+        </ul>
+      </div>
+      <div>
+        <h3><span lang="zh">26栋 3F · 塑料包胶类组装 + 包装车间2</span><span lang="en">Bldg 26 3F · Plastic &amp; overmold assembly + Packaging 2</span></h3>
+        <ul lang="zh">
+          <li>塑料包胶类组装车间（无尘）分西、中两块：西 352（4 条线）、中 282（6 段线），中间主通道 74；西南角刷胶房 20。</li>
+          <li>人从南楼梯出来进更衣区 24，经双人双吹风淋室到主通道；东侧包装车间2 300（2 条包装台），东南角老化房 89，东北角治具房 32。</li>
+          <li>天车只在这一层和 28栋 2F：从垂直输送机出箱口沿主通道往南，到 10 条线的线头。</li>
+          <li>图上南楼梯东墙没画（原始平面图上有），楼梯间和更衣区之间是空的，要找装修公司确认。</li>
+        </ul>
+        <ul lang="en">
+          <li>Plastic &amp; overmold assembly (cleanroom) in two parts: west 352 (4 lines) and middle 282 (6 line sections), with a 74 m² main aisle between; glue room 20 in the SW corner.</li>
+          <li>Staff come from the south stair into the 24 m² gowning area and through the two-person air shower to the main aisle; packaging 2 (300, 2 packing benches) on the east side, burn-in room 89 in the SE corner, fixture room 32 in the NE corner.</li>
+          <li>Overhead carts only on this floor and Bldg 28 2F: from the vertical-conveyor outlet down the main aisle to the heads of the 10 lines.</li>
+          <li>The south stair's east wall is missing from the layout plan (it is on the existing-condition plan), leaving the stair open to gowning; to be confirmed with the contractor.</li>
+        </ul>
+      </div>
+      <div>
+        <h3><span lang="zh">28栋 2F · 塑料包胶类组装 + 包装车间</span><span lang="en">Bldg 28 2F · Plastic &amp; overmold assembly + Packaging</span></h3>
+        <ul lang="zh">
+          <li>图上标「塑料包胶类组装车间」684 m²（无尘，含主通道 72）：西侧 4 条线、中间 6 段线；需求表这一层原来是面膜组装车间，用途待确认。</li>
+          <li>西南角刷胶房 21、更衣区 24 和风淋室；东南角老化房 89；东侧包装车间 268（2 条包装台）；东北角治具房 31。</li>
+          <li>西墙中部吊装口 / 卷闸门（ly 25.9–30.0）。包装车间图上写 268，按墙算约 290，待装修公司确认。</li>
+        </ul>
+        <ul lang="en">
+          <li>Labelled 'plastic &amp; overmold assembly' 684 m² (cleanroom, including the 72 m² main aisle): 4 lines on the west side and 6 line sections in the middle; the survey originally had facial-mask assembly on this floor, use to be confirmed.</li>
+          <li>Glue room 21, gowning 24 and air shower in the SW corner; burn-in room 89 in the SE corner; packaging 268 (2 packing benches) on the east side; fixture room 31 in the NE corner.</li>
+          <li>Hoisting roller door mid west wall (ly 25.9–30.0). Packaging is labelled 268 but measures about 290 to the walls; to be confirmed with the contractor.</li>
+        </ul>
+      </div>
+      <div>
+        <h3><span lang="zh">28栋 3F · 试产、实验室、办公</span><span lang="en">Bldg 28 3F · Pilot production, laboratory, offices</span></h3>
+        <ul lang="zh">
+          <li>东带从北往南：试产车间 316（不砌墙，对走廊、电梯厅敞开）、实验室 122、物料样品室 80，南头办公区 155（图上排了工位、会议室两间：接待会议室 24、生产 / 计划会议室 25）、前厅 25。</li>
+          <li>西带从北往南：试产物料暂放区 36、文控 / 法规 / 样品室 105、大货 / 人资资料室 44、培训室 / 活动室 53.6、接待室 26。东北角两间治具区改作验货房，约 32。</li>
+          <li>客户 / 第三方验货在东北角验货房（装修图上是两间治具区，墙、门不动，治具另找地方），从电梯厅往东走试产车间北头进门。试产车间装修图上对走廊、电梯厅的单线隔断和挡风帘不做；图上没画试产线。</li>
+        </ul>
+        <ul lang="en">
+          <li>East band, north to south: pilot production 316 (not walled, open to the corridor and lift lobby), laboratory 122, material samples 80, then the 155 m² open office (desks as drawn, two meeting rooms: visitor 24 and production / planning 25) and the 25 m² front lobby.</li>
+          <li>West band, north to south: pilot material staging 36, document control / regulatory / samples 105, purchasing / HR records 44, training / activity 53.6, reception room 26. The two fixture areas in the NE corner are used as the inspection room, about 32.</li>
+          <li>Customer / third-party inspection uses the NE-corner inspection room (two fixture areas on the drawing; walls and doors unchanged, fixtures go elsewhere), reached from the lift lobby across the north end of pilot production. The drawing's single-line partitions and air curtain around pilot production are left out. No pilot lines are drawn.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span lang="zh">模型怎么建的</span><span lang="en">How the model was built</span> <small>NOTES</small></h2>
+    <div class="notes">
+      <div>
+        <h3><span lang="zh">依据</span><span lang="en">Basis</span></h3>
+        <ul lang="zh">
+          <li>匠芯装饰《凯颜集团稔田厂区项目》V.1（2026-11-13）四张平面布置图：外形（26栋 27.05 × 50.07 m、28栋 26.69 × 49.07 m）、柱子、楼梯货梯卫生间、隔墙、门、产线台、办公桌椅都照图。</li>
+          <li>房间名照图，同名的加方位区分；面积按隔墙中心线算，比图上标的内净面积大 1–5 %。图上单线画的边界按地面划线处理，不砌墙。</li>
+          <li>不合格品区、成品待检 / FQC 区装修图上没有，按 11-16 品质反馈保留（地面红线划区），位置待品质确认。</li>
+        </ul>
+        <ul lang="en">
+          <li>The four layout plans of Jiangxin's 'Kaiyan Group Rentian site' V.1 (2026-11-13): shell (Bldg 26 27.05 × 50.07 m, Bldg 28 26.69 × 49.07 m), columns, stairs, lift, toilets, partitions, doors, line benches and office desks as drawn.</li>
+          <li>Room names as drawn, with a direction added where two share a name; areas to wall centrelines, 1–5 % above the net figures on the drawings. Boundaries drawn as single lines are treated as floor markings, not walls.</li>
+          <li>Nonconforming and FQC holding zones are not on the contractor's drawings; kept from the 16 Nov quality feedback (floor-marked), positions to be confirmed by Quality.</li>
+        </ul>
+      </div>
+      <div>
+        <h3><span lang="zh">是示意的</span><span lang="en">Indicative only</span></h3>
+        <ul lang="zh">
+          <li>隔墙 3 m 高、不封顶（方便看里面）；层内净高按 3.9 m；东西外墙按柱距各开一排窗。</li>
+          <li>1F 和厂区三维页里的楼外壳还是原来 27 × 50 m 的模型，没有按实测改；垂直输送机楼上按图上位置，和 1F 的井道差约 0.5 m。</li>
+        </ul>
+        <ul lang="en">
+          <li>Partitions are 3 m high and open at the top (so the inside is visible); clear height taken as 3.9 m; windows along the east and west walls per column bay.</li>
+          <li>1F and the building shells on the site page are still the earlier 27 × 50 m model, not yet re-laid to the survey; the vertical conveyor upstairs is where the drawings show it, about 0.5 m from the 1F shaft.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span lang="zh">平面图</span><span lang="en">Plans</span> <small>PLANS</small></h2>
+    <div class="plans">
+      <figure><img src="img/plan-26-2F.jpg" data-src-en="img/plan-26-2F-en.jpg" alt="26栋 2F 平面：车间、车缝、裁切 / 绣花" data-alt-en="Bldg 26 2F plan: workshops, sewing, cutting / embroidery" loading="lazy"><figcaption><span lang="zh">26栋 2F</span><span lang="en">Bldg 26 2F</span></figcaption></figure>
+      <figure><img src="img/plan-26-3F.jpg" data-src-en="img/plan-26-3F-en.jpg" alt="26栋 3F 平面：塑料包胶类组装、包装车间2" data-alt-en="Bldg 26 3F plan: plastic &amp; overmold assembly, packaging 2" loading="lazy"><figcaption><span lang="zh">26栋 3F</span><span lang="en">Bldg 26 3F</span></figcaption></figure>
+      <figure><img src="img/plan-28-2F.jpg" data-src-en="img/plan-28-2F-en.jpg" alt="28栋 2F 平面：塑料包胶类组装、包装车间" data-alt-en="Bldg 28 2F plan: plastic &amp; overmold assembly, packaging" loading="lazy"><figcaption><span lang="zh">28栋 2F</span><span lang="en">Bldg 28 2F</span></figcaption></figure>
+      <figure><img src="img/plan-28-3F.jpg" data-src-en="img/plan-28-3F-en.jpg" alt="28栋 3F 平面：试产、实验室、办公" data-alt-en="Bldg 28 3F plan: pilot production, laboratory, offices" loading="lazy"><figcaption><span lang="zh">28栋 3F</span><span lang="en">Bldg 28 3F</span></figcaption></figure>
+    </div>
+    <div class="plan"><img src="img/overview.jpg" data-src-en="img/overview-en.jpg" alt="两栋 1F 到 3F 的楼层分配总览，颜色表示部门" data-alt-en="Floor allocation of both buildings, 1F to 3F; colour = department" loading="lazy"></div>
+  </section>
+
+  <footer><span lang="zh">楼上各层按匠芯装饰实测平面布置图 V.1（2026-11-13）还原；1F 按仓储系统布局。和装修图对不上、拿不准的地方写在各层平面图的说明里，确认后再改。</span><span lang="en">Upper floors reproduced from Jiangxin's surveyed layout plans V.1 (2026-11-13); 1F follows the warehouse-system layout. Points that do not match or are unclear are listed in each floor plan's notes and will be revised once confirmed.</span></footer>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+// 模型坐标：Blender (x, y, z) 导出后是 three (x, z, -y)；楼内 lx 从西墙往东 = x 0–27，ly 从南墙往北 = z 0 到 −50，楼面 y = 0。
+// walk：漫游用。floor = 地面高度，room = 楼内范围（判断相机正下方在不在楼里），bound = 人能走到的范围（不出外墙），
+// seeds = 算碰撞盒时楼内的空地（走廊两头）。
+// 11-17 起楼上各层按装修公司实测布置图还原：两栋外形不一样（26栋 27.05 × 50.07，28栋 26.69 × 49.07），漫游起点放在各层的走廊 / 主通道上
+const W26 = { floor: 0, room: [0, -50.07, 27.05, 0], bound: [0.3, -49.77, 26.75, -0.3] };
+const W28 = { floor: 0, room: [0, -49.07, 26.69, 0], bound: [0.3, -48.77, 26.39, -0.3] };
+const AIR = {
+  "鸟瞰": { pos: [-16, 30, 14], tgt: [13.5, 0, -22] },
+  "东侧鸟瞰": { pos: [50, 30, -6], tgt: [13.5, 0, -26] },
+  "俯视": { pos: [13.5, 72, -24.9], tgt: [13.5, 0, -25] },
+};
+const eye = (x, ly, tx, tly) => ({ pos: [x, 1.65, -ly], tgt: [tx, 1.6, -tly] });
+const MODELS = {
+  "26-2F": { file: "model/26-2F.json", center: [13.5, 0, -25], shadow: 30, walk: { ...W26, seeds: [[7.7, -10.0], [7.7, -40.0]] }, views: { ...AIR,
+    "走廊": eye(7.7, 5.0, 7.7, 15.0), "车间": eye(15.0, 42.0, 15.0, 30.0), "车缝车间": eye(13.0, 23.5, 13.0, 10.0), "裁切/绣花": eye(22.0, 23.5, 22.0, 10.0) } },
+  "26-3F": { file: "model/26-3F.json", center: [13.5, 0, -25], shadow: 30, walk: { ...W26, seeds: [[10.24, -10.0], [10.24, -40.0]] }, views: { ...AIR,
+    "主通道": eye(10.24, 6.5, 10.24, 20.0), "组装车间": eye(4.6, 8.0, 4.6, 22.0), "包装车间": eye(20.0, 44.5, 22.0, 30.0),
+    "老化房": eye(19.5, 9.5, 24.0, 3.0), "电梯厅": eye(12.0, 44.6, 12.0, 38.0) } },
+  "28-2F": { file: "model/28-2F.json", center: [13.3, 0, -24.5], shadow: 30, walk: { ...W28, seeds: [[10.21, -10.0], [10.21, -40.0]] }, views: { ...AIR,
+    "组装车间": eye(14.3, 6.5, 14.3, 20.0), "西侧产线": eye(4.6, 7.6, 4.6, 22.0), "老化房": eye(19.5, 9.5, 24.0, 3.0),
+    "包装车间": eye(19.5, 44.0, 23.0, 30.0), "电梯厅": eye(17.0, 43.6, 4.0, 43.0) } },
+  "28-3F": { file: "model/28-3F.json", center: [13.3, 0, -24.5], shadow: 30, walk: { ...W28, seeds: [[7.6, -10.0], [7.6, -30.0]] }, views: { ...AIR,
+    "走廊": eye(7.6, 6.5, 7.6, 20.0), "办公区": eye(17.5, 13.0, 24.0, 4.0), "试产车间": eye(10.0, 41.5, 22.0, 30.0),
+    "实验室": eye(10.0, 22.0, 24.0, 22.0), "前厅": eye(11.5, 4.5, 11.5, 1.0) } },
+};
+
+const stage = document.getElementById("stage");
+const loadingEl = document.getElementById("loading");
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setClearColor(0x000000, 0);
+stage.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 600);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.minDistance = 0.5;
+controls.maxDistance = 160;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa39f, 1.9));
+const sun = new THREE.DirectionalLight(0xffffff, 2.4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.02;
+scene.add(sun, sun.target);
+
+const loader = new GLTFLoader();
+const groups = {};
+const labelMeshes = Object.fromEntries(Object.keys(MODELS).map((k) => [k, []]));
+let current = "26-2F";
+let showLabels = true;
+
+// ---------------- 中英文（用户 11-03：要中英双语）。静态文字写两份，这里管视角按钮、提示、三维标注（模型里每段字有中英两份，英文物体名「字_en_」开头）和平面图。
+// 默认中文；链接带 #en 或上次选了 English 就用英文。
+const VIEW_EN = { "车间": "Workshop", "车缝车间": "Sewing", "裁切/绣花": "Cutting / embroidery", "主通道": "Main aisle", "西侧产线": "West lines", "办公区": "Open office", "实验室": "Laboratory", "前厅": "Front lobby",
+  "鸟瞰": "Aerial", "东侧鸟瞰": "East aerial", "俯视": "Top", "走廊": "Corridor", "组装车间": "Assembly", "裁切车缝": "Cutting & sewing",
+  "电梯厅": "Lift lobby", "包装车间": "Packaging", "连廊": "Bridge", "面膜车间": "Mask assembly", "共用办公区": "Shared office", "验货房": "Inspection", "西带产线": "West-band lines", "老化房": "Burn-in",
+  "试产车间": "Pilot line" };
+let LANG = location.hash === "#en" ? "en" : "zh";
+try { if (localStorage.getItem("rt-lang") === "en") LANG = "en"; } catch (e) { /* 隐私模式读不了，用默认 */ }
+const L = (zh, en) => (LANG === "en" ? en : zh);
+
+// Artifact 的 CSP 不许 fetch data: 地址，GLTFLoader 读内嵌 buffer 会被拦。
+// 改为自己取 json、解出 base64，拼成 GLB 再 parse，全程只 fetch 同目录文件。
+async function fetchGlb(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  const gltf = await res.json();
+  const uri = gltf.buffers[0].uri;
+  const b64 = atob(uri.slice(uri.indexOf(",") + 1));
+  const bin = new Uint8Array(b64.length);
+  for (let i = 0; i < b64.length; i++) bin[i] = b64.charCodeAt(i);
+  delete gltf.buffers[0].uri;
+  const pad4 = (n) => (n + 3) & ~3;
+  const json = new TextEncoder().encode(JSON.stringify(gltf));
+  const jLen = pad4(json.length), bLen = pad4(bin.length);
+  const out = new Uint8Array(12 + 8 + jLen + 8 + bLen);
+  const dv = new DataView(out.buffer);
+  dv.setUint32(0, 0x46546c67, true); dv.setUint32(4, 2, true); dv.setUint32(8, out.length, true);
+  dv.setUint32(12, jLen, true); dv.setUint32(16, 0x4e4f534a, true);
+  out.fill(0x20, 20, 20 + jLen); out.set(json, 20);
+  dv.setUint32(20 + jLen, bLen, true); dv.setUint32(24 + jLen, 0x004e4942, true);
+  out.set(bin, 28 + jLen);
+  return out.buffer;
+}
+
+function load(key) {
+  if (groups[key]) return groups[key];
+  groups[key] = fetchGlb(MODELS[key].file).then((glb) => new Promise((resolve, reject) => {
+    loader.parse(glb, "", (g) => {
+      g.scene.traverse((o) => {
+        if (!o.isMesh) return;
+        const isLabel = /^字_/.test(o.name) || /^字_/.test(o.parent?.name || "");
+        if (isLabel) {
+          o.material.side = THREE.FrontSide;
+          o.userData.en = /^字_en_/.test(o.name) || /^字_en_/.test(o.parent?.name || "");
+          o.visible = showLabels && o.userData.en === (LANG === "en");
+          labelMeshes[key].push(o);
+          return;
+        }   // 字只从上面看得见，漫游时头顶的字不会反着显示
+        o.castShadow = true;
+        o.receiveShadow = true;
+        const m = o.material;
+        if (m && m.transparent) { m.depthWrite = false; o.castShadow = false; }
+      });
+      scene.add(g.scene);
+      resolve(g.scene);
+    }, reject);
+  })).catch((e) => { delete groups[key]; throw e; });
+  return groups[key];
+}
+
+function setSun(key) {
+  const [cx, , cz] = MODELS[key].center;
+  const s = MODELS[key].shadow;
+  sun.position.set(cx - 22, 40, cz + 30);
+  sun.target.position.set(cx, 0, cz);
+  const c = sun.shadow.camera;
+  c.left = -s; c.right = s; c.top = s; c.bottom = -s; c.near = 1; c.far = 120;
+  c.updateProjectionMatrix();
+}
+
+let tween = null;
+
+// ---------------- 漫游：人眼高度在楼里走，碰到机台、墙、柱子会挡住
+// ---- 碰撞盒（离线检查脚本按这两行注释截取，改动时保留）
+// 碰撞盒在载入模型后从网格现算，结果是 XZ 平面的 AABB [x0, z0, x1, z1]。
+// 每个三角形先裁到身体高度（离地 0.15–1.8 m），外包框画进 5 cm 栅格；合并的大网格按三角形拆开，不会出现盖住通道的大框。
+// 标签文字、地面和地坪标线（很薄的平面）不算；被围住的空腔（墙体、机台、柜子内部）填实，最后把栅格合并成矩形。
+const clamp = THREE.MathUtils.clamp;
+const R = 0.3;                                       // 人的半径
+function buildCollide(root, floorY, seeds = []) {
+  const C = 0.05, lo = floorY + 0.15, hi = floorY + 1.8;
+  root.updateMatrixWorld(true);
+  const rects = [];
+  let bx0 = Infinity, bz0 = Infinity, bx1 = -Infinity, bz1 = -Infinity;
+  const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const bb = new THREE.Box3();
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    if (/^字_/.test(o.name) || /^字_/.test(o.parent?.name || "")) return;
+    const g = o.geometry, pos = g.attributes.position, idx = g.index;
+    if (!g.boundingBox) g.computeBoundingBox();
+    bb.copy(g.boundingBox).applyMatrix4(o.matrixWorld);
+    if (bb.max.y - bb.min.y < 0.02 || bb.max.y < lo || bb.min.y > hi) return;
+    const n = idx ? idx.count : pos.count;
+    for (let i = 0; i + 2 < n; i += 3) {
+      for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(pos, idx ? idx.getX(i + k) : i + k).applyMatrix4(o.matrixWorld);
+      // 裁到 lo–hi：取段内的顶点和三条边与两个水平面的交点，求 XZ 外包框
+      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+      const add = (x, z) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); };
+      for (let k = 0; k < 3; k++) {
+        const a = v[k], b = v[(k + 1) % 3];
+        if (a.y >= lo && a.y <= hi) add(a.x, a.z);
+        for (const h of [lo, hi]) {
+          if ((a.y - h) * (b.y - h) < 0) { const t = (h - a.y) / (b.y - a.y); add(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t); }
+        }
+      }
+      if (x0 > x1) continue;
+      rects.push(x0, z0, x1, z1);
+      bx0 = Math.min(bx0, x0); bz0 = Math.min(bz0, z0); bx1 = Math.max(bx1, x1); bz1 = Math.max(bz1, z1);
+    }
+  });
+  if (!rects.length) return [];
+  // 栅格四周留 1 m 空白，从边上灌水：灌不到的空格就是被围住的空腔
+  const ox = Math.floor(bx0 / C) * C - 1, oz = Math.floor(bz0 / C) * C - 1;
+  const W = Math.ceil((bx1 - ox) / C) + 21, H = Math.ceil((bz1 - oz) / C) + 21;
+  const grid = new Uint8Array(W * H);              // 0 空、1 实、2 灌到的空、3 已并入矩形
+  for (let t = 0; t < rects.length; t += 4) {
+    const i0 = Math.floor((rects[t] - ox) / C), j0 = Math.floor((rects[t + 1] - oz) / C);
+    const i1 = Math.floor((rects[t + 2] - ox) / C), j1 = Math.floor((rects[t + 3] - oz) / C);
+    for (let j = j0; j <= j1; j++) grid.fill(1, j * W + i0, j * W + i1 + 1);
+  }
+  const stack = new Int32Array(W * H);
+  let sp = 0;
+  stack[sp++] = 0; grid[0] = 2;
+  // 楼上整层四面是墙和窗，从外面灌不进楼里：另从楼内空地（走廊）开始灌，否则整层会被当成空腔填实
+  for (const [sx, sz] of seeds) {
+    const c = Math.floor((sz - oz) / C) * W + Math.floor((sx - ox) / C);
+    if (c >= 0 && c < W * H && !grid[c]) { grid[c] = 2; stack[sp++] = c; }
+  }
+  while (sp) {
+    const c = stack[--sp], i = c % W;
+    if (i > 0 && !grid[c - 1]) { grid[c - 1] = 2; stack[sp++] = c - 1; }
+    if (i < W - 1 && !grid[c + 1]) { grid[c + 1] = 2; stack[sp++] = c + 1; }
+    if (c >= W && !grid[c - W]) { grid[c - W] = 2; stack[sp++] = c - W; }
+    if (c < W * (H - 1) && !grid[c + W]) { grid[c + W] = 2; stack[sp++] = c + W; }
+  }
+  // 合并成矩形：逐格找没用过的实格，先向右伸到头，再整行向下伸
+  const boxes = [];
+  for (let j = 0; j < H; j++) {
+    for (let i = 0; i < W; i++) {
+      if (grid[j * W + i] >= 2) continue;
+      let i1 = i;
+      while (i1 + 1 < W && grid[j * W + i1 + 1] < 2) i1++;
+      let j1 = j;
+      for (;;) {
+        if (j1 + 1 >= H) break;
+        let ok = true;
+        for (let k = i; k <= i1 && ok; k++) ok = grid[(j1 + 1) * W + k] < 2;
+        if (!ok) break;
+        j1++;
+      }
+      for (let jj = j; jj <= j1; jj++) grid.fill(3, jj * W + i, jj * W + i1 + 1);
+      boxes.push([ox + i * C, oz + j * C, ox + (i1 + 1) * C, oz + (j1 + 1) * C]);
+    }
+  }
+  return boxes;
+}
+function blocked(obs, x, z, r = R) {
+  for (const [x0, z0, x1, z1] of obs) {
+    const dx = x - clamp(x, x0, x1), dz = z - clamp(z, z0, z1);
+    if (dx * dx + dz * dz < r * r) return true;
+  }
+  return false;
+}
+// 把人（圆）推出碰撞盒，贴墙走时顺着墙滑；最后限制在 bound 里
+function resolve(p, obs, bound) {
+  for (let pass = 0; pass < 3; pass++) {
+    for (const [x0, z0, x1, z1] of obs) {
+      const cx = clamp(p.x, x0, x1), cz = clamp(p.z, z0, z1);
+      const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
+      if (d2 >= R * R) continue;
+      if (d2 > 1e-9) { const d = Math.sqrt(d2); p.x = cx + (dx / d) * R; p.z = cz + (dz / d) * R; }
+      else {                                         // 圆心已在盒子里：从最近的一边推出去
+        const l = p.x - x0, r = x1 - p.x, b = p.z - z0, t = z1 - p.z, m = Math.min(l, r, b, t);
+        if (m === l) p.x = x0 - R; else if (m === r) p.x = x1 + R; else if (m === b) p.z = z0 - R; else p.z = z1 + R;
+      }
+    }
+  }
+  p.x = clamp(p.x, bound[0], bound[2]);
+  p.z = clamp(p.z, bound[1], bound[3]);
+}
+// 传送点被挡时找空位：先沿视线往前找（最多 6 m），再一圈圈往外找（最多 8 m）；找到的空位离障碍多留 10 cm
+function freeSpot(obs, bound, x, z, yaw) {
+  const inB = (px, pz) => px >= bound[0] && px <= bound[2] && pz >= bound[1] && pz <= bound[3];
+  if (inB(x, z) && !blocked(obs, x, z)) return [x, z];
+  const ok = (px, pz) => inB(px, pz) && !blocked(obs, px, pz, R + 0.1);
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  for (let d = 0.1; d <= 6; d += 0.1) if (ok(x + fx * d, z + fz * d)) return [x + fx * d, z + fz * d];
+  for (let r = 0.2; r <= 8; r += 0.2) {
+    const n = Math.ceil(r * 20);
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+      if (ok(px, pz)) return [px, pz];
+    }
+  }
+  return [x, z];
+}
+// ---- 碰撞盒结束
+
+const EYE = 1.65;                                    // 视线高度 = 地面 + 1.65 m
+const coarse = window.matchMedia("(pointer: coarse)").matches;
+const HELP = () => coarse
+  ? L("右下角摇杆走动 · 拖动画面看四周 · 点人视视角直接传送 · 点鸟瞰、俯视回到环绕",
+      "Joystick (bottom right) to move · drag to look around · tap an eye-level view to jump there · Aerial or Top returns to orbit")
+  : L("<kbd>W</kbd> <kbd>S</kbd> 或 <kbd>↑</kbd> <kbd>↓</kbd> 前后走，<kbd>A</kbd> <kbd>D</kbd> 横移，<kbd>←</kbd> <kbd>→</kbd> 转向，按住 <kbd>Shift</kbd> 加速<br>"
+      + "拖动画面看四周 · 点人视视角直接传送 · 先点一下画面或把鼠标放在画面上，键盘才生效",
+      "<kbd>W</kbd> <kbd>S</kbd> or <kbd>↑</kbd> <kbd>↓</kbd> forward / back, <kbd>A</kbd> <kbd>D</kbd> sideways, <kbd>←</kbd> <kbd>→</kbd> turn, hold <kbd>Shift</kbd> to go faster<br>"
+      + "Drag to look around · click an eye-level view to jump there · click the scene or hover over it first so the keys work");
+let mode = "orbit";
+let OBS = [];                                        // 当前楼层的碰撞盒；换楼层载入期间为 null，暂停走动
+const collide = {};                                  // 各楼层的碰撞盒，第一次漫游时现算
+const st = { x: 0, z: 0, yaw: 0, pitch: 0 };         // 漫游位置（three 坐标）；yaw = 0 朝 −z，正值向左转
+const helpEl = document.getElementById("walk-help");
+const joyEl = document.getElementById("joy"), knob = document.getElementById("knob");
+helpEl.innerHTML = HELP();
+
+const isEye = (v) => v.pos[1] < 3;                   // 人眼高度的视角：走廊、各车间和房间
+const firstEye = (key) => Object.keys(MODELS[key].views).find((n) => isEye(MODELS[key].views[n]));
+const markView = (name) => document.querySelectorAll("#views button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === name)));
+function obsFor(key) {
+  return load(key).then((g) => (collide[key] ??= buildCollide(g, MODELS[key].walk.floor, MODELS[key].walk.seeds)));
+}
+// 传送到某个视角的位置，朝视角的方向；那里被挡就找最近的空位
+function walkTo(v) {
+  const dx = v.tgt[0] - v.pos[0], dz = v.tgt[2] - v.pos[2];
+  st.yaw = Math.atan2(-dx, -dz);
+  st.pitch = clamp(Math.atan2(v.tgt[1] - v.pos[1], Math.hypot(dx, dz)), -0.4, 0.4);
+  [st.x, st.z] = freeSpot(OBS || [], MODELS[current].walk.bound, v.pos[0], v.pos[2], st.yaw);
+}
+function applyFP() {
+  camera.position.set(st.x, MODELS[current].walk.floor + EYE, st.z);
+  camera.rotation.set(st.pitch, st.yaw, 0, "YXZ");
+}
+
+function setMode(m) {
+  if (m === mode) return;
+  if (m === "walk") { enterWalk(); return; }
+  // 切回环绕：相机不动，环绕中心放在视线前方 4 m（视线压到略低于水平，免得 OrbitControls 的俯仰限制扳动画面）
+  const p = Math.min(st.pitch, -0.02), c = Math.cos(p), cam = camera.position;
+  controls.target.set(cam.x - Math.sin(st.yaw) * c * 4, cam.y + Math.sin(p) * 4, cam.z - Math.cos(st.yaw) * c * 4);
+  mode = "orbit";
+  controls.enabled = true;
+  keys.clear(); drag = null; resetJoy();
+  controls.update();
+  ui();
+}
+let entering = false;
+async function enterWalk() {
+  if (entering) return;
+  entering = true;
+  const key = current;
+  try {
+    const obs = await obsFor(key);
+    if (key !== current || mode === "walk") return;
+    OBS = obs;
+    tween = null;
+    const w = MODELS[key].walk, p = camera.position, d = camera.getWorldDirection(new THREE.Vector3());
+    const [x0, z0, x1, z1] = w.room;
+    if (p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1 && !blocked(OBS, p.x, p.z)) {
+      // 相机正下方在楼里而且没被挡：就地落下，朝向不变（从高处落下时平视）
+      st.x = p.x; st.z = p.z;
+      st.yaw = Math.hypot(d.x, d.z) > 1e-4 ? Math.atan2(-d.x, -d.z) : 0;
+      st.pitch = p.y - w.floor > 4 ? 0 : clamp(Math.asin(clamp(d.y, -1, 1)), -0.4, 0.4);
+    } else {
+      const name = firstEye(key);                    // 否则从第一个人视视角（走廊南端）开始
+      walkTo(MODELS[key].views[name]);
+      markView(name);
+    }
+    mode = "walk";
+    controls.enabled = false;
+    ui();
+  } catch (e) {
+    console.error(e);
+  } finally {
+    entering = false;
+  }
+}
+function ui() {
+  document.getElementById("mode-orbit").setAttribute("aria-pressed", String(mode === "orbit"));
+  document.getElementById("mode-walk").setAttribute("aria-pressed", String(mode === "walk"));
+  stage.classList.toggle("walking", mode === "walk");
+  helpEl.hidden = mode !== "walk";
+  joyEl.hidden = !(coarse && mode === "walk");
+  placeJoy();
+}
+// 摇杆在右下角；图例伸到摇杆下面时（窄屏）把摇杆抬到图例上方
+function placeJoy() {
+  const lg = document.getElementById("legend");
+  const under = !lg.hidden && lg.offsetLeft + lg.offsetWidth > stage.clientWidth - 140;
+  joyEl.style.bottom = (under ? lg.offsetHeight + 24 : 16) + "px";
+}
+document.getElementById("mode-orbit").addEventListener("click", () => setMode("orbit"));
+document.getElementById("mode-walk").addEventListener("click", () => setMode("walk"));
+
+// 键盘：点过画面、或鼠标在画面上时才接管；接管时方向键、空格不滚动页面
+let active = false, hover = false;
+document.addEventListener("pointerdown", (e) => { active = stage.contains(e.target); });
+stage.addEventListener("pointerenter", () => { hover = true; });
+stage.addEventListener("pointerleave", () => { hover = false; });
+const keys = new Set();
+const NAV = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "PageUp", "PageDown"];
+window.addEventListener("keydown", (e) => {
+  if (mode !== "walk" || !(active || hover) || e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target.closest ? e.target : null;
+  if (t && t.closest("input, select, textarea, [contenteditable]")) return;
+  keys.add(e.code);
+  if (NAV.includes(e.code) && !(e.code === "Space" && t && t.closest("button"))) e.preventDefault();   // 焦点在按钮上时空格照常点按钮
+});
+window.addEventListener("keyup", (e) => keys.delete(e.code));
+window.addEventListener("blur", () => keys.clear());
+
+// 拖动画面看四周（OrbitControls 在漫游时停用）
+const cv = renderer.domElement;
+let drag = null;
+cv.addEventListener("pointerdown", (e) => {
+  if (mode !== "walk") return;
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener("pointermove", (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  st.yaw -= (e.clientX - drag.x) * 0.004;
+  st.pitch = clamp(st.pitch - (e.clientY - drag.y) * 0.004, -1.45, 1.45);
+  drag.x = e.clientX; drag.y = e.clientY;
+});
+const endDrag = (e) => { if (drag && e.pointerId === drag.id) drag = null; };
+cv.addEventListener("pointerup", endDrag);
+cv.addEventListener("pointercancel", endDrag);
+
+// 手机摇杆
+let joy = { x: 0, y: 0 }, joyId = null;
+function joyMove(e) {
+  const r = joyEl.getBoundingClientRect();
+  let dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2), dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
+  const m = Math.hypot(dx, dy);
+  if (m > 1) { dx /= m; dy /= m; }
+  joy = { x: dx, y: dy };
+  knob.style.transform = `translate(${dx * 34}px, ${dy * 34}px)`;
+}
+function resetJoy() { joyId = null; joy = { x: 0, y: 0 }; knob.style.transform = ""; }
+joyEl.addEventListener("pointerdown", (e) => { joyId = e.pointerId; joyEl.setPointerCapture(e.pointerId); joyMove(e); });
+joyEl.addEventListener("pointermove", (e) => { if (e.pointerId === joyId) joyMove(e); });
+joyEl.addEventListener("pointerup", (e) => { if (e.pointerId === joyId) resetJoy(); });
+joyEl.addEventListener("pointercancel", (e) => { if (e.pointerId === joyId) resetJoy(); });
+
+// 每帧移动：步行 3.2 m/s，Shift 三倍；分成不超过 10 cm 的小步碰撞，跑快了也穿不过薄墙
+function moveStep(dt) {
+  if (!OBS) return;
+  let f = 0, s = 0, turn = 0;
+  if (keys.has("KeyW") || keys.has("ArrowUp")) f += 1;
+  if (keys.has("KeyS") || keys.has("ArrowDown")) f -= 1;
+  if (keys.has("KeyD")) s += 1;
+  if (keys.has("KeyA")) s -= 1;
+  if (keys.has("ArrowLeft")) turn += 1;
+  if (keys.has("ArrowRight")) turn -= 1;
+  f -= joy.y; s += joy.x;
+  st.yaw += turn * 1.6 * dt;
+  const m = Math.hypot(f, s);
+  if (m < 0.05) return;
+  if (m > 1) { f /= m; s /= m; }
+  const dist = 3.2 * (keys.has("ShiftLeft") || keys.has("ShiftRight") ? 3 : 1) * dt;
+  const sy = Math.sin(st.yaw), cy = Math.cos(st.yaw);
+  const mx = (-sy * f + cy * s) * dist, mz = (-cy * f - sy * s) * dist;
+  const n = Math.max(1, Math.ceil(Math.hypot(mx, mz) / 0.1));
+  const bound = MODELS[current].walk.bound;
+  for (let i = 0; i < n; i++) { st.x += mx / n; st.z += mz / n; resolve(st, OBS, bound); }
+  const p = (MODELS[current].walk.portals || []).find((q) => st.x > q.rect[0] && st.x < q.rect[2] && st.z > q.rect[1] && st.z < q.rect[3]);
+  if (p) {                                           // 走到连廊另一头：换成对面楼的模型，位置、朝向接着用
+    arrive = { x: st.x + p.dx, z: st.z + p.dz };
+    show(p.to);
+  }
+}
+let arrive = null;                                   // 过连廊换楼时，到对面楼的落点
+
+function goView(key, name, instant) {
+  const v = MODELS[key].views[name];
+  if (mode === "walk") {
+    if (isEye(v)) { if (OBS) { walkTo(v); markView(name); } return; }   // 漫游中点人视视角：直接传送
+    setMode("orbit");                                // 点鸟瞰、俯视：切回环绕，再从当前位置飞过去
+  }
+  const from = { pos: camera.position.clone(), tgt: controls.target.clone() };
+  const to = { pos: new THREE.Vector3(...v.pos), tgt: new THREE.Vector3(...v.tgt) };
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (instant || reduce) { camera.position.copy(to.pos); controls.target.copy(to.tgt); controls.update(); return; }
+  tween = { from, to, t0: performance.now(), dur: 900 };
+  markView(name);
+}
+
+function buildViewButtons(key) {
+  const box = document.getElementById("views");
+  box.replaceChildren();
+  Object.keys(MODELS[key].views).forEach((name, i) => {
+    const b = document.createElement("button");
+    b.dataset.view = name;
+    b.textContent = LANG === "en" ? (VIEW_EN[name] ?? name) : name;
+    b.setAttribute("aria-pressed", String(i === 0));
+    b.addEventListener("click", () => goView(key, name));
+    box.appendChild(b);
+  });
+}
+
+async function show(key) {
+  current = key;
+  document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.key === key)));
+  buildViewButtons(key);
+  placeJoy();
+  if (mode === "walk") OBS = null;                   // 漫游中换楼层：等新楼层的碰撞盒算好再走
+  loadingEl.hidden = false;
+  loadingEl.textContent = L("正在载入模型…", "Loading model…");
+  try {
+    const g = await load(key);
+    for (const k of Object.keys(groups)) {
+      const gg = await groups[k];
+      gg.visible = k === key;
+    }
+    applyLabels();
+    setSun(key);
+    if (mode === "walk") {
+      const obs = await obsFor(key);
+      if (key !== current) return;
+      OBS = obs;                                     // 换上新楼层的碰撞盒，从它的第一个人视视角开始（过连廊来的就接着走）
+      if (arrive) {
+        [st.x, st.z] = freeSpot(OBS, MODELS[key].walk.bound, arrive.x, arrive.z, st.yaw);
+        arrive = null;
+        markView(null);
+      } else {
+        const name = firstEye(key);
+        walkTo(MODELS[key].views[name]);
+        markView(name);
+      }
+    } else {
+      goView(key, Object.keys(MODELS[key].views)[0], true);
+    }
+    loadingEl.hidden = true;
+  } catch (e) {
+    loadingEl.textContent = L("模型载入失败，请刷新页面重试", "The model failed to load; please refresh the page");
+    console.error(e);
+  }
+}
+
+function applyLabels() {
+  for (const k of Object.keys(labelMeshes)) labelMeshes[k].forEach((m) => { m.visible = showLabels && m.userData.en === (LANG === "en"); });
+}
+
+function setLang(l) {
+  LANG = l;
+  document.documentElement.dataset.lang = l;
+  document.documentElement.lang = l === "en" ? "en" : "zh-CN";
+  try { localStorage.setItem("rt-lang", l); } catch (e) { /* 存不了就只管这一次 */ }
+  document.querySelectorAll("[data-setlang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.setlang === l)));
+  document.querySelectorAll("img[data-src-en]").forEach((im) => {
+    im.dataset.srcZh ??= im.getAttribute("src");
+    im.dataset.altZh ??= im.getAttribute("alt") || "";
+    im.src = l === "en" ? im.dataset.srcEn : im.dataset.srcZh;
+    im.alt = l === "en" ? (im.dataset.altEn || "") : im.dataset.altZh;
+  });
+  document.querySelectorAll("#views button").forEach((b) => { b.textContent = l === "en" ? (VIEW_EN[b.dataset.view] ?? b.dataset.view) : b.dataset.view; });
+  helpEl.innerHTML = HELP();
+  if (!loadingEl.hidden) loadingEl.textContent = L("正在载入模型…", "Loading model…");
+  applyLabels();
+}
+document.querySelectorAll("[data-setlang]").forEach((b) => b.addEventListener("click", () => setLang(b.dataset.setlang)));
+document.getElementById("btn-labels").addEventListener("click", (e) => {
+  showLabels = !showLabels;
+  e.currentTarget.setAttribute("aria-pressed", String(showLabels));
+  applyLabels();
+});
+document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", () => show(b.dataset.key)));
+
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  placeJoy();
+}
+new ResizeObserver(resize).observe(stage);
+resize();
+
+const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+const clock = new THREE.Clock();
+renderer.setAnimationLoop((now) => {
+  const dt = Math.min(clock.getDelta(), 0.1);
+  if (mode === "walk") {
+    moveStep(dt);
+    applyFP();
+  } else {
+    if (tween) {
+      const t = Math.min(1, (now - tween.t0) / tween.dur), k = ease(t);
+      camera.position.lerpVectors(tween.from.pos, tween.to.pos, k);
+      controls.target.lerpVectors(tween.from.tgt, tween.to.tgt, k);
+      if (t >= 1) tween = null;
+    }
+    controls.update();
+  }
+  renderer.render(scene, camera);
+});
+controls.addEventListener("start", () => { tween = null; });
+
+setLang(LANG);
+show("26-2F");
+ui();
+</script>

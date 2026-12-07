@@ -1,0 +1,175 @@
+<title>稔田无人仓储演示</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* 版式：演示台——上方 3D 视窗为主，右侧（手机在下方）是流程、设备状态和实时数据；与「生产布局初稿」页同一套色板。
+   这是模板：运行 node 网页/demo-src/build.mjs，把 demo.ts（连同仓储系统的布局、仿真、三维场景代码）打包进来，写出 网页/无人仓储演示.html。 */
+:root {
+  --paper: #f2f3f1; --sheet: #ffffff; --ink: #1d2226; --ink-2: #5b6268; --line: #d6dadb; --chip: #e8ebeb;
+  --accent: #e84f5c; --info: #2f6fd0; --ok: #2b8f55; --warn: #c27a0e; --sky: #e6ecef; --hud: rgba(255,255,255,.86);
+  --f-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --f-mono: "IBM Plex Mono", Consolas, monospace;
+  --s-1: 0.75rem; --s-2: 0.875rem; --s-3: 1rem; --s-4: 1.25rem; --s-5: 1.6rem; --s-6: 2.3rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --paper: #121518; --sheet: #1a1f23; --ink: #e7eaec; --ink-2: #a1a9ae; --line: #2c3337;
+    --chip: #252b2f; --accent: #f0636f; --info: #6b9bea; --ok: #4cbb7c; --warn: #e2a440; --sky: #1c2328; --hud: rgba(26,31,35,.86); color-scheme: dark; }
+}
+:root[data-theme="dark"] { --paper: #121518; --sheet: #1a1f23; --ink: #e7eaec; --ink-2: #a1a9ae; --line: #2c3337;
+  --chip: #252b2f; --accent: #f0636f; --info: #6b9bea; --ok: #4cbb7c; --warn: #e2a440; --sky: #1c2328; --hud: rgba(26,31,35,.86); color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font-family: var(--f-body); font-size: var(--s-3); line-height: 1.65; }
+.wrap { max-width: 1360px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { margin: 0; line-height: 1.3; text-wrap: balance; }
+p { margin: 0; }
+.mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+header.top { padding-block: 24px 16px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px; align-items: end; }
+.kick { color: var(--ink-2); font-size: var(--s-2); letter-spacing: .08em; }
+.kick b { color: var(--accent); }
+h1 { font-size: clamp(1.7rem, 4.2vw, var(--s-6)); font-weight: 900; margin-top: 4px; }
+.lede { color: var(--ink-2); margin-top: 6px; max-width: 70ch; }
+.stamp { border: 2px solid var(--accent); color: var(--accent); padding: 5px 12px; font-weight: 700; transform: rotate(-3deg); white-space: nowrap; }
+
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; align-items: start; }
+.vp { position: relative; aspect-ratio: 16 / 10; max-width: 100%; background: var(--sky); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; touch-action: none; }
+.vp canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+.labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.lab { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); white-space: nowrap; font-size: var(--s-1); font-weight: 500; color: var(--ink);
+  background: var(--hud); border: 1px solid var(--line); padding: 1px 7px; border-radius: 3px; }
+.lab.big { font-size: var(--s-2); font-weight: 700; }
+.hud { position: absolute; left: 10px; top: 10px; display: flex; gap: 8px; align-items: baseline; background: var(--hud); border: 1px solid var(--line); border-radius: 4px; padding: 4px 10px; }
+.hud .clock { font-size: var(--s-4); font-weight: 500; }
+.hud .spd { color: var(--ink-2); font-size: var(--s-2); }
+.hint { position: absolute; right: 10px; bottom: 8px; font-size: var(--s-1); color: var(--ink-2); background: var(--hud); padding: 1px 8px; border-radius: 3px; }
+.ftag { position: absolute; left: 10px; bottom: 10px; max-width: calc(100% - 20px); background: var(--hud); border: 1px solid var(--accent); border-radius: 4px; padding: 6px 10px; font-size: var(--s-2); }
+.ftag b { color: var(--accent); }
+
+.panel { display: grid; gap: 14px; min-width: 0; }
+.panel h3 { font-size: var(--s-1); color: var(--ink-2); font-weight: 500; letter-spacing: .08em; margin-bottom: 6px; }
+.kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: var(--sheet); border: 1px solid var(--line); border-radius: 6px; }
+.kpis div { padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.kpis div:nth-child(odd) { border-right: 1px solid var(--line); }
+.kpis div:nth-last-child(-n+2) { border-bottom: 0; }
+.kpis span { display: block; font-size: var(--s-1); color: var(--ink-2); }
+.kpis b { font-family: var(--f-mono); font-variant-numeric: tabular-nums; font-size: var(--s-4); font-weight: 500; }
+.kpis em { font-style: normal; font-size: var(--s-1); color: var(--ink-2); margin-left: 4px; }
+.journey { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.journey li { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 4px 8px; border-radius: 4px; font-size: var(--s-2); }
+.journey li .n { font-family: var(--f-mono); color: var(--ink-2); font-size: var(--s-1); }
+.journey li .c { font-family: var(--f-mono); font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: var(--s-1); white-space: nowrap; }
+.journey li.now { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.journey li.now .n, .journey li.now b { color: var(--accent); }
+.journey li b { font-weight: 500; }
+.journey li.sep { border-top: 1px dashed var(--line); margin-top: 4px; padding-top: 8px; }
+.units { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.u { display: flex; justify-content: space-between; gap: 6px; padding: 3px 8px; border-radius: 4px; background: var(--sheet); border: 1px solid var(--line); border-left: 3px solid var(--line); font-size: var(--s-1); min-width: 0; }
+.u b { font-weight: 500; white-space: nowrap; }
+.u span { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.u.run { border-left-color: var(--info); }
+.u.ws { border-left-color: var(--ok); }
+.u.chg { border-left-color: var(--warn); }
+.log { list-style: none; margin: 0; padding: 0; font-size: var(--s-1); color: var(--ink-2); display: grid; gap: 2px; min-height: 7.5em; }
+.log time { font-family: var(--f-mono); color: var(--ink); margin-right: 6px; }
+
+.left { min-width: 0; }
+.bar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; padding-block: 10px 0; }
+.grp { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.grp > span { font-size: var(--s-1); color: var(--ink-2); margin-right: 2px; }
+button { font: inherit; font-size: var(--s-2); color: var(--ink); background: var(--sheet); border: 1px solid var(--line); border-radius: 4px; padding: 5px 11px; cursor: pointer; }
+button:hover { border-color: var(--ink-2); }
+button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; margin-left: auto; }
+button.primary.on { background: var(--sheet); color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.notes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding-block: 22px 8px; }
+.notes div { background: var(--sheet); border: 1px solid var(--line); padding: 14px 16px; border-radius: 6px; }
+.notes b { display: block; margin-bottom: 4px; }
+.notes p { color: var(--ink-2); font-size: var(--s-2); }
+.notes .caveat { background: transparent; border-style: dashed; }
+footer { padding-block: 26px 36px; color: var(--ink-2); font-size: var(--s-1); }
+
+@media (max-width: 980px) {
+  .stage { grid-template-columns: minmax(0, 1fr); }
+  .panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .notes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  header.top { grid-template-columns: minmax(0, 1fr); }
+  .stamp { justify-self: start; }
+  .vp { aspect-ratio: 4 / 5; }
+  .panel, .notes { grid-template-columns: minmax(0, 1fr); }
+  button.primary { margin-left: 0; }
+  .hint { display: none; }
+}
+</style>
+
+<header class="wrap top">
+  <div>
+    <div class="kick"><b>凯颜集团</b> · 稔田厂区 · 生产规划</div>
+    <h1>无人仓储运行演示</h1>
+    <p class="lede">26栋科孚注塑车间 16 台注塑机自动取件、逐模视觉检测、自动装箱；满箱由 AMR 经连廊送到 28栋，机器人自动上架。生产要料时，机器人把箱子送到西北角工作站，人只在工作站拣选备料、经货梯送上楼，空箱再由 AMR 送回注塑机。</p>
+  </div>
+  <div class="stamp">演示 · 示意</div>
+</header>
+
+<main class="wrap">
+  <section class="stage">
+    <div class="left">
+    <div class="vp" id="vp">
+      <div class="labels" id="labels"></div>
+      <div class="hud"><span class="clock mono" id="clock">08:00</span><span class="spd mono" id="spdTag">3 倍速</span></div>
+      <div class="ftag" id="ftag" hidden></div>
+      <div class="hint">拖动旋转 · 右键平移 · 滚轮缩放</div>
+    </div>
+    <div class="bar">
+      <div class="grp"><button id="play" type="button">暂停</button></div>
+      <div class="grp" role="group" aria-label="倍速"><span>倍速</span><button type="button" data-spd="1">1×</button><button type="button" data-spd="3" class="on">3×</button><button type="button" data-spd="10">10×</button></div>
+      <div class="grp" role="group" aria-label="视角"><span>视角</span><button type="button" data-view="all" class="on">全景</button><button type="button" data-view="inj">注塑车间</button><button type="button" data-view="link">连廊</button><button type="button" data-view="rack">库区</button><button type="button" data-view="ws">工作站</button><button type="button" data-view="rooms">仓库功能区</button></div>
+      <button id="follow" type="button" class="primary">跟随一箱产品</button>
+    </div>
+    </div>
+    <aside class="panel">
+      <div>
+        <h3>今日（模拟）</h3>
+        <div class="kpis">
+          <div><span>入库</span><b id="kIn">0</b><em>箱</em></div>
+          <div><span>出库</span><b id="kOut">0</b><em>箱</em></div>
+          <div><span>库存</span><b id="kInv">0</b><em id="kInvP">0%</em></div>
+          <div><span>拣选备料</span><b id="kPick">0</b><em>箱次</em></div>
+        </div>
+      </div>
+      <div>
+        <h3>一箱产品的路线</h3>
+        <ol class="journey" id="journey"></ol>
+      </div>
+      <div>
+        <h3>设备状态</h3>
+        <div class="units" id="units"></div>
+      </div>
+      <div>
+        <h3>动态</h3>
+        <ul class="log" id="log"></ul>
+      </div>
+    </aside>
+  </section>
+
+  <section class="notes">
+    <div><b>每台注塑机自带检测和装箱</b><p>机械手取件放到输送线，每一模都拍照检测，不良品自动剔除，合格品计数装箱，满箱放到机台边的缓存架等 AMR。机台按消防图结构排：29 台分三排（东墙一排 13 台、两条通道之间 12 台、西墙 4 台；现有 11 台，其余是要买和以后再买的），全部让开柱子；模仓、修模间在西侧紧挨西北卷帘门。</p></div>
+    <div><b>AMR 走单向环线</b><p>AMR 在 28栋南侧排队充电，排第一的领任务，经连廊从北墙进 26栋：参观通道往南沿机台取箱，物流通道往北回程，再出来送到 28栋入库口，顺路带空箱回来。连廊两头的门在 AMR 到达时自动开。</p></div>
+    <div><b>人不进库区</b><p>28栋货架 7 排 × 26 列 × 8 层，柱子占掉的几列不放箱，共 2,816 个箱位，机器人上架、取箱，把生产要的料送到西北工作站。人在工作站拣选备料，备料区紧挨货梯；拣空的箱子回空箱架，再由 AMR 带回注塑机。</p></div>
+    <div class="caveat"><b>演示说明</b><p>与仓储管理系统用同一套布局和调度仿真。26栋 = 厂区模型的 1栋（靠大门），28栋 = 2栋；两栋结构都按 1幢消防图，28栋没有消防图，按同结构假设。仓库功能间按 10-29 需求表面积排。节拍、每箱模数、机器人速度和型号都是示意。</p></div>
+  </section>
+</main>
+
+<footer class="wrap">凯颜集团 · 稔田厂区 · 无人仓储运行演示 · 2026-10-29 · 数据均为模拟，不代表实际产能。</footer>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+               "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+<script type="module">
+/*__BUNDLE__*/
+</script>

@@ -1,0 +1,605 @@
+<title>稔田厂区搬迁布局</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* 版式：方案汇报图板——图签式页头，按「依据 → 流线 → 26栋 → 28栋 → 连廊 → 设备 → 待确认」顺序，图为主、文字为辅。
+   模板：python -X utf8 模型/export_layout_page_v2.py 注入设备清单、功能区面积和图片，写出 网页/生产布局v2.html
+   中英双语（11-03）：默认中文；URL 带 #en 或 localStorage["rt-lang"] 为 en 时显示英文。静态文字中英各写一份
+   （lang="zh" / lang="en"），表格数据由导出脚本注入中英两份；英文术语见 模型/i18n_en.py、模型/i18n_layout_en.py。 */
+:root {
+  --paper: #f3f4f2; --sheet: #ffffff; --ink: #1f2427; --ink-2: #5a6166; --line: #d5d9db;
+  --panel: #383e42; --panel-ink: #f2f3f3; --accent: #e84f5c; --chip: #e7eaeb;
+  --raw: #d69614; --prod: #e84f5c; --ship: #28965a; --empty: #2f6fd0; --pick: #8a5cc7;
+  --f-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --f-mono: "IBM Plex Mono", Consolas, monospace;
+  --s-1: 0.75rem; --s-2: 0.875rem; --s-3: 1rem; --s-4: 1.25rem; --s-5: 1.7rem; --s-6: 2.4rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --paper: #14171a; --sheet: #1b1f22; --ink: #e8ebec; --ink-2: #a3abb0; --line: #2e3438;
+    --panel: #2a3034; --panel-ink: #eef0f1; --accent: #f0636f; --chip: #262c30; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --paper: #14171a; --sheet: #1b1f22; --ink: #e8ebec; --ink-2: #a3abb0; --line: #2e3438;
+  --panel: #2a3034; --panel-ink: #eef0f1; --accent: #f0636f; --chip: #262c30; color-scheme: dark; }
+:root[data-lang="en"] body [lang="zh"], :root:not([data-lang="en"]) body [lang="en"] { display: none !important; }
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font-family: var(--f-body); font-size: var(--s-3); line-height: 1.7; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-inline: 16px; }
+h1, h2, h3 { margin: 0; line-height: 1.3; text-wrap: balance; }
+p { margin: 0; }
+.mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+header.top { padding-block: 28px 18px; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "txt lang" "txt stamp";
+  grid-template-rows: auto minmax(0, 1fr); gap: 20px; align-items: end; }
+header.top > .txt { grid-area: txt; }
+.kick { color: var(--ink-2); font-size: var(--s-2); letter-spacing: 0.08em; }
+.kick b { color: var(--accent); }
+h1 { font-size: clamp(1.8rem, 4.6vw, var(--s-6)); font-weight: 900; margin-top: 6px; }
+.lede { color: var(--ink-2); margin-top: 8px; max-width: 64ch; }
+.stamp { grid-area: stamp; justify-self: end; border: 2px solid var(--accent); color: var(--accent); padding: 6px 14px; font-weight: 700; transform: rotate(-3deg); white-space: nowrap; }
+.langsw { grid-area: lang; justify-self: end; align-self: start; display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--sheet); }
+.langsw button { font: inherit; font-size: var(--s-1); line-height: 1.5; min-width: 3.4em; padding: 4px 10px; border: 0; background: transparent; color: var(--ink-2); cursor: pointer; }
+.langsw button + button { border-left: 1px solid var(--line); }
+.langsw button[aria-pressed="true"] { background: var(--ink); color: var(--paper); font-weight: 500; }
+.langsw button:hover:not([aria-pressed="true"]) { background: var(--chip); }
+nav.toc { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 10; background: color-mix(in srgb, var(--paper) 92%, transparent); border-bottom: 1px solid var(--line); backdrop-filter: blur(6px); }
+nav.toc .wrap { display: flex; gap: 4px; overflow-x: auto; padding-block: 8px; }
+nav.toc a { white-space: nowrap; color: var(--ink); text-decoration: none; padding: 4px 10px; border-radius: 4px; font-size: var(--s-2); }
+nav.toc a:hover { background: var(--chip); }
+nav.toc a span { color: var(--accent); font-family: var(--f-mono); font-size: var(--s-1); margin-right: 6px; }
+section { padding-block: 46px 6px; scroll-margin-top: 52px; }
+.head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; align-items: baseline; margin-bottom: 16px; }
+.no { font-family: var(--f-mono); font-size: var(--s-1); border: 1px solid var(--ink); padding: 2px 8px; justify-self: start; }
+.head h2 { font-size: var(--s-5); }
+.head p { grid-column: 2; color: var(--ink-2); max-width: 72ch; }
+.idea { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.idea div { background: var(--sheet); border: 1px solid var(--line); padding: 16px 18px; }
+.idea b { display: block; font-size: var(--s-4); margin-bottom: 4px; }
+.idea p { color: var(--ink-2); font-size: var(--s-2); }
+figure { margin: 0; }
+figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: #fff; cursor: zoom-in; }
+figcaption { font-size: var(--s-2); color: var(--ink-2); margin-top: 6px; }
+.two { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); gap: 18px; align-items: start; }
+.stack { display: grid; gap: 14px; }
+.steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; counter-reset: s; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 10px; background: var(--sheet); border: 1px solid var(--line); padding: 10px 12px; }
+.steps li::before { content: counter(s); font-family: var(--f-mono); color: var(--accent); font-weight: 500; }
+.steps b { display: block; }
+.steps span { color: var(--ink-2); font-size: var(--s-2); }
+.flows { display: grid; gap: 8px; margin-top: 12px; }
+.flows div { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr); gap: 10px; align-items: center; font-size: var(--s-2); }
+.flows i { display: block; height: 6px; border-radius: 3px; }
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--panel); color: var(--panel-ink); margin-bottom: 16px; }
+.facts div { padding: 12px 16px; border-right: 1px solid color-mix(in srgb, var(--panel-ink) 15%, transparent); }
+.facts div:last-child { border-right: 0; }
+.facts b { display: block; font-family: var(--f-mono); font-size: var(--s-4); font-weight: 500; }
+.facts span { font-size: var(--s-1); opacity: .8; }
+.note { font-size: var(--s-2); color: var(--ink-2); margin-top: 10px; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: var(--s-2); background: var(--sheet); }
+th, td { padding: 8px 12px; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { background: var(--chip); color: var(--ink-2); font-weight: 500; font-size: var(--s-1); letter-spacing: .04em; }
+td.n { text-align: right; font-family: var(--f-mono); white-space: nowrap; }
+tr.cat td { background: color-mix(in srgb, var(--chip) 60%, transparent); font-weight: 700; }
+.check { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.card { background: var(--sheet); border: 1px solid var(--line); padding: 16px 18px; }
+.card h3 { font-size: var(--s-3); margin-bottom: 8px; }
+.card h3 small { color: var(--accent); font-weight: 500; margin-left: 6px; }
+.card ol, .card ul { margin: 0; padding-left: 1.2em; }
+.card li { margin-bottom: 6px; }
+.card li em { font-style: normal; color: var(--ink-2); font-size: var(--s-2); }
+.card.boss { border-top: 4px solid var(--accent); }
+.card.old { border-top: 4px solid var(--ink-2); }
+.card.new { border-top: 4px solid var(--accent); }
+.tag { display: inline-block; padding: 0 7px; border-radius: 3px; font-size: var(--s-1); white-space: nowrap; background: var(--chip); color: var(--ink-2); }
+.tag.new { background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); }
+.tag.tbd { background: transparent; border: 1px dashed var(--ink-2); }
+#eq th { white-space: nowrap; }
+.steps b .tag { margin-left: 6px; vertical-align: 1px; }
+.sub { margin: 22px 0 10px; font-size: var(--s-4); }
+.people { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.people table { min-width: 0; }
+.next { counter-reset: n; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.next div { background: var(--sheet); border: 1px solid var(--line); padding: 14px 16px; counter-increment: n; }
+.next div::before { content: "0" counter(n); display: block; font-family: var(--f-mono); color: var(--accent); }
+footer { padding-block: 40px; color: var(--ink-2); font-size: var(--s-2); }
+dialog { border: 0; padding: 0; background: transparent; max-width: 96vw; max-height: 94vh; overflow: auto; }
+dialog::backdrop { background: rgba(10, 12, 14, .86); }
+dialog img { display: block; max-width: 96vw; height: auto; }
+dialog button { position: fixed; top: 14px; right: 18px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: #fff; color: #1f2427; font-size: 22px; cursor: pointer; }
+.changes { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 80ch; }
+.changes b { margin-right: 4px; }
+#rooms tr.short td:nth-child(3) { color: var(--accent); font-weight: 700; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 18px; }
+#reqt td.d.neg { color: var(--accent); font-weight: 700; }
+.tag.warn { background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); }
+.tag.ok { background: color-mix(in srgb, var(--ship) 15%, transparent); color: var(--ship); }
+@media (max-width: 760px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.head p a, footer a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 860px) {
+  header.top { grid-template-columns: minmax(0, 1fr); grid-template-areas: "lang" "txt" "stamp"; grid-template-rows: none; }
+  .stamp { justify-self: start; }
+  .idea, .two, .check, .people, .next { grid-template-columns: minmax(0, 1fr); }
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .head { grid-template-columns: minmax(0, 1fr); } .head p { grid-column: 1; }
+}
+</style>
+<script>
+(function () {
+  var l = location.hash === "#en" ? "en" : "zh";
+  try { if (localStorage.getItem("rt-lang") === "en") l = "en"; } catch (e) {}
+  document.documentElement.dataset.lang = l;
+  document.documentElement.lang = l === "en" ? "en" : "zh-CN";
+})();
+</script>
+
+<header class="wrap top">
+  <div class="txt">
+    <div class="kick" lang="zh"><b>凯颜集团</b> · 稔田厂区（宝安福海稔田社区工业区 28 号园区）· 工厂搬迁规划</div>
+    <div class="kick" lang="en"><b>Kaiyan Group</b> · Rentian site (Park No. 28, Rentian Community Industrial Zone, Fuhai, Bao'an) · Plant relocation plan</div>
+    <h1 lang="zh">26栋 / 28栋 各层布局 · 注塑、智能仓储和楼上各部门</h1>
+    <h1 lang="en">Bldg 26 / Bldg 28 floor layouts · injection molding, automated storage and the departments upstairs</h1>
+    <p class="lede" lang="zh">按 10 月 29 日《新厂房各部门需求调查》：26栋 1F 是科孚注塑车间，28栋 1F 是仓库（智能仓储）。26栋是靠 G107 大门的那栋（厂区模型 1栋），28栋是北边那栋（模型 2栋）。两栋 1F 的柱网、楼梯、货梯、电房按装修公司实测图。注塑机 __N_CELL__ 台排两排：现有 __N_OLD__ 台搬过来，其余是新购和未来增量；每台新增逐模视觉检测和自动装箱。满箱由 AMR 送到 26栋 北头对接台，经新建连廊里的双层输送线送进 28栋，机器人上架；生产要料时机器人把箱子送到工作站，备料经货梯或垂直输送机上楼；成品整托放托盘货架，从西南门装车。周转箱和托盘用 RFID 识别。楼上 2F、3F 按需求调查的全部条目排各部门（第 06 节）。布局数据和无人仓储系统同源。</p>
+    <p class="lede" lang="en">Based on the 29 October department requirement survey for the new plant: Bldg 26 1F is the Kefu injection molding hall and Bldg 28 1F is the warehouse (automated storage). Bldg 26 is the building by the G107 gate (Bldg 1 in the site model); Bldg 28 is the north building (model Bldg 2). On the ground floors of both buildings the column grid, stairs, freight lifts and electrical rooms follow the contractor's as-built survey. The __N_CELL__ molding machines stand in two rows: __N_OLD__ existing machines are relocated, the rest are new machines and future positions; each gets new shot-by-shot vision inspection and automatic boxing. AMRs bring full totes to the docking point at the north end of Bldg 26, and a two-level conveyor in the new bridge carries them into Bldg 28, where robots put them away; when production needs material, robots bring the totes to a workstation and the kits go upstairs by freight lift or vertical conveyor; palletized finished goods are kept in pallet racking and loaded at the SW door. Totes and pallets are identified by RFID. 2F and 3F hold every survey item, department by department (section 06). The layout data is the same data the automated warehouse system runs on.</p>
+  </div>
+  <div class="langsw" role="group" aria-label="语言" data-aria-en="Language"><button type="button" data-setlang="zh" aria-pressed="true">中文</button><button type="button" data-setlang="en" aria-pressed="false">EN</button></div>
+  <div class="stamp"><span lang="zh">规划版 · 待确认</span><span lang="en">Draft plan · to be confirmed</span></div>
+</header>
+
+<nav class="toc" aria-label="目录" data-aria-en="Contents">
+  <div class="wrap">
+    <a href="#basis" lang="zh"><span>01</span>依据和变化</a><a href="#basis" lang="en"><span>01</span>Basis and changes</a>
+    <a href="#move" lang="zh"><span>02</span>搬迁要点</a><a href="#move" lang="en"><span>02</span>Relocation</a>
+    <a href="#flow" lang="zh"><span>03</span>物料流线</a><a href="#flow" lang="en"><span>03</span>Material flow</a>
+    <a href="#b26" lang="zh"><span>04</span>26栋 注塑</a><a href="#b26" lang="en"><span>04</span>Bldg 26 molding</a>
+    <a href="#b28" lang="zh"><span>05</span>28栋 仓库</a><a href="#b28" lang="en"><span>05</span>Bldg 28 warehouse</a>
+    <a href="#floors" lang="zh"><span>06</span>楼上各层</a><a href="#floors" lang="en"><span>06</span>Upper floors</a>
+    <a href="#link" lang="zh"><span>07</span>连廊</a><a href="#link" lang="en"><span>07</span>Bridge</a>
+    <a href="#equip" lang="zh"><span>08</span>设备清单</a><a href="#equip" lang="en"><span>08</span>Equipment</a>
+    <a href="#confirm" lang="zh"><span>09</span>需确认事项</a><a href="#confirm" lang="en"><span>09</span>Open items</a>
+    <a href="#people" lang="zh"><span>10</span>人员支持</a><a href="#people" lang="en"><span>10</span>Support</a>
+    <a href="#next" lang="zh"><span>11</span>下一步</a><a href="#next" lang="en"><span>11</span>Next steps</a>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section id="basis">
+    <div class="head"><span class="no">01</span><h2 lang="zh">依据和变化</h2><h2 lang="en">Basis and changes</h2>
+      <p lang="zh">两栋 1F 的外壳、柱网、楼梯、货梯、电房按装修公司实测图（2026-11-14 的 DWG），楼上按装修公司的平面布置图；楼栋分工和各功能区面积按 10-29 各部门需求调查，注塑机按车间设备清单和扩产计划，仓库各类物料的箱位按金蝶库存数据估算。没写明的地方按厂区三维模型和实拍资料推断，单独列在第 09 节待确认。</p>
+      <p lang="en">The ground-floor shell, column grid, stairs, freight lifts and electrical rooms of both buildings follow the fit-out contractor's as-built survey (DWG of 14 November 2026), and the upper floors follow the contractor's fit-out plans. The use of each building and the room areas follow the 10-29 department requirement survey, the molding machines follow the workshop equipment list and the expansion plan, and the tote slots for each material category are estimated from the Kingdee stock data. Anything not stated there is inferred from the 3D site model and site photos and is listed separately in section 09 for confirmation.</p></div>
+    <div class="idea">
+      <div><b><span lang="zh">26栋 做注塑</span><span lang="en">Bldg 26: injection molding</span></b><p lang="zh">南北两端是楼梯、货梯和电房，中间车间净长 42.4 m、宽 26.6 m；南端原来的盐雾室、品检室拆掉并进大厅，整层约 __HALL26__ m²，一层最低梁底 __BEAM1__ m。__N_CELL__ 台注塑机排两排（东排 __ROW_A__、中排 __ROW_B__），出货口都朝中间的参观通道；东墙边是模仓、模具保养维修和原料 / 中央供料，物流通道贴西墙。</p><p lang="en">The north and south ends hold the stairs, freight lift and electrical room; the hall between them is 42.4 m long and 26.6 m wide. The former salt-spray and QC rooms at the south end are removed and merged into the hall, giving about __HALL26__ m² on the floor; the lowest beam soffit on 1F is __BEAM1__ m. The __N_CELL__ molding machines stand in two rows (east __ROW_A__, middle __ROW_B__), all discharging into the visitor aisle between them; the mold store, mold maintenance and raw material / central feeding line the east wall, and the logistics aisle runs along the west wall.</p></div>
+      <div><b><span lang="zh">28栋 做仓库</span><span lang="en">Bldg 28: warehouse</span></b><p lang="zh">需求调查里仓库一层合计 __NEED28__ m²（含 800 m² 塑胶仓）。本稿用 __RACK_ROWS__ 排 × __RACK_LEVELS__ 层共 __RACK__ 箱位的机器人货架代替塑胶仓，半成品仓并进货架，电子仓是货架北段东边围起来的防静电房；成品整托放西南角成品仓里 __FG__ 托位的托盘货架；收货、检验、备料、电池仓按需求面积排（个别少几平方米）。</p><p lang="en">The survey asks for __NEED28__ m² on the warehouse ground floor (including an 800 m² plastics store). This draft replaces the plastics store with robotic racking of __RACK_ROWS__ rows × __RACK_LEVELS__ levels, __RACK__ tote slots; the WIP store is merged into the racking and the electronics store is an ESD room enclosing the east part of the north racking section; palletized finished goods go into __FG__ positions of pallet racking in the finished-goods room in the SW corner; receiving, inspection, kitting and the battery store are fitted at their requested areas (a few are a few m² short).</p></div>
+      <div><b><span lang="zh">结构按实测图</span><span lang="en">Structure per the as-built survey</span></b><p lang="zh">两栋 1F 按装修公司实测图排：26栋 27.05 × 50.07 m、柱距 7.00 m，28栋 26.69 × 49.07 m、柱距 6.88 m，柱截面约 0.52 × 0.72 m；两栋的电房都保留。货物离墙 ≥ 0.5 m、离柱 ≥ 0.3 m，注塑机和单元离柱 ≥ 0.3 m。楼上按装修公司的平面布置图还原。</p><p lang="en">The ground floors of both buildings are laid out on the contractor's as-built survey: Bldg 26 is 27.05 × 50.07 m with a 7.00 m column pitch, Bldg 28 is 26.69 × 49.07 m with a 6.88 m pitch, columns about 0.52 × 0.72 m; both electrical rooms stay. Goods keep at least 0.5 m from walls and 0.3 m from columns, and molding machines and their cells at least 0.3 m from columns. The upper floors follow the contractor's fit-out plans.</p></div>
+    </div>
+    <h3 class="sub" lang="zh">主要变化（截至 11 月 23 日）</h3>
+    <h3 class="sub" lang="en">Main changes (as of 23 November)</h3>
+    <ul class="changes">
+      <li lang="zh"><b>26栋注塑机</b>__N_CELL__ 台排两排（11-21）：现有 __N_OLD__ 台搬过来，这一批新购 __N_NEW__ 台，未来增量 __N_RES__ 台按 180T 留位。两排出货口都朝参观通道，AMR 只在这里停靠；模仓、模具保养维修、原料 / 中央供料在东墙边，物流通道贴西墙。</li>
+      <li lang="en"><b>Bldg 26 molding machines:</b> __N_CELL__ machines in two rows (21 Nov): __N_OLD__ existing machines relocated, __N_NEW__ new in this batch and __N_RES__ future positions sized for 180 t. Both rows discharge into the visitor aisle, the only place where AMRs stop; the mold store, mold maintenance and raw material / central feeding are along the east wall, and the logistics aisle runs along the west wall.</li>
+      <li lang="zh"><b>连廊改输送线</b>连廊里装双层辊道输送线（11-21）：AMR __N_AMR__ 台只在 26栋 跑，把满箱放到北头对接台，经输送线上层送进 28栋入库线；空箱和去 26栋 的齐套料箱走下层回来。连廊宽约 __LINK_OUT__ m（门洞 __LINK_W__ m），输送线贴东侧，西边是地牛 / 人行道，26栋 楼上下来的成品托用地牛走这条道。</li>
+      <li lang="en"><b>Conveyor in the bridge:</b> a two-level roller conveyor runs through the bridge (21 Nov): the __N_AMR__ AMRs stay inside Bldg 26 and put full totes on the docking point at its north end, from where the upper level carries them into the Bldg 28 inbound conveyor; empties and kit totes for Bldg 26 come back on the lower level. The bridge is about __LINK_OUT__ m wide (openings __LINK_W__ m), with the conveyor on the east side and a pallet-truck / walking lane on the west side, which finished-goods pallets from Bldg 26 upstairs use.</li>
+      <li lang="zh"><b>28栋货架</b>__RACK_ROWS__ 排 × __RACK_LEVELS__ 层共 __RACK__ 箱位，按物料类别分区；包材和装得进箱的成品也进货架，半成品仓不再单独隔间，电子仓是货架北段东边围起来的防静电房。</li>
+      <li lang="en"><b>Bldg 28 racking:</b> __RACK_ROWS__ rows × __RACK_LEVELS__ levels, __RACK__ tote slots, zoned by material category; packaging and finished goods that fit a tote also go into the racking, the WIP store is no longer a separate room, and the electronics store is an ESD room enclosing the east part of the north racking section.</li>
+      <li lang="zh"><b>成品整托</b>西南角改成托盘货架 __FG__ 托位，叉车机器人上下架；厢式货车倒车停在西南门口，叉车机器人在门里装卸。</li>
+      <li lang="en"><b>Palletized finished goods:</b> the SW corner becomes pallet racking with __FG__ positions served by a forklift robot; box trucks back up to the SW door and the forklift robot loads and unloads from inside.</li>
+      <li lang="zh"><b>识别方式</b>周转箱、托盘用 RFID：工作站和注塑机装箱位装固定读写器，西北卷帘门、西南门装 RFID 门，不用手持 PDA。</li>
+      <li lang="en"><b>Identification:</b> totes and pallets use RFID: fixed readers at the workstations and at each molding machine's boxing position, RFID portals at the NW roller door and the SW door; no handheld scanners.</li>
+      <li lang="zh"><b>电房和输送</b>两栋的电房都保留，28栋入库输送线贴电房北墙；两栋各加一台垂直输送机，料箱上楼不占货梯。</li>
+      <li lang="en"><b>Electrical rooms and conveying:</b> both electrical rooms stay, and the Bldg 28 inbound conveyor runs along the north wall of the electrical room; each building gets a vertical conveyor so totes go upstairs without using the freight lift.</li>
+    </ul>
+  </section>
+
+  <section id="move">
+    <div class="head"><span class="no">02</span><h2 lang="zh">哪些搬、哪些新增</h2><h2 lang="en">What is relocated, what is new</h2>
+      <p lang="zh">生产设备整体搬迁，自动化部分新增。生产部、注塑部填完《现有设备登记表》和《注塑机联网接口逐台核查表》后逐台确认。</p>
+      <p lang="en">Production equipment is relocated as a whole; the automation is new. Each machine is confirmed once Production and Injection Molding have completed the Existing Equipment Register and the machine-by-machine Molding Machine Network Interface Checklist.</p></div>
+    <div class="check">
+      <div class="card old">
+        <h3 lang="zh">现有设备 · 搬过来</h3>
+        <h3 lang="en">Existing equipment · relocated</h3>
+        <ul>
+          <li lang="zh">现有注塑机 __N_OLD__ 台，连同取件机械手。</li>
+          <li lang="en">The __N_OLD__ existing molding machines, with their take-out robots.</li>
+          <li lang="zh">辅机：干燥机、模温机、冷水机、冷却塔、空压机、粉碎机、吸料机（图纸上没标位置，按登记表和注塑部安排）。</li>
+          <li lang="en">Auxiliaries: dryers, mold temperature controllers, chillers, cooling tower, air compressors, granulators, hopper loaders (not located on the drawing; placed per the register and by Injection Molding).</li>
+          <li lang="zh">模具和模具架（进模仓）、品质检验设备（进品质室）。</li>
+          <li lang="en">Molds and mold racks (to the mold store); quality inspection equipment (to the QC room).</li>
+          <li lang="zh">现有货架、周转箱、叉车：可放在收货区、整托区或楼上继续用。</li>
+          <li lang="en">Existing racks, totes and forklifts: can stay in use in the receiving area, the full-pallet area or upstairs.</li>
+        </ul>
+        <p class="note" lang="zh">老旧或准备淘汰的设备，在登记表里标「淘汰」，不搬。</p>
+        <p class="note" lang="en">Old equipment, or equipment due to be retired, is marked “retire” in the register and is not moved.</p>
+      </div>
+      <div class="card new">
+        <h3 lang="zh">新增 · 需要采购</h3>
+        <h3 lang="en">New · to be purchased</h3>
+        <ul>
+          <li lang="zh">注塑机：这一批新购 __N_NEW__ 台、扩产新增 __N_EXP__ 台，另留 __N_RES__ 台的位置。</li>
+          <li lang="en">Molding machines: __N_NEW__ new in this batch and __N_EXP__ for the expansion, plus positions reserved for __N_RES__ more.</li>
+          <li lang="zh">每台注塑机的视觉检测、不良剔除、自动装箱、装箱位 RFID 读写器和满箱缓存架。</li>
+          <li lang="en">For each molding machine: vision inspection, reject removal, automatic boxing, an RFID reader at the boxing position and a full-tote buffer rack.</li>
+          <li lang="zh">搬运 AMR 和充电桩。</li>
+          <li lang="en">Transport AMRs and chargers.</li>
+          <li lang="zh">28栋箱式仓储机器人、配套货架、入库输送线、工作站；成品托盘货架和叉车机器人；RFID 出入库门；两栋各一台垂直输送机；仓储管理系统（WMS）自己开发（已有仿真版在运行），选定机器人厂家后接它的调度系统。</li>
+          <li lang="en">Bldg 28 tote-handling storage robots, matching racking, inbound conveyor, workstations; finished-goods pallet racking and a forklift robot; RFID dock-door portals; one vertical conveyor in each building; the warehouse management system (WMS) is developed in-house (a simulation version is running) and will connect to the robot vendor's fleet management system once a vendor is chosen.</li>
+          <li lang="zh">连廊和连廊双层辊道输送线、两栋门洞和两端的防火卷帘（新建）。</li>
+          <li lang="en">The bridge with its two-level roller conveyor, wall openings in both buildings and fire shutters at both ends (new construction).</li>
+        </ul>
+        <p class="note" lang="zh">仓储机器人一般要配专用货架和统一规格的周转箱；现有周转箱能不能直接用，请厂家按登记表上的尺寸评估。</p>
+        <p class="note" lang="en">Storage robots usually need dedicated racking and totes of one standard size; whether the existing totes can be used as they are should be assessed by the vendor from the sizes in the register.</p>
+      </div>
+    </div>
+    <h3 class="sub" lang="zh">建议的搬迁顺序</h3>
+    <h3 class="sub" lang="en">Proposed relocation sequence</h3>
+    <ol class="steps">
+      <li><div lang="zh"><b>登记现有设备</b><span>生产部、注塑部填登记表：型号、外形、重量、铭牌功率、是否搬迁；注塑部同时回复 26栋布局确认页和联网接口核查表。</span></div><div lang="en"><b>Register existing equipment</b><span>Production and Injection Molding fill in the register: model, dimensions, weight, nameplate power, relocate or not; Injection Molding also returns the Bldg 26 layout confirmation page and the network interface checklist.</span></div></li>
+      <li><div lang="zh"><b>新厂公用设施先做</b><span>配电增容、冷却水管、压缩空气管、地坪和消防先完工，设备进场就能接上。用电负荷按登记表的铭牌功率汇总计算。</span></div><div lang="en"><b>Utilities at the new plant first</b><span>Power capacity increase, cooling water piping, compressed air piping, flooring and fire protection are completed first, so equipment can be connected as soon as it arrives. The electrical load is calculated from the total nameplate power in the register.</span></div></li>
+      <li><div lang="zh"><b>分批搬、尽量不停产</b><span>先备库存，再按产品分批拆机、运输、就位；每批调试合格再搬下一批。一次搬还是分批搬、最多停产几天，由管理层和生产部定。</span></div><div lang="en"><b>Move in batches, keep production running where possible</b><span>Build stock first, then dismantle, transport and set up machines in batches by product; each batch is commissioned and accepted before the next one moves. Whether to move all at once or in batches, and the maximum number of days without production, are decided by management and Production.</span></div></li>
+      <li><div lang="zh"><b>原厂或专业公司拆装</b><span>注塑机和机械手请原厂售后或有经验的搬迁公司拆装、吊装、调平；拆机前先检查设备状况。</span></div><div lang="en"><b>Dismantling by the OEM or a specialist</b><span>Molding machines and robots are dismantled, lifted, installed and levelled by the OEM's service team or an experienced relocation company; equipment condition is checked before dismantling.</span></div></li>
+      <li><div lang="zh"><b>新增自动化对接现有机台</b><span>视觉检测和自动装箱要接注塑机、机械手的信号（开模完成、取件完成、不良剔除）。住友、日精一般带 OPC UA，震雄可用 iChen，其余品牌要逐台确认；接口不够的用开模信号加 IO 盒。</span></div><div lang="en"><b>Connect the new automation to existing machines</b><span>Vision inspection and automatic boxing need signals from the molding machine and robot (mold open complete, part removal complete, reject). Sumitomo and Nissei usually provide OPC UA, Chen Hsong can use iChen, other brands must be checked machine by machine; where the interface is insufficient, use the mold-open signal plus an I/O box.</span></div></li>
+      <li><div lang="zh"><b>仓储和 AGV 可以后上线</b><span>注塑先搬过来恢复生产，机器人仓储和 AGV 随后调试上线；过渡期先用叉车和现有货架。</span></div><div lang="en"><b>Storage and AGVs can go live later</b><span>Molding moves first and resumes production; robotic storage and AGVs are commissioned afterwards. In the meantime forklifts and the existing racks are used.</span></div></li>
+    </ol>
+    <p class="note" lang="zh">如果这些产品按医疗器械管理，换生产地址要向药监部门办生产许可（或备案）变更，新厂可能要现场检查；搬迁后的设备也要重新确认和做工艺验证。这会影响搬迁时间表，请质量 / 法规部门先确认。</p>
+    <p class="note" lang="en">If these products are regulated as medical devices, the change of manufacturing address requires a change to the manufacturing license (or filing) with the medical products regulator, and the new plant may be inspected on site; relocated equipment must also be requalified and the processes revalidated. This affects the relocation schedule, so Quality / Regulatory should confirm first.</p>
+  </section>
+
+  <section id="flow">
+    <div class="head"><span class="no">03</span><h2 lang="zh">物料流线</h2><h2 lang="en">Material flow</h2>
+      <p lang="zh">注塑成品从 26栋经连廊输送线进 28栋；来料从 28栋西北卷帘门收货（只进）；成品从西南门出货（只出；28栋东北角没有出口）；给产线的备料从 28栋北端备料区的工作站经货梯或垂直输送机上楼。</p>
+      <p lang="en">Molded parts go from Bldg 26 into Bldg 28 on the bridge conveyor; incoming material is received at the Bldg 28 NW roller door (in only); finished goods ship from the SW door (out only; Bldg 28 has no NE exit); kits for the production lines go from the workstations in the kitting area at the north end of Bldg 28 upstairs by freight lift or vertical conveyor.</p></div>
+    <div class="two">
+      <figure><img src="layout2/flow.jpg" data-src-en="layout2/flow-en.jpg" alt="物料流线总图" data-alt-en="Material flow site plan" data-zoom><figcaption><span lang="zh">物料流线总图（点图看大图）__IMG26_NOTE__</span><span lang="en">Material flow site plan (click to enlarge)__IMG26_NOTE_EN__</span></figcaption></figure>
+      <div class="stack">
+        <ol class="steps">
+          <li><div lang="zh"><b>注塑 + 检测 + 装箱</b><span>机械手取件放到输送线，视觉相机逐模检测；不良品自动剔除，合格品自动计数装进周转箱。换箱时装箱位的 RFID 读写器读箱号，和机台、批次、件数绑定；满箱放到机台边的缓存架。</span></div><div lang="en"><b>Molding + inspection + boxing</b><span>The robot takes the parts out onto a conveyor and a vision camera inspects every shot; rejects are removed automatically and good parts are counted and boxed into totes automatically. At each tote change the RFID reader at the boxing position reads the tote ID and links it to the machine, batch and quantity; full totes go to the buffer rack beside the machine.</span></div></li>
+          <li><div lang="zh"><b>AMR 运满箱</b><span>AMR 只在 26栋 里沿单向环线走：北头对接台 → 北横通道往东 → 东侧通道往南 → 南横通道往西 → 参观通道往北。两排机台的满箱缓存架都朝参观通道，AMR 在这里取满箱、放空箱，回到对接台把满箱放上连廊输送线上层；输送线经连廊送进 28栋，顶升移载到入库输送线。</span></div><div lang="en"><b>AMRs carry full totes</b><span>AMRs stay inside Bldg 26 on a one-way loop: docking point at the north end → east along the north cross aisle → south down the east aisle → west along the south cross aisle → north up the visitor aisle. The full-tote buffer racks of both machine rows face the visitor aisle, where AMRs collect full totes and leave empties; back at the docking point they put the full totes on the upper level of the bridge conveyor, which carries them into Bldg 28 and transfers them onto the inbound conveyor.</span></div></li>
+          <li><div lang="zh"><b>机器人上架</b><span>仓储机器人从输送线取箱上架、记库位；人不进货架区。</span></div><div lang="en"><b>Robot put-away</b><span>Storage robots take the totes from the conveyor, put them away and record the location; people do not enter the racking area.</span></div></li>
+          <li><div lang="zh"><b>备料出库</b><span>生产要料时，机器人把箱子送到备料区的工作站，人拣选备料，经备料区旁边的货梯或垂直输送机送到楼上产线；去 26栋 的料箱走连廊输送线下层，到对接台由 AMR 送到 26栋 垂直输送机。</span></div><div lang="en"><b>Kitting and issue</b><span>When production calls for material, robots bring the totes to the workstations in the kitting area, operators pick the kits, and the kits go up to the lines by the freight lift or the vertical conveyor next to the kitting area; kit totes for Bldg 26 ride the lower level of the bridge conveyor to the docking point, from where an AMR takes them to the Bldg 26 vertical conveyor.</span></div></li>
+          <li><div lang="zh"><b>空箱回流</b><span>拣空的箱子由仓储机器人放到入库输送线东头的空箱回流架，经入库线下层、连廊输送线下层回到 26栋 对接台；AMR 每次取满箱时给机台换上空箱。</span></div><div lang="en"><b>Empty-tote return</b><span>Storage robots put emptied totes on the empty-tote stand at the east end of the inbound conveyor; they travel back along its lower level and the lower level of the bridge conveyor to the Bldg 26 docking point, and each time an AMR collects a full tote it leaves an empty one at the machine.</span></div></li>
+          <li><div lang="zh"><b>来料和成品出货</b><span>来料从西北卷帘门（RFID 入库门）进收货区，检验后在工作站装箱上架，整托和大件放整托区。楼上包装好的成品经货梯下来：装得进箱的进货架，整托由叉车机器人放上托盘货架。出货时厢式货车倒车停在西南门口，叉车机器人在门里装车。货车怎么进 28栋西院待定。</span></div><div lang="en"><b>Incoming material and finished goods shipping</b><span>Incoming material enters receiving through the NW roller door (RFID in-gate) and, after inspection, is boxed and put away at the workstations; full pallets and bulky items go to the full-pallet area. Finished goods packed upstairs come down by freight lift: those that fit a tote go into the racking, full pallets are put into the pallet racking by the forklift robot. For shipping, a box truck backs up to the SW door and the forklift robot loads it from inside. How trucks get into the Bldg 28 west yard is TBD.</span></div></li>
+        </ol>
+        <div class="flows">
+          <div><i style="background: var(--raw)"></i><span lang="zh">来料：西北卷帘门 → 收货 → 检验</span><span lang="en">Incoming: NW roller door → receiving → inspection</span></div>
+          <div><i style="background: var(--prod)"></i><span lang="zh">满箱：26栋注塑 → AMR → 连廊输送线 → 28栋入库</span><span lang="en">Full totes: Bldg 26 molding → AMR → bridge conveyor → Bldg 28 inbound</span></div>
+          <div><i style="background: var(--pick)"></i><span lang="zh">备料：工作站 → 发料口 → 垂直输送机、货梯</span><span lang="en">Kits: workstation → issue point → vertical conveyor, freight lift</span></div>
+          <div><i style="background: var(--ship)"></i><span lang="zh">成品出货：码托位 → 叉车机器人 → 成品仓 → 西南门</span><span lang="en">Shipping: palletizing → forklift robot → finished goods store → SW door</span></div>
+          <div><i style="background: repeating-linear-gradient(90deg, var(--empty) 0 8px, transparent 8px 14px)"></i><span lang="zh">空箱回流</span><span lang="en">Empty-tote return</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="b26">
+    <div class="head"><span class="no">04</span><h2 lang="zh">26栋 1F 科孚注塑车间</h2><h2 lang="en">Bldg 26 1F · Kefu injection molding hall</h2>
+      <p lang="zh">按装修公司实测图排：北端楼梯、货梯和南端西南楼梯、东南角电房不动；南端原来的盐雾室、品检室拆掉并进大厅。__N_CELL__ 台注塑机排两排：东排 __ROW_A__ 台（大机都在这一排），中排 __ROW_B__ 台，两排的出货口都朝中间 2 m 宽的参观通道；东排东边是 2 m 的东侧通道，再往东贴东墙是模仓、模具保养维修和原料 / 中央供料；物流通道贴西墙。机身到机身东排约 1.95 m 起、中排约 2.21 m 起，注塑机和单元离柱 ≥ 0.3 m。</p>
+      <p lang="en">Laid out on the contractor's as-built survey: the stair and freight lift at the north end and the SW stair and SE electrical room at the south end stay as they are; the former salt-spray and QC rooms at the south end are removed and merged into the hall. The __N_CELL__ molding machines stand in two rows: __ROW_A__ in the east row (all the large machines) and __ROW_B__ in the middle row, both discharging into the 2 m visitor aisle between them; east of the east row is the 2 m east aisle, and along the east wall beyond it are the mold store, mold maintenance and raw material / central feeding; the logistics aisle runs along the west wall. Machine bodies are at least about 1.95 m apart in the east row and 2.21 m in the middle row, and machines and cells keep at least 0.3 m from the columns.</p></div>
+    <div class="facts">
+      <div><b lang="zh">__N_CELL__ 台</b><b lang="en">__N_CELL__</b><span lang="zh">注塑机（现有 __N_OLD__、新购 __N_NEW__、预留 __N_RES__、扩产新增 __N_EXP__）</span><span lang="en">molding machines (__N_OLD__ existing, __N_NEW__ new, __N_RES__ reserved, __N_EXP__ expansion)</span></div>
+      <div><b lang="zh">__N_CELL__ 套</b><b lang="en">__N_CELL__ sets</b><span lang="zh">新增视觉检测 + 自动装箱 + 满箱缓存架</span><span lang="en">new vision inspection + automatic boxing + full-tote buffer rack</span></div>
+      <div><b>42.4 × 26.6 m</b><span lang="zh">南北两端房间之间的车间净尺寸，一层最低梁底 __BEAM1__ m</span><span lang="en">clear hall size between the rooms at the north and south ends; lowest beam soffit on 1F __BEAM1__ m</span></div>
+      <div><b lang="zh">__N_AMR__ 台</b><b lang="en">__N_AMR__</b><span lang="zh">搬运 AMR，只在本层跑：参观通道取满箱，北头对接台上连廊输送线，充电位在东南角</span><span lang="en">transport AMRs, on this floor only: full totes collected in the visitor aisle, handed to the bridge conveyor at the north docking point, charging bays in the SE corner</span></div>
+    </div>
+    <div class="two">
+      <figure><img src="layout2/plan-26.jpg" data-src-en="layout2/plan-26-en.jpg" alt="26栋 1F 注塑车间平面" data-alt-en="Bldg 26 1F molding hall plan" data-zoom><figcaption><span lang="zh">26栋 1F 平面（剖切高度 3.5 m）__IMG26_NOTE__</span><span lang="en">Bldg 26 1F plan (cut at 3.5 m)__IMG26_NOTE_EN__</span></figcaption></figure>
+      <div class="stack">
+        <figure><img src="layout2/aerial-26.jpg" alt="26栋 注塑车间剖切鸟瞰" data-alt-en="Bldg 26 molding hall, cutaway aerial view" data-zoom><figcaption><span lang="zh">剖切鸟瞰（拿掉 2F 以上）__IMG26_NOTE__</span><span lang="en">Cutaway aerial view (2F and above removed)__IMG26_NOTE_EN__</span></figcaption></figure>
+        <figure><img src="layout2/in-inj.jpg" alt="注塑车间参观通道" data-alt-en="Molding hall visitor aisle" data-zoom><figcaption><span lang="zh">参观通道人视（从南往北）：两排的满箱缓存架都朝这条通道，AMR 沿黄线往北走__IMG26_NOTE__</span><span lang="en">Visitor aisle at eye level (looking north): the buffer racks of both rows face this aisle and AMRs travel north along the yellow line__IMG26_NOTE_EN__</span></figcaption></figure>
+        <ol class="steps">
+          <li><div lang="zh"><b>注塑机<span class="tag">现有 · 搬迁</span><span class="tag new">新增</span></b><span>编号从北往南：东排 A01–A__ROW_A__，中排 B01–B__ROW_B__。现有 __N_OLD__ 台搬过来，其余是新购和未来增量（按 180T 留位），逐台见第 08 节。</span></div><div lang="en"><b>Molding machines<span class="tag">Existing · relocate</span><span class="tag new">New</span></b><span>Numbered from north to south: east row A01–A__ROW_A__, middle row B01–B__ROW_B__. The __N_OLD__ existing machines are relocated; the rest are new machines and future positions (sized for 180 t), listed in section 08.</span></div></li>
+          <li><div lang="zh"><b>视觉检测 + 剔除 + 装箱<span class="tag new">新增</span></b><span>每台机北侧一套取件 / 检测 / 装箱单元：每模拍照检测，不良品掉进红色剔除箱，合格品计数装箱。检测项目和判定标准需品质部定。</span></div><div lang="en"><b>Vision inspection + reject + boxing<span class="tag new">New</span></b><span>Each machine has a take-out / inspection / boxing cell on its north side: every shot is photographed and inspected, rejects drop into a red reject bin, and good parts are counted and boxed. Inspection items and acceptance criteria are to be set by Quality.</span></div></li>
+          <li><div lang="zh"><b>满箱缓存架<span class="tag new">新增</span></b><span>每台 1 个、两个箱位，两排都朝参观通道放，AMR 只在参观通道停靠。</span></div><div lang="en"><b>Full-tote buffer rack<span class="tag new">New</span></b><span>One per machine with two tote positions; in both rows they face the visitor aisle, the only place where AMRs stop.</span></div></li>
+          <li><div lang="zh"><b>让柱子、让出口<span class="tag tbd">待确认</span></b><span>按实测柱位排：注塑机和单元离柱 ≥ 0.3 m，让开出口和各条通道。机身到机身东排约 1.95 m 起、中排约 2.21 m 起，扣掉单元后人行净宽约 0.9 / 1.2 m（同事 260203 图的机距是 1.8 m，那张图没画自动化单元）。</span></div><div lang="en"><b>Clearing columns and exits<span class="tag tbd">To be confirmed</span></b><span>Laid out on the measured column positions: machines and cells keep at least 0.3 m from the columns and clear the exits and all aisles. Machine bodies are at least about 1.95 m apart in the east row and 2.21 m in the middle row, leaving walkways of about 0.9 / 1.2 m beside the cells (the colleague's 260203 drawing uses 1.8 m spacing but shows no automation cells).</span></div></li>
+          <li><div lang="zh"><b>车间没有余量<span class="tag tbd">待确认</span></b><span>车间按 __N_CELL__ 台排满了。东墙边：模仓（开放式模具架）、模具保养维修、原料 / 中央供料区（约 80 m²，集中干燥、真空泵、分配站，管道离地约 3.9 m 接到每台机的吸料机）；模温机、冷水机、粉碎机还没有位置。未来增量 __N_RES__ 台按 180T 留位，换大机要重排；250T、130T、立式 80T 的外形是估的，要按实际尺寸再核。</span></div><div lang="en"><b>No spare space in the hall<span class="tag tbd">To be confirmed</span></b><span>The hall is full with __N_CELL__ machines. Along the east wall: the mold store (open mold racks), mold maintenance and the raw material / central feeding area (about 80 m², central dryers, vacuum pumps and a distribution station, with pipes about 3.9 m above the floor to the hopper loader on every machine); mold temperature controllers, chillers and granulators still have no place. The __N_RES__ future positions are sized for 180 t, larger machines would need a re-layout; the footprints of the 250 t, 130 t and vertical 80 t machines are estimates and must be checked against the real sizes.</span></div></li>
+          <li><div lang="zh"><b>AMR 通道<span class="tag tbd">待确认</span></b><span>参观通道兼走 AMR，要限速、地面画线。AMR 只在本层跑、不过连廊；北头对接台和北横通道一带和地牛、行人交叉，要画线、装声光提示。充电位 __N_AMR__ 个在东南角，车头朝东。</span></div><div lang="en"><b>AMR aisles<span class="tag tbd">To be confirmed</span></b><span>The visitor aisle is shared with AMRs and needs a speed limit and floor marking. AMRs stay on this floor and do not cross the bridge; around the north docking point and the north cross aisle they cross pallet-truck and pedestrian traffic, which needs floor marking and audible and visual warnings. The __N_AMR__ charging bays are in the SE corner, facing east.</span></div></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section id="b28">
+    <div class="head"><span class="no">05</span><h2 lang="zh">28栋 1F 仓库（智能仓储）</h2><h2 lang="en">Bldg 28 1F · warehouse (automated storage)</h2>
+      <p lang="zh">东边大半是机器人货架区（人不进），北段东边围成电子仓防静电房，东北角是电池仓。西边从南往北依次是出货装卸区、成品仓（隔墙，托盘货架）、检验区、收货区；成品仓东边是仓储机器人充电区、叉车通道和大件包材区。北端是楼梯货梯、洗手间，货梯前是备料区，__N_WS__ 台工作站在备料区东南、朝北。南端中间一间是连廊输送线进来的地方，入库输送线贴电房北墙。结构按装修公司实测图。</p>
+      <p lang="en">Most of the east side is robotic racking (no personnel access); the east part of its north section is enclosed as the electronics ESD room, and the battery store is in the NE corner. Along the west side, from south to north: the loading area, the finished-goods room (walled, pallet racking), inspection and receiving; east of the finished-goods room are the storage-robot charging area, the forklift aisle and the bulky packaging area. The north end holds the stair and freight lift and the toilets, with the kitting area in front of the freight lift and the __N_WS__ workstations at its SE side, facing north. The middle room at the south end is where the bridge conveyor comes in, and the inbound conveyor runs along the north wall of the electrical room. The structure follows the contractor's as-built survey.</p></div>
+    <div class="facts">
+      <div><b>__RACK__</b><span lang="zh">周转箱位（__RACK_ROWS__ 排 × __RACK_LEVELS__ 层，按物料类别分区）</span><span lang="en">tote slots (__RACK_ROWS__ rows × __RACK_LEVELS__ levels, zoned by material category)</span></div>
+      <div><b lang="zh">__FG__ 托位</b><b lang="en">__FG__ pallets</b><span lang="zh">成品托盘货架（横梁式 __FG_LEVELS__ 层），叉车机器人上下架</span><span lang="en">finished-goods pallet racking (beam type, __FG_LEVELS__ levels), served by a forklift robot</span></div>
+      <div><b lang="zh">__N_ACR__ 台 / __N_WS__ 个</b><b lang="en">__N_ACR__ / __N_WS__</b><span lang="zh">箱式仓储机器人 / 工作站（备料区东南，朝北）</span><span lang="en">tote-handling storage robots / workstations (SE side of the kitting area, facing north)</span></div>
+      <div><b>__AREA__ m²</b><span lang="zh">需求表里的功能区在本稿的面积（需求 __NEED28__ m²，含塑胶仓 800）；装卸、通道等另有约 __EXTRA28__ m²</span><span lang="en">area in this draft of the rooms asked for in the survey (requirement __NEED28__ m², including the 800 m² plastics store); loading, aisles etc. take about another __EXTRA28__ m²</span></div>
+    </div>
+    <div class="two">
+      <figure><img src="layout2/plan-28.jpg" data-src-en="layout2/plan-28-en.jpg" alt="28栋 1F 仓库平面" data-alt-en="Bldg 28 1F warehouse plan" data-zoom><figcaption><span lang="zh">28栋 1F 平面（剖切高度 3.5 m）</span><span lang="en">Bldg 28 1F plan (cut at 3.5 m)</span></figcaption></figure>
+      <div class="stack">
+        <figure><img src="layout2/aerial-28.jpg" alt="28栋 仓库剖切鸟瞰" data-alt-en="Bldg 28 warehouse, cutaway aerial view" data-zoom><figcaption><span lang="zh">剖切鸟瞰</span><span lang="en">Cutaway aerial view</span></figcaption></figure>
+        <figure><img src="layout2/in-ws.jpg" alt="工作站与备料区" data-alt-en="Workstations and kitting area" data-zoom><figcaption><span lang="zh">工作站（从操作区看）：机器人从货架区一侧停靠送箱，人在这一侧上架、拣选备料</span><span lang="en">Workstations (seen from the operator side): robots dock and deliver totes from the racking side; operators put away and pick kits on this side</span></figcaption></figure>
+        <figure><img src="layout2/in-rack.jpg" alt="货架巷道" data-alt-en="Racking aisle" data-zoom><figcaption><span lang="zh">货架巷道：机器人在巷道里取放周转箱</span><span lang="en">Racking aisle: robots pick and place totes in the aisle</span></figcaption></figure>
+      </div>
+    </div>
+    <h3 class="sub" lang="zh">功能区面积（需求 vs 本稿）</h3>
+    <h3 class="sub" lang="en">Room areas (requested vs this draft)</h3>
+    <div class="tablewrap"><table id="rooms"></table></div>
+    <div class="card" style="margin-top: 14px">
+      <h3 lang="zh">四个约束</h3>
+      <h3 lang="en">Four constraints</h3>
+      <ul>
+        <li lang="zh"><b>柱网：</b>按实测，柱列在离西墙约 8.8–8.9 m、17.7–17.8 m 两条线上，柱距 6.88 m。货架压在柱列上，货物离柱 ≥ 0.3 m、离墙 ≥ 0.5 m，柱子不挡机器人巷道；正对柱子的格子不放箱。主通道都放在一排柱子的同一侧，机器人在主通道上不碰柱子。</li>
+        <li lang="en"><b>Column grid:</b> as measured, the columns stand on two lines about 8.8–8.9 m and 17.7–17.8 m from the west wall, at a 6.88 m pitch. The racks sit on the column lines, goods keep at least 0.3 m from columns and 0.5 m from walls, and no column stands in a robot aisle; slots facing a column stay empty. The main aisles all run on the same side of a column line, so robots on them do not meet a column.</li>
+        <li lang="zh"><b>机器人高度：</b>一层最低梁底 __BEAM1__ m（2026-11-13 提供，两栋一样；二层 __BEAM2__ m、三层 __BEAM3__ m）。货架 __RACK_LEVELS__ 层，箱顶约 3.1 m，机器人按机身 3.6 m 的机型画；普通喷头下方要离货物顶面至少 0.45 m（GB 50084-2017 表 7.1.8）。机器人够得着、喷头位置允许的话可以加到 9 层（多八分之一箱位），机型和层数要请厂家、消防设计按这个净高确认。</li>
+        <li lang="en"><b>Robot height:</b> the lowest beam soffit on 1F is __BEAM1__ m (provided 2026-11-13, the same in both buildings; __BEAM2__ m on 2F and __BEAM3__ m on 3F). The racking has __RACK_LEVELS__ levels with tote tops at about 3.1 m, and the robot is drawn as a 3.6 m tall model; standard sprinklers need at least 0.45 m clearance above the top of the stored goods (GB 50084-2017, Table 7.1.8). If the robot can reach it and the sprinkler positions allow, a 9th level can be added (one eighth more slots); the vendor and the fire-protection designer must confirm the robot model and the number of levels against this clear height.</li>
+        <li lang="zh"><b>消防：</b>塑料周转箱仓库属丙类 2 项，多层仓库每个防火分区上限 1,200 m²，设自动灭火后加倍。电池仓两面防火隔墙、防爆空调，锂电池存放要做防火分隔；成品仓、电子仓防静电房单独隔墙；收货、备料、装卸区不砌墙（同一防火分区内地面画线），消防设计如要求分隔再加。28栋东北角没有出口，东北角的人往西经电池仓通道、备料区到西北卷帘门疏散，这条路不能堆货；卷帘门能不能算疏散门、要不要另开疏散门，由消防设计确认。依据 GB 50016，以消防设计单位意见为准。</li>
+        <li lang="en"><b>Fire:</b> a plastic tote store is fire hazard Class C, item 2; in a multi-storey warehouse each fire compartment is limited to 1,200 m², doubled where automatic fire suppression is installed. The battery store has fire-rated walls on two sides and explosion-proof A/C, and lithium battery storage needs fire separation. The finished-goods room and the electronics ESD room are walled; receiving, kitting and the loading area have no walls (floor marking within one fire compartment); separation is added if the fire design requires it. Bldg 28 has no NE exit: people in the NE corner escape west via the battery store access aisle and the kitting area to the NW roller door, so this route must be kept free of goods; whether the roller doors count as escape doors and whether an extra escape door is needed is for the fire designer to confirm. Basis: GB 50016; the fire design firm's opinion governs.</li>
+        <li lang="zh"><b>容量：</b>按库存数据和需求估算，各类物料合计约要 __SLOT_NEED__ 箱位，其中成品是按每托 __CARTONS__ 箱假设的，没有实际数据。本稿是 __RACK__ 箱位加 __FG__ 托位（约合 __FG_BOX__ 箱）。够不够要等仓库给出成品外箱、主要包材的尺寸和每天出货量后再核；不够可以加到 9 层，或把部分功能区放到 2F。</li>
+        <li lang="en"><b>Capacity:</b> from the stock data and the requirements, all material categories together need about __SLOT_NEED__ tote slots; the finished-goods share assumes __CARTONS__ cartons per pallet, with no real data behind it. This draft provides __RACK__ slots plus __FG__ pallet positions (about __FG_BOX__ cartons). Whether that is enough must be checked once Warehouse provides the sizes of the finished-goods cartons and the main packaging items and the daily shipping volume; if not, a 9th level can be added or some rooms moved to 2F.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="floors">
+    <div class="head"><span class="no">06</span><h2 lang="zh">楼上各层 · 全部需求</h2><h2 lang="en">Upper floors · all requirements</h2>
+      <p lang="zh">按 10-29 需求调查的全部条目排到两栋的 2F、3F。楼上的隔墙、房间和车间按装修公司的平面布置图还原（11-17），柱子、楼梯、货梯、洗手间不动；需求表的条目对到图上的房间，排不下的列为面积不足或待定。</p>
+      <p lang="en">Every item of the 10-29 survey is placed on 2F and 3F of the two buildings. Partitions, rooms and workshops upstairs follow the contractor's fit-out plans (17 Nov), with columns, stairs, freight lifts and toilets unchanged; the survey items are matched to the rooms on those plans, and those that do not fit are listed as short of area or TBD.</p></div>
+    <div class="facts">
+      <div><b>__UP_CAP1__ m²</b><span lang="zh">每层可分配（扣楼梯、货梯、洗手间、走廊）</span><span lang="en">allocatable per floor (excluding stairs, freight lift, toilets, corridor)</span></div>
+      <div><b>__UP_NEED__ / __UP_CAP__</b><span lang="zh">楼上需求 / 楼上可分配（m²）</span><span lang="en">upstairs requirement / upstairs allocatable (m²)</span></div>
+      <div><b>__REQ_OK__ / __REQ_N__</b><span lang="zh">需求条目按需求面积排下</span><span lang="en">survey items placed at the requested area</span></div>
+      <div><b>__REQ_SHORT__ + __REQ_TBD__</b><span lang="zh">面积不足 + 待定（见下表）</span><span lang="en">short of area + TBD (see table below)</span></div>
+    </div>
+    <figure><img src="layout2/floors-overview.jpg" data-src-en="layout2/floors-overview-en.jpg" alt="各楼层分配总览：两栋 1F 到 3F，颜色表示部门" data-alt-en="Floor allocation overview: both buildings, 1F to 3F, colour by department" data-zoom><figcaption><span lang="zh">各楼层分配总览（颜色 = 部门；点图看大图）</span><span lang="en">Floor allocation overview (colour = department; click to enlarge)</span></figcaption></figure>
+    <div class="grid2">
+      <figure><img src="layout2/floor-26-2f.jpg" data-src-en="layout2/floor-26-2f-en.jpg" alt="26栋 2F 平面" data-alt-en="Bldg 26 2F plan" data-zoom><figcaption><span lang="zh">26栋 2F：治疗垫 / 控制盒（裁切绣花 → 车缝 → 组装）</span><span lang="en">Bldg 26 2F: therapy pads / control boxes (cutting &amp; embroidery → sewing → assembly)</span></figcaption></figure>
+      <figure><img src="layout2/floor-26-3f.jpg" data-src-en="layout2/floor-26-3f-en.jpg" alt="26栋 3F 平面" data-alt-en="Bldg 26 3F plan" data-zoom><figcaption><span lang="zh">26栋 3F：塑胶包胶组装 + 包装车间②（从 2F 挪上来）</span><span lang="en">Bldg 26 3F: plastic &amp; overmold assembly + Packaging ② (moved up from 2F)</span></figcaption></figure>
+      <figure><img src="layout2/floor-28-2f.jpg" data-src-en="layout2/floor-28-2f-en.jpg" alt="28栋 2F 平面" data-alt-en="Bldg 28 2F plan" data-zoom><figcaption><span lang="zh">28栋 2F：面膜组装 + 包装车间① + 老化房</span><span lang="en">Bldg 28 2F: facial mask assembly + Packaging ① + burn-in room</span></figcaption></figure>
+      <figure><img src="layout2/floor-28-3f.jpg" data-src-en="layout2/floor-28-3f-en.jpg" alt="28栋 3F 平面" data-alt-en="Bldg 28 3F plan" data-zoom><figcaption><span lang="zh">28栋 3F：试产、品质（实验室、验货、文控）、共用办公、法规样品室、培训室和前台</span><span lang="en">Bldg 28 3F: pilot production, quality (laboratory, inspection, document control), shared office, regulatory samples, training room and reception</span></figcaption></figure>
+    </div>
+    <h3 class="sub" lang="zh">需求表全部条目 · 放在哪里</h3>
+    <h3 class="sub" lang="en">All survey items · where they go</h3>
+    <div class="tablewrap"><table id="reqt"></table></div>
+    <h3 class="sub" lang="zh">楼上要拍板的事</h3>
+    <h3 class="sub" lang="en">Decisions needed upstairs</h3>
+    <div class="tablewrap"><table id="dect"></table></div>
+    <p class="note" lang="zh">完整表格（含按楼层、按部门汇总）：布局规划/各部门需求分配（261029）.xlsx。面积是平面图上量的，不是报价。</p>
+    <p class="note" lang="en">The full table (with totals by floor and by department) is in the department requirement allocation workbook (261029, .xlsx). Areas are measured from the plans; they are not quotations.</p>
+  </section>
+
+  <section id="link">
+    <div class="head"><span class="no">07</span><h2 lang="zh">连廊 · 1F 输送线</h2><h2 lang="en">Bridge · 1F conveyor</h2>
+      <p lang="zh">连廊是直的，带顶棚：26栋北墙门洞 → 两栋之间的院子（中间那道围墙整道拆除）→ 28栋南墙门洞，两个门洞对齐。宽约 __LINK_OUT__ m：东侧装双层辊道输送线（上层满箱去 28栋，下层空箱和齐套料箱回 26栋），西边是地牛 / 人行道（门洞 __LINK_W__ m），两者之间建议做护栏；26栋 楼上下来的成品托走地牛道。AMR 不过连廊。早先设想的 3F 人行连廊已取消，楼上两栋之间的人员往来走楼梯、货梯和院子。</p>
+      <p lang="en">The bridge is straight and roofed: Bldg 26 north-wall opening → the yard between the buildings (the wall that divided it is removed entirely) → Bldg 28 south-wall opening, with the two openings aligned. It is about __LINK_OUT__ m wide: a two-level roller conveyor runs along the east side (full totes to Bldg 28 above, empties and kit totes back to Bldg 26 below) and a pallet-truck / walking lane along the west side (openings __LINK_W__ m), with a guard rail recommended between them; finished-goods pallets from Bldg 26 upstairs use the pallet-truck lane. AMRs do not cross the bridge. The 3F pedestrian bridge considered earlier has been dropped; people move between the upper floors of the two buildings by the stairs, freight lifts and the yard.</p></div>
+    <div class="two">
+      <figure><img src="layout2/in-link.jpg" alt="连廊近景" data-alt-en="Bridge close-up" data-zoom><figcaption><span lang="zh">连廊近景（剖切）：东侧双层辊道输送线，上层满箱去 28栋、下层空箱回 26栋；西边地牛 / 人行道</span><span lang="en">Bridge close-up (cutaway): the two-level roller conveyor on the east side, full totes to Bldg 28 above and empties back to Bldg 26 below; pallet-truck / walking lane on the west side</span></figcaption></figure>
+      <div class="stack">
+        <figure><img src="layout2/aerial-both.jpg" alt="两栋与连廊鸟瞰" data-alt-en="Aerial view of both buildings and the bridge" data-zoom><figcaption><span lang="zh">两栋与连廊剖切鸟瞰__IMG26_NOTE__</span><span lang="en">Cutaway aerial view of both buildings and the bridge__IMG26_NOTE_EN__</span></figcaption></figure>
+        <div class="card">
+          <h3 lang="zh">需要的改动</h3>
+          <h3 lang="en">Alterations required</h3>
+          <ul>
+            <li lang="zh">26栋北墙首层开门洞，宽 __LINK_W__ m、高约 3.6 m，在楼梯货梯东边，拆一扇窗。门洞里侧是 AMR 对接台（输送线端头）。</li>
+            <li lang="en">Bldg 26: an opening __LINK_W__ m wide and about 3.6 m high in the ground-floor north wall, east of the stair and freight lift; one window removed. The AMR docking point (the conveyor end) is just inside.</li>
+            <li lang="zh">28栋南墙首层开同样大小的门洞，正对 26栋的门洞，拆一扇窗；门里是南端中间那一间，输送线在这里接入库输送线（顶升移载），AMR 不进 28栋。</li>
+            <li lang="en">Bldg 28: an opening of the same size in the ground-floor south wall, directly opposite the Bldg 26 opening; one window removed. Inside is the middle room at the south end, where the bridge conveyor joins the inbound conveyor (lift-transfer); AMRs do not enter Bldg 28.</li>
+            <li lang="zh">两栋之间的围墙整道拆除（实测约 33 m），两栋之间成一个院子。</li>
+            <li lang="en">The wall between the two yards is removed entirely (about 33 m on the survey); the space between the buildings becomes one yard.</li>
+            <li lang="zh">连廊为钢结构加采光板，外宽约 __LINK_OUT__ m、长约 __LINK_LEN__ m；东侧双层辊道输送线约 __LC_LEN__ m，速度、顶升移载和两栋地坪高差请输送线厂家确认。</li>
+            <li lang="en">The bridge is a steel structure with translucent panels, about __LINK_OUT__ m wide overall and about __LINK_LEN__ m long; the two-level roller conveyor on its east side is about __LC_LEN__ m long, and its speed, lift-transfer and the floor-level difference between the buildings are to be confirmed by the conveyor supplier.</li>
+            <li lang="zh">两端做防火分隔。仓库的防火分区之间要用防火墙（GB 50016 第 3.3.2 条）；门洞有输送线穿过，按防火卷帘考虑：平时收起，火警时输送线先清空卷帘下那一段（断开段）再落下，以消防设计意见为准。</li>
+            <li lang="en">Fire separation at both ends. Fire compartments of a warehouse must be separated by fire walls (GB 50016, clause 3.3.2); since the conveyor passes through the openings, fire shutters are assumed: normally open, and on a fire alarm the conveyor first clears the section under the shutter (a break section) before the shutter comes down, subject to the fire design.</li>
+          </ul>
+          <p class="note" lang="zh">为什么是直的：26栋北端西侧是楼梯货梯，门洞开在它东边；28栋南端西侧是楼梯、东侧是电房（不能拆），门洞只能开在中间那一间，正好和 26栋的门洞对齐。门洞往东开到 28栋 柱边、往西开到 26栋 货梯井边（__LINK_W__ m），这是两栋端墙能对齐的最大宽度（连廊外宽约 4.65 m）。为什么改输送线（11-21）：AMR 过连廊要进出两道门，在 28栋 南端放箱一次一台；改成输送线后 AMR 只在 26栋 里跑一圈约 __LOOP__ m，同样 3 台 AMR 带 16 台注塑机时忙碌从约 91 % 降到约 66 %，满箱、空箱在连廊上连续走。开门洞需要房东同意和结构工程师复核。</p>
+          <p class="note" lang="en">Why straight: at the north end of Bldg 26 the west side is taken by the stair and freight lift, so the opening is just east of them; at the south end of Bldg 28 the stair is on the west and the electrical room (which must stay) on the east, so the opening can only be in the middle room, which lines up with the Bldg 26 opening. The openings reach the Bldg 28 column on the east and the Bldg 26 lift shaft on the west (__LINK_W__ m), the widest the two end walls allow (the bridge is about 4.65 m wide overall). Why a conveyor (21 Nov): crossing the bridge, AMRs had to pass two doors and drop totes one at a time at the south end of Bldg 28; with the conveyor they stay inside Bldg 26 on a loop of about __LOOP__ m, and in simulation the same 3 AMRs serving 16 machines went from about 91 % to about 66 % busy, while full and empty totes flow continuously through the bridge. The openings need the landlord's consent and a structural engineer's check.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="equip">
+    <div class="head"><span class="no">08</span><h2 lang="zh">设备清单</h2><h2 lang="en">Equipment list</h2>
+      <p lang="zh">现有设备搬迁和新增设备分开标。注塑机按车间设备清单和扩产计划，共 __N_CELL__ 台；仓储和搬运设备的数量取自布局数据（和无人仓储系统同一份），机器人、AMR 和工作站的台数按 __N_CELL__ 台注塑机两班仿真核过（第 09 节）。本页不列价格；完整清单见《稔田厂区智能设备清单》，询价见《询价清单（按供应商分组）》。</p>
+      <p lang="en">Relocated existing equipment and new equipment are marked separately. The molding machines follow the workshop equipment list and the expansion plan, __N_CELL__ in total; quantities of storage and transport equipment come from the layout data (the same data the automated warehouse system runs on). The numbers of robots, AMRs and workstations were checked in a two-shift simulation with __N_CELL__ molding machines (section 09). This page lists no prices; the full list is in the Rentian smart equipment list workbook and the enquiries are in the RFQ list (grouped by supplier).</p></div>
+    <div class="tablewrap"><table id="eq"></table></div>
+  </section>
+
+  <section id="confirm">
+    <div class="head"><span class="no">09</span><h2 lang="zh">需要确认的事项</h2><h2 lang="en">Items to be confirmed</h2>
+      <p lang="zh">前 7 项需要管理层拍板；其余需要各部门提供数据或现场确认。</p>
+      <p lang="en">The first 7 items need a decision by management; the rest need data from the departments or confirmation on site.</p></div>
+    <div class="check">
+      <div class="card boss">
+        <h3 lang="zh">管理层拍板<small>决定方向</small></h3>
+        <h3 lang="en">Management decisions<small>set the direction</small></h3>
+        <ol>
+          <li lang="zh">__N_CELL__ 台注塑机时的搬运能力（11-21 仿真，每箱 20 模、30–40 秒一模是假设）：__N_CELL__ 台都开每小时约 105 箱满箱。搬运 AMR __N_AMR__ 台忙碌约 66 %（3 台时 8 小时后电量只剩 25–55 %，两班撑不下来），仓储机器人 __N_ACR__ 台、工作站 __N_WS__ 个跟得上，注塑机等空箱约 0.1 %。__N_WS__ 个工作站每小时最多腾出约 105–115 个空箱，正好卡在 __N_CELL__ 台的量上，再加机要加工作站。要定：每台机实际每小时出几箱，注塑和仓库、装配是不是同一个班次（不同班次要按差额另备空箱）。</li>
+          <li lang="en">Handling capacity with __N_CELL__ molding machines (21 Nov simulation, assuming 20 shots per tote and a 30–40 s cycle): running all __N_CELL__ machines produces about 105 full totes per hour. The __N_AMR__ transport AMRs are busy about 66 % of the time (with 3, the batteries were down to 25–55 % after 8 hours, not enough for two shifts); the __N_ACR__ storage robots and __N_WS__ workstations keep up, and machines wait for an empty tote about 0.1 % of the time. The __N_WS__ workstations can free at most about 105–115 empties per hour, just matching __N_CELL__ machines, so more machines need more workstations. To decide: how many totes each machine really produces per hour, and whether molding, the warehouse and assembly work the same shifts (if not, extra empties are needed to cover the gap).</li>
+          <li lang="zh">智能仓储容量：__RACK__ 箱位加 __FG__ 托位够不够用；不够就加到 9 层，或把部分功能区放到 2F 换回货架。</li>
+          <li lang="en">Automated storage capacity: are __RACK__ tote slots plus __FG__ pallet positions enough? If not, add a 9th level or move some rooms to 2F to regain racking.</li>
+          <li lang="zh">28栋货车进出：28栋大门只走人，收货（西北卷帘门）、出货（西南门）的车怎么进 28栋西院；西南门口要不要做装卸平台。</li>
+          <li lang="en">Truck access to Bldg 28: the Bldg 28 gate is for people only; how do vehicles for receiving (NW roller door) and shipping (SW door) get into the Bldg 28 west yard, and is a loading dock needed at the SW door?</li>
+          <li lang="zh">注塑出来的产品进 28栋智能仓储（本稿），还是进注塑部图纸上的二楼注塑仓库（37.5 × 8 m，按客户分区）；两处都要的话各放什么。</li>
+          <li lang="en">Do molded products go into Bldg 28 automated storage (this draft), or into the 2F molding store on the Injection Molding drawing (37.5 × 8 m, zoned by customer)? If both are needed, what goes where?</li>
+          <li lang="zh">搬迁计划：一次搬完还是分批搬；最多能停产几天；新厂最晚哪天投产；搬迁前是否提前备库存。</li>
+          <li lang="en">Relocation plan: all at once or in batches; the maximum number of days without production; the latest start-of-production date at the new plant; whether to build stock before the move.</li>
+          <li lang="zh">新增自动化做到什么程度：每台都上视觉检测 + 自动装箱 + AMR（本稿），还是先搬过来照常生产、自动化分期上。</li>
+          <li lang="en">Scope of the new automation: vision inspection + automatic boxing + AMRs on every machine (this draft), or relocate first, produce as usual and add the automation in phases.</li>
+          <li lang="zh">预算上限，分四块：搬迁费用、新增自动化、装修、电气；新增设备买断还是租赁（仓储机器人可以按月租）。</li>
+          <li lang="en">Budget ceiling in four parts: relocation, new automation, fit-out, electrical; buy or lease the new equipment (storage robots can be rented monthly).</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3 lang="zh">各部门提供的数据</h3>
+        <h3 lang="en">Data from the departments</h3>
+        <ul>
+          <li lang="zh"><b>注塑部：</b>确认 __N_CELL__ 台两排的布局；辅机、品检、物料暂放放哪里，模具架的格数、层数和承重（按模具清单）；250T、130T、立式 80T 的实际外形；未来增量 __N_RES__ 台的吨位（现按 180T 留位）；每台机每小时出几箱；同意参观通道兼走 AMR；填联网接口核查表。</li>
+          <li lang="en"><b>Injection Molding:</b> confirm the two-row layout of __N_CELL__ machines; where auxiliaries, QC and material staging go, and the number, levels and load rating of the mold racks (from the mold list); the real footprints of the 250 t, 130 t and vertical 80 t machines; the tonnage of the __N_RES__ future machines (positions sized for 180 t); how many totes each machine produces per hour; agree to AMRs sharing the visitor aisle; fill in the network interface checklist.</li>
+          <li lang="zh"><b>仓库部：</b>成品外箱和主要包材的尺寸、单箱重量、每托箱数、每天出货箱数；托盘尺寸和每托重量、高度；存储量、SKU 数、每天出入库量；现有周转箱和货架的规格数量。</li>
+          <li lang="en"><b>Warehouse:</b> sizes of the finished-goods cartons and the main packaging items, carton weight, cartons per pallet and cartons shipped per day; pallet size and the weight and height of a loaded pallet; storage volume, number of SKUs, daily inbound and outbound volume; sizes and quantities of the existing totes and racks.</li>
+          <li lang="zh"><b>生产部：</b>楼上产线怎么要料（按单备料还是按线补料），货梯的载重和尺寸。</li>
+          <li lang="en"><b>Production:</b> how the upstairs lines call for material (kitting per order or line-side replenishment); load capacity and dimensions of the freight lift.</li>
+          <li lang="zh"><b>品质 / 法规：</b>视觉检测的缺陷项目和判定标准；周转箱 RFID 记录要追溯到哪一级；换生产地址的许可变更和搬迁后验证。</li>
+          <li lang="en"><b>Quality / Regulatory:</b> defect items and acceptance criteria for vision inspection; the level of traceability required from the tote RFID records; license change for the new manufacturing address and post-relocation validation.</li>
+          <li lang="zh"><b>IT：</b>现用 ERP，和 WMS 怎么对接；RFID 读写器接进 WMS；车间 WiFi 覆盖。</li>
+          <li lang="en"><b>IT:</b> the ERP currently in use and how it connects to the WMS; connecting the RFID readers to the WMS; Wi-Fi coverage in the workshops.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 lang="zh">现场实测</h3>
+        <h3 lang="en">Site measurements</h3>
+        <ul>
+          <li lang="zh">两栋 1F 已按装修公司实测图（11-14 的 DWG）重排：26栋 27.05 × 50.07 m、柱距 7.00 m，28栋 26.69 × 49.07 m、柱距 6.88 m，柱截面约 0.52 × 0.72 m，一层楼板底 5.2–5.3 m。</li>
+          <li lang="en">The ground floors of both buildings have been re-laid on the contractor's as-built survey (DWG of 14 Nov): Bldg 26 is 27.05 × 50.07 m with a 7.00 m column pitch, Bldg 28 26.69 × 49.07 m with a 6.88 m pitch; column sections are about 0.52 × 0.72 m and the 1F slab soffit is at 5.2–5.3 m.</li>
+          <li lang="zh">梁下净高：11-13 提供的是一层 __BEAM1__ m、二层 __BEAM2__ m、三层 __BEAM3__ m；实测图上最低梁底 26栋是 4.41 / 3.34 / 3.34 m，28栋是 4.285 / 3.165 / 3.30 m，三层对不上，要再核。喷淋管、灯具的高度还要量。</li>
+          <li lang="en">Clear height under beams: the figures provided on 11-13 are __BEAM1__ m on 1F, __BEAM2__ m on 2F and __BEAM3__ m on 3F; on the measured drawings the lowest beam soffits are 4.41 / 3.34 / 3.34 m in Bldg 26 and 4.285 / 3.165 / 3.30 m in Bldg 28, so 3F does not match and must be re-checked. Sprinkler pipes and light fittings still need measuring.</li>
+          <li lang="zh">地面平整度和承载（AMR、货架、注塑机）。</li>
+          <li lang="en">Floor flatness and load capacity (AMRs, racking, molding machines).</li>
+          <li lang="zh">两栋电房的门在哪一面、变压器铭牌容量；两栋门洞位置的墙体和窗。</li>
+          <li lang="en">Which side the doors of the two electrical rooms are on and the nameplate capacity of the transformers; walls and windows at the opening positions in both buildings.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 lang="zh">房东 / 政府部门确认</h3>
+        <h3 lang="en">Landlord / authority approvals</h3>
+        <ul>
+          <li lang="zh">能否在 26栋北墙、28栋南墙开门洞，两栋之间围墙整道拆除后建连廊；垂直输送机穿楼板开洞。</li>
+          <li lang="en">Whether openings may be made in the Bldg 26 north wall and the Bldg 28 south wall, and whether the bridge may be built after the wall between the two yards is removed entirely; slab openings for the vertical conveyors.</li>
+          <li lang="zh">能否增容：全厂用电负荷已按设备清单测算（见《稔田厂区用电负荷测算》），现有变压器容量还不知道；增容需供电局批准。</li>
+          <li lang="en">Whether the power capacity can be increased: the site electrical load has been estimated from the equipment lists (see the Rentian electrical load estimate workbook), but the capacity of the existing transformers is not yet known; an increase requires approval by the power supply bureau.</li>
+          <li lang="zh">消防：注塑车间和塑料仓库的火灾危险等级、喷淋、防火分区，需要消防设计和报建。</li>
+          <li lang="en">Fire: fire hazard classification, sprinklers and fire compartments for the molding hall and the plastics warehouse; requires a fire design and permit application.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="people">
+    <div class="head"><span class="no">10</span><h2 lang="zh">需要哪些人员支持</h2><h2 lang="en">Support needed</h2>
+      <p lang="zh">新增自动化的供应商一般可以免费出布局和产能方案，可以同时找 2–3 家对比；搬迁公司要先到现厂勘察才能报价。</p>
+      <p lang="en">Suppliers of the new automation can usually provide layout and capacity proposals free of charge, so 2–3 suppliers can be compared in parallel; relocation companies need to survey the current plant before they can quote.</p></div>
+    <div class="people">
+      <div class="tablewrap"><table>
+        <thead><tr><th><span lang="zh">公司内部</span><span lang="en">Internal</span></th><th><span lang="zh">负责</span><span lang="en">Responsible for</span></th></tr></thead>
+        <tbody>
+          <tr><td><span lang="zh">总经理</span><span lang="en">General Manager</span></td><td><span lang="zh">定方向、预算、时间表</span><span lang="en">Direction, budget, schedule</span></td></tr>
+          <tr><td><span lang="zh">注塑部</span><span lang="en">Injection Molding</span></td><td><span lang="zh">确认 26栋布局、设备登记、联网接口、搬迁批次</span><span lang="en">Confirm the Bldg 26 layout; equipment register, network interfaces, relocation batches</span></td></tr>
+          <tr><td><span lang="zh">仓库部</span><span lang="en">Warehouse</span></td><td><span lang="zh">28栋功能区取舍、出入库流程、搬迁期间备货</span><span lang="en">Bldg 28 room trade-offs, inbound and outbound process, stock build-up during the move</span></td></tr>
+          <tr><td><span lang="zh">生产部</span><span lang="en">Production</span></td><td><span lang="zh">楼上产线要料方式、货梯使用</span><span lang="en">How the upstairs lines call for material; use of the freight lift</span></td></tr>
+          <tr><td><span lang="zh">设备 / 维修主管</span><span lang="en">Equipment / maintenance supervisor</span></td><td><span lang="zh">核对设备参数、拆机前检查、搬迁后调试</span><span lang="en">Check equipment data, inspection before dismantling, commissioning after the move</span></td></tr>
+          <tr><td><span lang="zh">品质部 / 法规</span><span lang="en">Quality / Regulatory</span></td><td><span lang="zh">检测标准、追溯、许可变更和搬迁后验证</span><span lang="en">Inspection criteria, traceability, license change and post-relocation validation</span></td></tr>
+          <tr><td><span lang="zh">采购</span><span lang="en">Purchasing</span></td><td><span lang="zh">联系设备厂家询价</span><span lang="en">Request quotations from equipment vendors</span></td></tr>
+          <tr><td>IT</td><td><span lang="zh">ERP / WMS 对接、网络</span><span lang="en">ERP / WMS integration, network</span></td></tr>
+          <tr><td><span lang="zh">行政 / 厂务</span><span lang="en">Admin / Facilities</span></td><td><span lang="zh">对接房东和物业、水电、施工管理</span><span lang="en">Liaison with the landlord and property management, utilities, construction management</span></td></tr>
+        </tbody></table></div>
+      <div class="tablewrap"><table>
+        <thead><tr><th><span lang="zh">外部单位</span><span lang="en">External parties</span></th><th><span lang="zh">负责</span><span lang="en">Responsible for</span></th></tr></thead>
+        <tbody>
+          <tr><td><span lang="zh">房东 / 物业</span><span lang="en">Landlord / property management</span></td><td><span lang="zh">改造许可、原建筑图纸、电力资料</span><span lang="en">Consent to alterations, original building drawings, power supply data</span></td></tr>
+          <tr><td><span lang="zh">结构工程师</span><span lang="en">Structural engineer</span></td><td><span lang="zh">门洞、连廊、地面承载复核</span><span lang="en">Check of wall openings, bridges and floor loading</span></td></tr>
+          <tr><td><span lang="zh">电气设计单位 + 供电局</span><span lang="en">Electrical design firm + power supply bureau</span></td><td><span lang="zh">负荷计算、增容、配电施工图</span><span lang="en">Load calculation, capacity increase, power distribution construction drawings</span></td></tr>
+          <tr><td><span lang="zh">消防设计 / 报建单位</span><span lang="en">Fire design / permit agent</span></td><td><span lang="zh">火灾危险等级、喷淋、防火分隔、报建</span><span lang="en">Fire hazard classification, sprinklers, fire separation, permit application</span></td></tr>
+          <tr><td><span lang="zh">设备搬迁 / 吊装公司</span><span lang="en">Equipment relocation / rigging company</span></td><td><span lang="zh">现厂勘察、拆装运输吊装方案和报价</span><span lang="en">Survey of the current plant; plan and quotation for dismantling, transport, lifting and installation</span></td></tr>
+          <tr><td><span lang="zh">现有设备原厂售后</span><span lang="en">OEM service for existing equipment</span></td><td><span lang="zh">注塑机、机械手移机前检查、移机后调试</span><span lang="en">Inspection before the move and commissioning after the move for molding machines and robots</span></td></tr>
+          <tr><td><span lang="zh">新增自动化供应商</span><span lang="en">New automation suppliers</span></td><td><span lang="zh">视觉检测 + 自动装箱、仓储机器人、AMR 的选型和布局，接现有机台和我们的 WMS</span><span lang="en">Selection and layout of vision inspection + automatic boxing, storage robots and AMRs; integration with the existing machines and our WMS</span></td></tr>
+          <tr><td><span lang="zh">装修 / 机电施工单位</span><span lang="en">Fit-out / MEP contractors</span></td><td><span lang="zh">按施工图报价和施工</span><span lang="en">Quote and build to the construction drawings</span></td></tr>
+        </tbody></table></div>
+    </div>
+  </section>
+
+  <section id="next">
+    <div class="head"><span class="no">11</span><h2 lang="zh">确认后的下一步</h2><h2 lang="en">Next steps after confirmation</h2><p lang="zh">方向定了以后按这个顺序做。</p><p lang="en">Once the direction is set, in this order.</p></div>
+    <div class="next">
+      <div><b lang="zh">定稿布局</b><b lang="en">Final layout</b><p class="note" lang="zh">注塑部、仓库部回复后改布局数据；仓储系统、运行演示和本页用同一份数据一起重出。</p><p class="note" lang="en">Update the layout data once Injection Molding and Warehouse reply; the warehouse system, the operation demo and this page are regenerated together from the same data.</p></div>
+      <div><b lang="zh">装修方案</b><b lang="en">Fit-out scheme</b><p class="note" lang="zh">地坪、隔墙、照明、通风、冷却水、压缩空气、消防。</p><p class="note" lang="en">Flooring, partitions, lighting, ventilation, cooling water, compressed air, fire protection.</p></div>
+      <div><b lang="zh">电气方案</b><b lang="en">Electrical scheme</b><p class="note" lang="zh">按登记表铭牌功率做负荷计算，定变压器容量、配电和桥架。</p><p class="note" lang="en">Load calculation from the nameplate power in the register; set the transformer capacity, power distribution and cable trays.</p></div>
+      <div><b lang="zh">成本测算</b><b lang="en">Cost estimate</b><p class="note" lang="zh">分四块：搬迁、新增自动化、装修、电气；只用有出处的价格或询价结果，没有的标「需询价」。</p><p class="note" lang="en">In four parts: relocation, new automation, fit-out, electrical; only sourced prices or quotation results are used, anything else is marked “quotation needed”.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap"><span lang="zh">凯颜集团 · 稔田厂区生产布局（规划版）· __DATE__ · 运行过程见 <a href="https://claude.ai/artifact/Qw3wyDkqZbnaUq7TtLSbqX" target="_blank" rel="noopener">无人仓储运行演示</a>。三维模型按实拍资料建立，层高、净高部分为估算，施工前需现场实测。</span><span lang="en">Kaiyan Group · Rentian site production layout (planning draft) · __DATE__ · For the operating sequence see the <a href="https://claude.ai/artifact/Qw3wyDkqZbnaUq7TtLSbqX" target="_blank" rel="noopener">automated warehouse operation demo</a>. The 3D model is built from site photos; some floor heights and clear heights are estimates and must be measured on site before construction.</span></footer>
+
+<dialog id="lb"><button type="button" id="lb-x" aria-label="关闭" data-aria-en="Close">×</button><img id="lb-img" alt=""></dialog>
+
+<script>
+const EQ = __EQ_JSON__;
+const EQ_EN = __EQ_EN_JSON__;
+const ROOMS = __ROOMS_JSON__;
+const ROOMS_EN = __ROOMS_EN_JSON__;
+const REQ = __REQ_JSON__;
+const REQ_EN = __REQ_EN_JSON__;
+const DEC = __DEC_JSON__;
+const DEC_EN = __DEC_EN_JSON__;
+const UI = {"zh": {"eq": ["区域", "设备", "现有 / 新增", "数量", "说明"], "rooms": ["功能区", "需求（m²）", "本稿（m²）", "说明"], "req": ["部门 / 功能间", "需求（m²）", "需求表楼层", "本稿位置", "本稿（m²）", "状态", "说明"], "dec": ["事项", "情况", "建议", "谁定"]}, "en": {"eq": ["Area", "Equipment", "Existing / new", "Qty", "Notes"], "rooms": ["Room", "Requested (m²)", "This draft (m²)", "Notes"], "req": ["Department / room", "Requested (m²)", "Survey floor", "Placed in", "This draft (m²)", "Status", "Notes"], "dec": ["Item", "Situation", "Proposal", "Decided by"]}};
+const esc = s => String(s == null ? "" : s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const num = v => (typeof v === "number" ? (Math.round(v) === v ? String(v) : v.toFixed(0)) : "—");
+const thead = a => "<thead><tr>" + a.map(h => "<th>" + esc(h) + "</th>").join("") + "</tr></thead>";
+let lang = document.documentElement.dataset.lang === "en" ? "en" : "zh";
+
+// 表格：分组、标签颜色按中文数据判断，显示文字按当前语言取中文或英文那份
+function render() {
+  const en = lang === "en", U = UI[lang];
+  let cur = "", h = "";
+  EQ.forEach((r, i) => {
+    const s = en ? EQ_EN[i] : r;
+    if (r[0] !== cur) { cur = r[0]; h += '<tr class="cat"><td colspan="5">' + esc(s[0]) + "</td></tr>"; }
+    const cls = r[2] === "待定" ? " tbd" : r[2].indexOf("现有") === 0 ? "" : " new";
+    h += "<tr><td></td><td>" + esc(s[1]) + '</td><td><span class="tag' + cls + '">' + esc(s[2]) + '</span></td><td class="n">' + esc(s[3]) + "</td><td>" + esc(s[4]) + "</td></tr>";
+  });
+  document.getElementById("eq").innerHTML = thead(U.eq) + "<tbody>" + h + "</tbody>";
+  document.getElementById("rooms").innerHTML = thead(U.rooms) + "<tbody>" + ROOMS.map((r, i) => {
+    const s = en ? ROOMS_EN[i] : r;
+    return "<tr" + (r[3] ? ' class="short"' : "") + "><td>" + esc(s[0]) + '</td><td class="n">' + esc(s[1]) + '</td><td class="n">' + esc(s[2]) + "</td><td>" + esc(s[4]) + "</td></tr>";
+  }).join("") + "</tbody>";
+  let qd = "";
+  document.getElementById("reqt").innerHTML = thead(U.req) + "<tbody>" + REQ.map((r, i) => {
+    const s = en ? REQ_EN[i] : r;
+    let head = "";
+    if (r.dept !== qd) { qd = r.dept; head = '<tr class="cat"><td colspan="7">' + esc(s.dept) + "</td></tr>"; }
+    const cls = r.status === "面积不足" || r.status === "待定" ? "warn" : r.status === "按需求" ? "ok" : "";
+    return head + "<tr><td>" + esc(s.room) + '</td><td class="n">' + num(r.need) + "</td><td>" + esc(s.req_floor) + "</td><td>" + esc(s.floor) +
+      '</td><td class="n">' + num(r.area) + '</td><td><span class="tag ' + cls + '">' + esc(s.status) + "</span></td><td>" + esc(s.note) + "</td></tr>";
+  }).join("") + "</tbody>";
+  document.getElementById("dect").innerHTML = thead(U.dec) + "<tbody>" +
+    DEC.map((d, i) => { const s = en ? DEC_EN[i] : d; return "<tr><td><b>" + esc(s.item) + "</b></td><td>" + esc(s.situation) + "</td><td>" + esc(s.proposal) + "</td><td>" + esc(s.who) + "</td></tr>"; }).join("") + "</tbody>";
+}
+
+// 中英切换：根元素 data-lang 控制静态文字显隐；图片、alt、aria-label 换成对应语言
+function swapAttr(sel, attr, enKey, zhKey) {
+  document.querySelectorAll(sel).forEach(el => {
+    if (el.dataset[zhKey] == null) el.dataset[zhKey] = el.getAttribute(attr) || "";
+    el.setAttribute(attr, lang === "en" ? el.dataset[enKey] : el.dataset[zhKey]);
+  });
+}
+function setLang(l, save) {
+  lang = l === "en" ? "en" : "zh";
+  const root = document.documentElement;
+  root.dataset.lang = lang;
+  root.lang = lang === "en" ? "en" : "zh-CN";
+  if (save) { try { localStorage.setItem("rt-lang", lang); } catch (e) { /* 存不了就只切换本页 */ } }
+  document.querySelectorAll("[data-setlang]").forEach(b => b.setAttribute("aria-pressed", b.dataset.setlang === lang ? "true" : "false"));
+  document.querySelectorAll("img[data-src-en]").forEach(im => {
+    if (im.dataset.srcZh == null) im.dataset.srcZh = im.getAttribute("src");
+    const want = lang === "en" && im.dataset.enMissing == null ? im.dataset.srcEn : im.dataset.srcZh;
+    if (im.getAttribute("src") !== want) im.setAttribute("src", want);
+  });
+  swapAttr("[data-alt-en]", "alt", "altEn", "altZh");
+  swapAttr("[data-aria-en]", "aria-label", "ariaEn", "ariaZh");
+  render();
+}
+document.addEventListener("error", e => {                 // 英文图缺了就退回中文图
+  const im = e.target;
+  if (im.tagName === "IMG" && im.dataset.srcEn && im.getAttribute("src") === im.dataset.srcEn) {
+    im.dataset.enMissing = "";
+    im.setAttribute("src", im.dataset.srcZh);
+  }
+}, true);
+document.querySelectorAll("[data-setlang]").forEach(b => b.addEventListener("click", () => setLang(b.dataset.setlang, true)));
+window.addEventListener("hashchange", () => { if (location.hash === "#en") setLang("en", false); });
+setLang(lang, false);
+
+const lb = document.getElementById("lb"), img = document.getElementById("lb-img");
+document.addEventListener("click", e => {
+  const el = e.target.closest("img[data-zoom]");
+  if (!el) return;
+  img.src = el.src; img.alt = el.alt;
+  if (lb.showModal) lb.showModal();
+});
+document.getElementById("lb-x").addEventListener("click", () => lb.close());
+lb.addEventListener("click", e => { if (e.target === lb) lb.close(); });
+</script>

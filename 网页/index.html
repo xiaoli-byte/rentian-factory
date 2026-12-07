@@ -1,0 +1,1003 @@
+<title>稔田厂区外墙翻新</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;500&family=Montserrat:wght@500;800&display=swap">
+<style>
+/* 版式：建筑汇报图板——顶部图签（项目/建设单位/阶段/日期/坐标），各节用图号（效/模/立/算/总）编号，内容左对齐、满宽图像 */
+:root {
+  --paper: #f3f4f2;        /* 外墙白真石漆的冷白 */
+  --sheet: #ffffff;
+  --ink: #1f2427;          /* 炭灰 RAL 7016 一系 */
+  --ink-2: #5a6166;
+  --line: #d5d9db;
+  --panel: #383e42;        /* 深灰铝板 */
+  --panel-ink: #f2f3f3;
+  --accent: #e84f5c;       /* 开颜红 */
+  --navy: #1a1b54;         /* 开颜深蓝 */
+  --chip: #e7eaeb;
+  --bar: #b9c0c4;
+  --f-display: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --f-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --f-mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  --f-brand: "Montserrat", "Century Gothic", "Avenir", sans-serif;
+  --s-1: 0.75rem; --s-2: 0.875rem; --s-3: 1rem; --s-4: 1.25rem; --s-5: 1.75rem; --s-6: 2.6rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #14171a; --sheet: #1b1f22; --ink: #e8ebec; --ink-2: #a3abb0; --line: #2e3438;
+    --panel: #2a3034; --panel-ink: #eef0f1; --accent: #f0636f; --navy: #b9bdf5; --chip: #262c30; --bar: #4b555b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #14171a; --sheet: #1b1f22; --ink: #e8ebec; --ink-2: #a3abb0; --line: #2e3438;
+  --panel: #2a3034; --panel-ink: #eef0f1; --accent: #f0636f; --navy: #b9bdf5; --chip: #262c30; --bar: #4b555b;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font-family: var(--f-body); font-size: var(--s-3); line-height: 1.7; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-inline: 16px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; line-height: 1.25; }
+p { margin: 0; }
+.mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+a { color: var(--accent); }
+button { font: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* 图签 */
+.titleblock { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: end; padding-block: 28px 20px; }
+.brand { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; color: var(--ink-2); }
+.kmark { font-family: var(--f-brand); font-weight: 800; font-size: 1.9rem; line-height: 1; color: transparent;
+  background: repeating-linear-gradient(to bottom, var(--accent) 0 11.5%, transparent 11.5% 14.285%);
+  -webkit-background-clip: text; background-clip: text; }
+.wordmark { font-family: var(--f-brand); font-weight: 500; font-size: 1.05rem; color: var(--navy); letter-spacing: 0.01em; }
+.titleblock h1 { font-size: clamp(2rem, 5vw, var(--s-6)); font-weight: 900; letter-spacing: -0.01em; }
+.titleblock .lede { color: var(--ink-2); margin-top: 8px; max-width: 62ch; }
+.tb { display: grid; grid-template-columns: repeat(5, auto); border: 1px solid var(--ink); font-size: var(--s-1); background: var(--sheet); }
+.tb div { padding: 6px 12px; border-right: 1px solid var(--line); }
+.tb div:last-child { border-right: 0; }
+.tb b { display: block; font-weight: 500; color: var(--ink-2); letter-spacing: 0.08em; }
+.tb span { font-family: var(--f-mono); }
+
+/* 导航 */
+nav.toc { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: color-mix(in srgb, var(--paper) 92%, transparent);
+  backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
+nav.toc .wrap { display: flex; gap: 4px; overflow-x: auto; padding-block: 8px; scrollbar-width: none; }
+nav.toc a { white-space: nowrap; text-decoration: none; color: var(--ink); padding: 4px 10px; border-radius: 4px; font-size: var(--s-2); }
+nav.toc a:hover { background: var(--chip); }
+nav.toc a .mono { color: var(--accent); margin-right: 6px; font-size: var(--s-1); }
+
+/* 首图 */
+.hero { position: relative; margin-top: 18px; }
+.hero img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 2px; }
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--panel); color: var(--panel-ink); }
+.facts div { padding: 14px 18px; border-right: 1px solid color-mix(in srgb, var(--panel-ink) 15%, transparent); }
+.facts div:last-child { border-right: 0; }
+.facts b { display: block; font-family: var(--f-mono); font-size: var(--s-4); font-weight: 500; font-variant-numeric: tabular-nums; }
+.facts span { font-size: var(--s-1); opacity: 0.75; letter-spacing: 0.06em; }
+.facts .hl b { color: #ff8a93; }
+
+/* 节 */
+section { padding-block: 56px 8px; scroll-margin-top: 56px; }
+.sec-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; align-items: baseline; margin-bottom: 18px; }
+.sheetno { font-family: var(--f-mono); font-size: var(--s-1); border: 1px solid var(--ink); padding: 2px 8px; letter-spacing: 0.04em; }
+.sec-head h2 { font-size: var(--s-5); font-weight: 700; }
+.sec-head p { grid-column: 2; color: var(--ink-2); max-width: 70ch; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.chip { border: 1px solid var(--line); background: var(--sheet); color: var(--ink); padding: 5px 12px; border-radius: 999px; cursor: pointer; font-size: var(--s-2); }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+/* 前后对比滑块 */
+.ba { position: relative; --pos: 50%; overflow: hidden; border-radius: 2px; background: var(--chip); max-width: 100%; }
+.ba img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; user-select: none; -webkit-user-drag: none; }
+.ba img.after { position: absolute; inset: 0; height: 100%; clip-path: inset(0 0 0 var(--pos)); }
+.ba input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: ew-resize; margin: 0; }
+.ba .handle { position: absolute; top: 0; bottom: 0; left: var(--pos); width: 2px; background: #fff; pointer-events: none; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+.ba .handle::after { content: "⟷"; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 38px; height: 38px; border-radius: 50%;
+  background: #fff; color: #1f2427; display: grid; place-items: center; font-size: 18px; box-shadow: 0 1px 6px rgba(0,0,0,.3); }
+.ba .tag { position: absolute; top: 12px; padding: 3px 10px; font-size: var(--s-1); background: rgba(20,22,26,.78); color: #fff; letter-spacing: 0.06em; pointer-events: none; }
+.ba .tag.l { left: 12px; } .ba .tag.r { right: 12px; }
+.ba input:focus-visible ~ .handle::after { outline: 2px solid var(--accent); }
+
+/* 三方案 */
+.schemes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.scheme figure { margin: 0; }
+.scheme img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; cursor: zoom-in; }
+.scheme h3 { font-size: var(--s-3); font-weight: 700; margin-top: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.scheme p { font-size: var(--s-2); color: var(--ink-2); margin-top: 4px; }
+.picked { font-size: var(--s-1); font-weight: 500; color: #fff; background: var(--accent); padding: 1px 8px; border-radius: 2px; letter-spacing: 0.06em; }
+
+/* 图库 */
+.gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.gallery figure { margin: 0; }
+.gallery img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; cursor: zoom-in; }
+.gallery figcaption { font-size: var(--s-2); color: var(--ink-2); margin-top: 6px; }
+.gallery.night { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* 三维 */
+.viewer { position: relative; background: #cfd8e0; border-radius: 2px; overflow: hidden; aspect-ratio: 16 / 9; max-height: 78vh; width: 100%; }
+.v-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--ink); }
+.seg button { border: 0; background: var(--sheet); color: var(--ink); padding: 5px 14px; cursor: pointer; font-size: var(--s-2); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.v-load { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(207,216,224,.85); color: #1f2427; font-family: var(--f-mono); font-size: var(--s-2); }
+
+/* 三维漫游 */
+.v-wrap { display: flex; flex-direction: column; gap: 10px; background: var(--paper); }
+.v-wrap:fullscreen { padding: 10px; background: #15181b; }
+.v-wrap:fullscreen .viewer { flex: 1; aspect-ratio: auto; max-height: none; }
+.v-wrap:fullscreen .v-lbl { color: #c3c9cd; }
+.v-toolbar { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+.v-btn { border: 1px solid var(--ink); background: var(--sheet); color: var(--ink); padding: 5px 12px; cursor: pointer; font-size: var(--s-2); }
+.v-lbl { font-size: var(--s-1); color: var(--ink-2); letter-spacing: 0.08em; white-space: nowrap; }
+.viewer canvas.v-gl { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
+.v-scheme { position: absolute; top: 10px; left: 10px; padding: 3px 10px; background: rgba(20,22,26,.78); color: #fff; font-size: var(--s-1); letter-spacing: 0.06em; pointer-events: none; }
+.v-help { position: absolute; left: 10px; bottom: 10px; max-width: calc(100% - 200px); font-size: var(--s-1); color: #1f2427; background: rgba(255,255,255,.85); padding: 3px 8px; pointer-events: none; }
+.v-map { position: absolute; right: 10px; bottom: 10px; width: 170px; height: 170px; border: 2px solid rgba(255,255,255,.9); box-shadow: 0 1px 6px rgba(0,0,0,.3); cursor: crosshair; background: #cfd8e0; }
+.v-joy { position: absolute; left: 18px; bottom: 52px; width: 120px; height: 120px; border-radius: 50%; background: rgba(255,255,255,.3); border: 2px solid rgba(255,255,255,.85); touch-action: none; }
+.v-knob { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; background: rgba(255,255,255,.92); pointer-events: none; }
+.v-ud { position: absolute; right: 192px; bottom: 30px; display: flex; flex-direction: column; gap: 10px; }
+.v-ud button { width: 50px; height: 50px; border-radius: 50%; border: 0; background: rgba(255,255,255,.88); color: #1f2427; font-size: 16px; touch-action: none; }
+.v-tour { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; background: rgba(255,255,255,.9); padding: 4px 8px; color: #1f2427; }
+.v-tour .v-btn { border-color: #1f2427; background: #fff; color: #1f2427; }
+.v-tour input { width: min(36vw, 260px); }
+.v-views { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; align-items: center; }
+.v-views .chips { margin: 0; }
+@media (max-width: 860px) {
+  .v-map { width: 116px; height: 116px; }
+  .v-help { max-width: calc(100% - 140px); }
+  .v-ud { right: 138px; }
+  .v-tour { top: auto; bottom: 136px; }
+}
+@media (max-width: 600px) { .v-wrap .viewer { aspect-ratio: 4 / 5; max-height: 72vh; } }
+@media (pointer: coarse) { .v-help { bottom: auto; top: 40px; max-width: calc(100% - 20px); } }
+
+/* 立面 */
+.elev figure { margin: 0 0 22px; }
+.elev img { display: block; width: 100%; height: auto; background: #fff; border: 1px solid var(--line); cursor: zoom-in; }
+.elev figcaption { font-size: var(--s-2); color: var(--ink-2); margin-top: 6px; }
+
+/* 工程量 */
+.qtiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+.qtile { background: var(--sheet); border: 1px solid var(--line); border-top: 3px solid var(--panel); padding: 14px 16px; }
+.qtile b { display: block; font-family: var(--f-mono); font-size: var(--s-5); font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.qtile span { font-size: var(--s-2); color: var(--ink-2); }
+table.lines.wide { min-width: 980px; }
+table.lines th.n { text-align: right; }
+@media (max-width: 860px) { .qtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.budget-top { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.total { background: var(--panel); color: var(--panel-ink); padding: 22px 24px; }
+.total .lbl { font-size: var(--s-1); letter-spacing: 0.1em; opacity: 0.75; }
+.total .num { font-family: var(--f-mono); font-size: clamp(2.2rem, 6vw, 3.4rem); font-weight: 500; line-height: 1.1; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.total .num small { font-size: 0.4em; margin-left: 6px; font-family: var(--f-body); }
+.total .note { font-size: var(--s-2); opacity: 0.8; margin-top: 10px; }
+.sumtab { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: var(--s-2); }
+.sumtab td { padding: 6px 0; border-bottom: 1px solid color-mix(in srgb, var(--panel-ink) 15%, transparent); }
+.sumtab td.n { text-align: right; font-family: var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sumtab tr.t td { font-weight: 700; border-bottom: 0; padding-top: 10px; }
+.split h3, .savings h3, .items h3 { font-size: var(--s-3); font-weight: 700; margin-bottom: 10px; }
+.bars { display: grid; gap: 10px; }
+.brow { display: grid; grid-template-columns: 5.5em minmax(0, 1fr) 7.5em; gap: 10px; align-items: center; font-size: var(--s-2); }
+.track { position: relative; height: 14px; background: var(--chip); }
+.track .rng { position: absolute; top: 0; bottom: 0; background: var(--bar); }
+.track .rng::before, .track .rng::after { content: ""; position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
+.track .rng::before { left: 0; } .track .rng::after { right: 0; }
+.brow .v { font-family: var(--f-mono); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.axis { display: grid; grid-template-columns: 5.5em minmax(0, 1fr) 7.5em; gap: 10px; font-size: var(--s-1); color: var(--ink-2); }
+.axis .ticks { display: flex; justify-content: space-between; font-family: var(--f-mono); }
+.savings { margin-top: 28px; }
+.savings ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.savings li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 10px 14px; border-left: 3px solid var(--accent); background: var(--sheet); }
+.savings li .s { font-family: var(--f-mono); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.savings li small { grid-column: 1 / -1; color: var(--ink-2); }
+.items { margin-top: 28px; }
+.items details { background: var(--sheet); border: 1px solid var(--line); }
+.items summary { cursor: pointer; padding: 12px 16px; font-weight: 500; }
+.tablewrap { overflow-x: auto; }
+table.lines { border-collapse: collapse; width: 100%; min-width: 760px; font-size: var(--s-2); }
+table.lines th, table.lines td { padding: 7px 10px; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+table.lines th { font-weight: 500; color: var(--ink-2); font-size: var(--s-1); letter-spacing: 0.04em; background: var(--chip); }
+table.lines td.n { text-align: right; font-family: var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.lines tr.cat td { background: color-mix(in srgb, var(--chip) 60%, transparent); font-weight: 700; }
+table.lines td small { display: block; color: var(--ink-2); }
+.caveat { font-size: var(--s-2); color: var(--ink-2); margin-top: 14px; max-width: 80ch; }
+.caveat a { word-break: break-all; }
+
+/* 总平面 */
+.site { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.site img { width: 100%; height: auto; display: block; cursor: zoom-in; }
+.site ul { margin: 0; padding-left: 1.1em; color: var(--ink-2); }
+.site li { margin-bottom: 6px; }
+
+footer { padding-block: 48px 40px; color: var(--ink-2); font-size: var(--s-2); }
+
+/* 大图 */
+dialog.lb { border: 0; padding: 0; background: transparent; max-width: 96vw; max-height: 94vh; overflow: auto; }
+dialog.lb::backdrop { background: rgba(10,12,14,.86); }
+dialog.lb img { display: block; max-width: 96vw; height: auto; }
+dialog.lb.wide img { max-width: none; width: 2600px; }
+dialog.lb .x { position: fixed; top: 14px; right: 18px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: #fff; color: #1f2427; font-size: 22px; cursor: pointer; }
+
+@media (max-width: 860px) {
+  .titleblock { grid-template-columns: minmax(0, 1fr); }
+  .tb { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tb div { border-bottom: 1px solid var(--line); }
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .facts div:nth-child(2) { border-right: 0; }
+  .schemes, .gallery, .gallery.night, .budget-top, .site { grid-template-columns: minmax(0, 1fr); }
+  .sec-head { grid-template-columns: minmax(0, 1fr); }
+  .sec-head p { grid-column: 1; }
+  .viewer { aspect-ratio: 4 / 3; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
+</style>
+
+<header class="wrap titleblock">
+  <div>
+    <div class="brand"><span class="kmark">K</span><span class="wordmark">kaiyan medical</span><span>凯颜集团</span></div>
+    <h1>稔田厂区外墙翻新</h1>
+    <p class="lede">1栋、2栋生产厂房，员工宿舍与底层平台，货仓部和大门。按实拍资料建模，在原结构、原门窗洞口不变的前提下做了三套外墙翻新方案和一个只刷涂料的经济版；方案一已深化到效果图、立面和工程量，经济版附效果图和工程量。</p>
+  </div>
+  <div class="tb" aria-label="图签">
+    <div><b>建设单位</b>凯颜集团</div>
+    <div><b>阶段</b>方案深化</div>
+    <div><b>方案</b>方案一 · 经济版</div>
+    <div><b>日期</b><span>2026-10-16</span></div>
+    <div><b>位置</b><span>22°42′N 113°49′E</span></div>
+  </div>
+</header>
+
+<nav class="toc" aria-label="目录">
+  <div class="wrap">
+    <a href="#compare"><span class="mono">效-01</span>前后对比</a>
+    <a href="#tri"><span class="mono">效-02</span>现状 · 经济版 · 方案一</a>
+    <a href="#schemes"><span class="mono">效-03</span>三套方案</a>
+    <a href="#deep"><span class="mono">效-04</span>效果图库</a>
+    <a href="#model"><span class="mono">模-01</span>三维漫游</a>
+    <a href="#elev"><span class="mono">立-01</span>立面</a>
+    <a href="#qty"><span class="mono">量-01</span>工程量</a>
+    <a href="#site"><span class="mono">总-01</span>总平面</a>
+  </div>
+</nav>
+
+<main class="wrap">
+  <div class="hero">
+    <img src="img/s1-aerial-sw.jpg" alt="方案一 厂区鸟瞰（西南，G107 一侧）" data-zoom>
+    <div class="facts">
+      <div><b>4 栋</b><span>1栋 · 2栋 · 宿舍 · 货仓部</span></div>
+      <div><b>50 × 27 m</b><span>厂房平面（3 层）</span></div>
+      <div><b id="fact-area">—</b><span>外立面施工面积</span></div>
+      <div class="hl"><b>2 档做法</b><span>经济版（只刷涂料）· 方案一（全面翻新）</span></div>
+    </div>
+  </div>
+
+  <section id="compare">
+    <div class="sec-head">
+      <span class="sheetno">效-01</span><h2>前后对比</h2>
+      <p>先选对比哪两个版本，再选视角，拖动画面中间的竖线对比。现状为按实拍建的模型。</p>
+    </div>
+    <div class="v-bar">
+      <div class="seg" role="group" aria-label="对比的两个版本" id="ba-pair">
+        <button type="button" data-pair="asis,eco" aria-pressed="true">现状 ↔ 经济版</button>
+        <button type="button" data-pair="asis,s1" aria-pressed="false">现状 ↔ 方案一</button>
+        <button type="button" data-pair="eco,s1" aria-pressed="false">经济版 ↔ 方案一</button>
+      </div>
+    </div>
+    <div class="chips" id="ba-views" role="group" aria-label="选择视角"></div>
+    <div class="ba" id="ba">
+      <img id="ba-before" src="img/asis-aerial-sw.jpg" alt="现状">
+      <img class="after" id="ba-after" src="img/eco-aerial-sw.jpg" alt="经济版">
+      <input type="range" id="ba-range" min="0" max="100" value="50" aria-label="拖动对比两个版本">
+      <span class="handle" aria-hidden="true"></span>
+      <span class="tag l" id="ba-l">现状</span><span class="tag r" id="ba-r">经济版</span>
+    </div>
+  </section>
+
+  <section id="tri">
+    <div class="sec-head">
+      <span class="sheetno">效-02</span><h2>现状 · 经济版 · 方案一</h2>
+      <p>同一视角三个版本并排。点图片看大图。</p>
+    </div>
+    <div class="chips" id="tri-views" role="group" aria-label="选择视角"></div>
+    <div class="schemes">
+      <div class="scheme"><figure><img id="tri-asis" src="img/asis-aerial-sw.jpg" alt="现状" data-zoom></figure>
+        <h3>现状</h3>
+        <p>米黄马赛克外墙、蓝白腰线，白框绿玻璃窗，旧标语和招工横幅。</p></div>
+      <div class="scheme"><figure><img id="tri-eco" src="img/eco-aerial-sw.jpg" alt="经济版" data-zoom></figure>
+        <h3>经济版：只刷涂料</h3>
+        <p>保留原窗、原门和屋面，不上铝板。墙面按方案一配色刷涂料（深灰窗带、楼梯塔、开颜红竖线），雨棚、门廊、压顶、钢构、雨水管刷漆，喷涂开颜标识，铲除旧标语，围墙、门卫一并刷新。</p></div>
+      <div class="scheme"><figure><img id="tri-s1" src="img/s1-aerial-sw.jpg" alt="方案一" data-zoom></figure>
+        <h3>方案一：全面翻新</h3>
+        <p>深灰铝板窗带和楼梯塔，更换断桥铝窗与 Low-E 玻璃，快速卷帘门，开颜发光字与红色灯带，大门标识墙、庭院灯，宿舍二层屋顶花园。</p></div>
+    </div>
+  </section>
+
+  <section id="schemes">
+    <div class="sec-head">
+      <span class="sheetno">效-03</span><h2>三套方案</h2>
+      <p>同一风格（白墙 + 深灰窗带 + 开颜红点缀）、同一改造力度下的三种做法。点图片看大图。</p>
+    </div>
+    <div class="chips" id="sc-views" role="group" aria-label="选择视角"></div>
+    <div class="schemes">
+      <div class="scheme"><figure><img id="sc-1" src="img/s1-aerial-sw.jpg" alt="方案一" data-zoom></figure>
+        <h3>方案一「横向窗带」<span class="picked">已深化</span></h3>
+        <p>2F、3F 窗行各一条深灰铝板窗带，1F 浅灰，楼梯塔深灰竖缝铝板加开颜红竖线。</p></div>
+      <div class="scheme"><figure><img id="sc-2" src="img/s2-aerial-sw.jpg" alt="方案二" data-zoom></figure>
+        <h3>方案二「整层深灰 + 白色竖条」</h3>
+        <p>2F~3F 窗带与窗间墙连成整片深灰，柱位加白色竖向铝条，立面成格构。</p></div>
+      <div class="scheme"><figure><img id="sc-3" src="img/s3-aerial-sw.jpg" alt="方案三" data-zoom></figure>
+        <h3>方案三「白色体量 + 深灰窗套」</h3>
+        <p>墙面以白为主，2F 以上每扇窗加深灰窗套，1F 整层炭灰基座，楼梯塔浅灰。</p></div>
+    </div>
+  </section>
+
+  <section id="deep">
+    <div class="sec-head">
+      <span class="sheetno">效-04</span><h2>效果图库</h2>
+      <p>方案一深化：大门标识墙、庭院灯、雨水管移位、宿舍二层屋顶花园；夜景为标识发光字、开颜红灯带、雨棚筒灯、楼梯塔洗墙灯和室内照明。经济版：只刷涂料的 8 个视角。</p>
+    </div>
+    <div class="chips" role="group" aria-label="选择图库">
+      <button class="chip" id="dn-day" aria-pressed="true" type="button">方案一 · 日景</button>
+      <button class="chip" id="dn-night" aria-pressed="false" type="button">方案一 · 夜景</button>
+      <button class="chip" id="dn-eco" aria-pressed="false" type="button">经济版</button>
+    </div>
+    <div class="gallery" id="g-day"></div>
+    <div class="gallery night" id="g-night" hidden></div>
+    <div class="gallery" id="g-eco" hidden></div>
+  </section>
+
+  <section id="model">
+    <div class="sec-head">
+      <span class="sheetno">模-01</span><h2>三维漫游</h2>
+      <p>选方案、选模式、选视角。切换方案时停在原地，方便在同一个位置对比。网页版为纯色材质、简化树木，细节以效果图为准。</p>
+    </div>
+    <div class="v-wrap" id="v-wrap">
+      <div class="v-toolbar">
+        <span class="v-lbl">方案</span><div class="seg" role="group" aria-label="方案" id="v-schemes"></div>
+        <span class="v-lbl">模式</span><div class="seg" role="group" aria-label="查看模式" id="v-modes"></div>
+        <button type="button" class="v-btn" id="v-full">全屏</button>
+      </div>
+      <div class="viewer" id="viewer">
+        <div class="v-load" id="v-load">正在加载模型…</div>
+        <div class="v-scheme" id="v-scheme"></div>
+        <div class="v-help" id="v-help"></div>
+        <canvas class="v-map" id="v-map" width="340" height="340" aria-label="小地图，点击可传送"></canvas>
+        <div class="v-joy" id="v-joy" hidden><div class="v-knob" id="v-knob"></div></div>
+        <div class="v-ud" id="v-ud" hidden><button type="button" id="v-up">升</button><button type="button" id="v-down">降</button></div>
+        <div class="v-tour" id="v-tour" hidden>
+          <button type="button" class="v-btn" id="t-play">暂停</button>
+          <input type="range" id="t-seek" min="0" max="1000" value="0" aria-label="巡游进度">
+          <select id="t-speed" aria-label="巡游速度"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select>
+        </div>
+      </div>
+      <div class="v-views">
+        <span class="v-lbl">高空</span><div class="chips" id="v-air"></div>
+        <span class="v-lbl">人视</span><div class="chips" id="v-eye"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="elev" class="elev">
+    <div class="sec-head">
+      <span class="sheetno">立-01</span><h2>立面图（方案一）</h2>
+      <p>正投影立面，含标高、柱网尺寸和材料编号。色号为建议值，需现场打样确认。点图片看原尺寸。</p>
+    </div>
+    <figure><img src="img/elev-b1.jpg" alt="1栋 西立面" data-zoom="wide"><figcaption>立-01 · 1栋 西立面</figcaption></figure>
+    <figure><img src="img/elev-b2.jpg" alt="2栋 西立面" data-zoom="wide"><figcaption>立-02 · 2栋 西立面</figcaption></figure>
+    <figure><img src="img/elev-dorm.jpg" alt="宿舍及底层平台 东立面" data-zoom="wide"><figcaption>立-03 · 宿舍及底层平台 东立面</figcaption></figure>
+  </section>
+
+  <section id="qty">
+    <div class="sec-head">
+      <span class="sheetno">量-01</span><h2>工程量</h2>
+      <p>工程量取自三维模型，供施工单位询价使用；单价由施工单位按询价清单填报，本页不列价格。层高和窗洞为照片估算，报价前请现场复核。</p>
+    </div>
+    <div class="v-bar">
+      <div class="seg" role="group" aria-label="版本" id="q-ver">
+        <button type="button" data-ver="eco" aria-pressed="true">经济版</button>
+        <button type="button" data-ver="s1" aria-pressed="false">方案一</button>
+      </div>
+    </div>
+    <div class="qtiles" id="q-tiles"></div>
+    <div class="items">
+      <details open>
+        <summary>工程量明细（<span id="q-count"></span> 项）</summary>
+        <div class="tablewrap"><table class="lines wide" id="q-lines"></table></div>
+      </details>
+    </div>
+    <p class="caveat">询价文件：《<span id="q-file"></span>》，含工程量、做法、规格与建议色号，单价留空由施工单位填写。色号为建议值，需现场打样确认；标识需按深圳市户外招牌设施相关规定确认报建要求。</p>
+  </section>
+
+  <section id="site">
+    <div class="sec-head">
+      <span class="sheetno">总-01</span><h2>总平面</h2>
+      <p>厂区布局由实拍照片、视频的 GPS 与拍摄方位推算，已与甲方确认。</p>
+    </div>
+    <div class="site">
+      <img src="img/siteplan.jpg" alt="稔田厂区总平面俯视" data-zoom>
+      <ul>
+        <li>西侧临 G107（凤塘大道），1栋大门、门卫和货仓部在西南角。</li>
+        <li>1栋为 3 层厂房，平面 50 m × 27 m，长轴约北偏东 20°；楼梯在西北、西南两角，货梯在北端。</li>
+        <li>宿舍 5 层（一层食堂），平面 33.7 m × 11.5 m，在 1栋北半段西侧；前面的钢柱底层平台同样 33.7 m × 11.5 m，屋面在方案一中做成宿舍二层屋顶花园。</li>
+        <li>2栋在 1栋北侧约 10 m，与 1栋同轴，平面与 1栋基本相同，南端有门廊主入口，西侧为独立院子和大门。</li>
+        <li>层高（厂房 4.8 / 4.2 / 4.2 m，宿舍 3.6 + 4 × 3.0 m）和窗洞尺寸为照片估算，施工前需现场复核。</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  凯颜集团 · 稔田厂区外墙翻新 · 模型与效果图由 Blender 按实拍资料建模渲染；工程量与询价见《经济版_外墙刷新询价清单.xlsx》《方案一_外墙翻新询价清单.xlsx》。
+</footer>
+
+<dialog class="lb" id="lb"><button class="x" id="lb-x" type="button" aria-label="关闭">×</button><img id="lb-img" alt=""></dialog>
+
+<script>
+const QTY = {"s1": {"file": "方案一_外墙翻新询价清单.xlsx", "rows": [{"no": 1, "cat": "外墙饰面", "item": "外墙白色真石漆（含窗洞侧壁）", "spec": "近 RAL 9010；请注明品牌、型号、涂层体系", "unit": "m²", "qty": {"1栋": 691.2, "2栋": 651.7, "宿舍": 902.4, "货仓部": 191.7}, "total": 2437.0, "src": "模型统计（外表面 + 洞口侧壁，未含女儿墙内侧）", "note": "原马赛克面层清洗、拉毛后施工"}, {"no": 2, "cat": "外墙饰面", "item": "1F 浅灰真石漆", "spec": "近 RAL 7035", "unit": "m²", "qty": {"1栋": 515, "2栋": 503.6, "宿舍": 243.5}, "total": 1262.1, "src": "模型统计；宿舍为一层（食堂）外墙", "note": ""}, {"no": 3, "cat": "外墙饰面", "item": "宿舍阳台组暖灰真石漆", "spec": "近 RAL 7044", "unit": "m²", "qty": {"宿舍": 169.3}, "total": 169.3, "src": "模型统计", "note": ""}, {"no": 4, "cat": "外墙饰面", "item": "深灰勒脚（真石漆）", "spec": "近 RAL 7022，高 0.6 m（宿舍、平房 0.5 m）", "unit": "m²", "qty": {"1栋": 86.7, "2栋": 87.7, "宿舍": 39.8, "货仓部": 23}, "total": 237.2, "src": "模型统计", "note": ""}, {"no": 5, "cat": "外墙饰面", "item": "外墙基层处理（马赛克清洗、空鼓铲除修补、界面剂、局部抗裂砂浆）", "spec": "按真石漆面积计", "unit": "m²", "qty": {"1栋": 1292.9, "2栋": 1243.0, "宿舍": 1355.0, "货仓部": 214.7}, "total": 4105.6, "src": "公式：真石漆四项面积之和", "note": "请先检测空鼓率；如需整体铲除重抹，另列单价"}, {"no": 6, "cat": "外墙饰面", "item": "阳台内墙暖白涂料", "spec": "近 RAL 9001，外墙弹性涂料", "unit": "m²", "qty": {"宿舍": 432}, "total": 432.0, "src": "模型统计（凹阳台后墙、侧墙）", "note": ""}, {"no": 7, "cat": "外墙饰面", "item": "平台板底、隔墙白色涂料", "spec": "近 RAL 9010", "unit": "m²", "qty": {"底层平台": 595.2}, "total": 595.2, "src": "模型统计（平台板底、板边及板下隔墙）", "note": ""}, {"no": 8, "cat": "铝板与线条", "item": "深灰铝单板窗带（2F、3F）", "spec": "2.5 mm 铝单板氟碳喷涂，近 RAL 7016，竖缝 1.2 m，含钢龙骨", "unit": "m²", "qty": {"1栋": 397.9, "2栋": 403.2}, "total": 801.1, "src": "模型统计（窗带范围扣除窗洞）", "note": "请注明板厚、涂层体系、龙骨规格"}, {"no": 9, "cat": "铝板与线条", "item": "楼梯塔 / 出屋面深灰竖缝铝板", "spec": "近 RAL 7015，竖缝 0.6 m，含钢龙骨", "unit": "m²", "qty": {"1栋": 542.9, "2栋": 522.4, "宿舍": 200.4}, "total": 1265.7, "src": "模型统计（厂房楼梯塔外立面 + 出屋面楼梯间；宿舍 3 个出屋面间）", "note": ""}, {"no": 10, "cat": "铝板与线条", "item": "开颜红竖线（铝板烤漆）", "spec": "品牌色 #E84F5C（按 VI 校色），宽 0.35 m", "unit": "m²", "qty": {"1栋": 34.6, "2栋": 33.7}, "total": 68.3, "src": "模型统计（楼梯塔交接处）", "note": ""}, {"no": 11, "cat": "铝板与线条", "item": "深灰铝板压顶", "spec": "近 RAL 7016，宽约 0.3 m", "unit": "m", "qty": {"1栋": 182.6, "2栋": 182.6, "宿舍": 158.4, "货仓部": 53}, "total": 576.6, "src": "按图计算：女儿墙 + 出屋面楼梯间顶周长", "note": ""}, {"no": 12, "cat": "铝板与线条", "item": "雨棚 / 门廊铝板封檐（含钢架）", "spec": "近 RAL 7016，高约 0.75 m", "unit": "m", "qty": {"1栋": 32.7, "2栋": 43.1, "底层平台": 56.7}, "total": 132.5, "src": "按图计算：雨棚正面 + 两侧；2栋含门廊；平台为檐口三面", "note": ""}, {"no": 13, "cat": "门窗", "item": "深灰断桥铝合金窗 + Low-E 中空玻璃（含拆旧）", "spec": "型材近 RAL 7016，6+12A+6 Low-E；原洞口不变", "unit": "m²", "qty": {"1栋": 406, "2栋": 419.4, "宿舍": 216.7, "货仓部": 24.6}, "total": 1066.7, "src": "模型统计（洞口面积；含宿舍凹阳台内窗、2栋门廊玻璃门）", "note": "请注明型材系列、壁厚、玻璃配置、五金品牌"}, {"no": 14, "cat": "门窗", "item": "同上（樘数）", "spec": "", "unit": "樘", "qty": {"1栋": 63, "2栋": 77, "宿舍": 126, "货仓部": 8}, "total": 274.0, "src": "模型统计（每个洞口计 1 樘）", "note": "只计数量，按上一行面积报价"}, {"no": 15, "cat": "门窗", "item": "灰色快速卷帘门", "spec": "近 RAL 7037，PVC 快速门含电机、感应；原洞口不变", "unit": "m²", "qty": {"1栋": 45.4, "2栋": 49.1, "宿舍": 25.9}, "total": 120.4, "src": "按洞口计算：1栋 3 樘、2栋 4 樘（含 2F/3F 吊装口）、宿舍一层 4 樘", "note": "也可按樘报价，请注明"}, {"no": 16, "cat": "屋面与平台", "item": "屋面防水涂层（含雨棚顶）", "spec": "2 mm 聚氨酯或 JS 防水涂料，面层浅灰", "unit": "m²", "qty": {"1栋": 1459.3, "2栋": 1425.3, "宿舍": 465.9, "货仓部": 157.6}, "total": 3508.1, "src": "模型统计", "note": ""}, {"no": 17, "cat": "屋面与平台", "item": "宿舍二层屋顶花园铺装", "spec": "防滑仿石砖 600×600 + 找平层", "unit": "m²", "qty": {"底层平台": 387.6}, "total": 387.6, "src": "模型统计（平台屋面整面）", "note": "防水见上一行"}, {"no": 18, "cat": "屋面与平台", "item": "平台玻璃栏杆（高 1.1 m）", "spec": "深灰钢立柱 + 夹胶玻璃", "unit": "m", "qty": {"底层平台": 53.1}, "total": 53.1, "src": "按图计算：东侧 33.7 m + 两端各 9.7 m", "note": ""}, {"no": 19, "cat": "屋面与平台", "item": "平台花池 / 木座椅", "spec": "花池 1.2×3.2 m 含绿植；防腐木座椅", "unit": "个", "qty": {"底层平台": 11}, "total": 11.0, "src": "花池 4 个 + 座椅 7 个", "note": ""}, {"no": 20, "cat": "屋面与平台", "item": "平台钢柱、钢梁除锈刷深灰防锈面漆", "spec": "近 RAL 7016", "unit": "m²", "qty": {"底层平台": 166.9}, "total": 166.9, "src": "模型统计（展开面积）", "note": ""}, {"no": 21, "cat": "灯光与标识", "item": "开颜红 LED 灯带", "spec": "户外防水线条灯，红色，含电源与控制", "unit": "m", "qty": {"1栋": 21.7, "2栋": 24.7, "底层平台": 33.9, "场地": 8.2}, "total": 88.5, "src": "按图计算：雨棚 / 门廊 / 平台檐口 / 标识墙底部", "note": ""}, {"no": 22, "cat": "灯光与标识", "item": "雨棚、门廊筒灯", "spec": "户外防水筒灯", "unit": "个", "qty": {"1栋": 8, "2栋": 13}, "total": 21.0, "src": "模型统计", "note": ""}, {"no": 23, "cat": "灯光与标识", "item": "女儿墙开颜标识发光字", "spec": "K + kaiyan medical + 凯颜集团，长约 16 m，K 高约 1.8 m；不锈钢烤漆 + LED 内透光 + 钢架", "unit": "套", "qty": {"1栋": 1, "2栋": 1}, "total": 2.0, "src": "西立面女儿墙中部", "note": "需按深圳户外招牌设施技术规范报建"}, {"no": 24, "cat": "灯光与标识", "item": "楼号发光字（1栋 / 2栋）", "spec": "白色，字高约 0.95 m", "unit": "处", "qty": {"1栋": 2, "2栋": 2}, "total": 4.0, "src": "两座楼梯塔各 1 处", "note": ""}, {"no": 25, "cat": "灯光与标识", "item": "2栋门廊标识、平台檐口标识字", "spec": "白色发光字", "unit": "处", "qty": {"2栋": 1, "底层平台": 1}, "total": 2.0, "src": "", "note": ""}, {"no": 26, "cat": "灯光与标识", "item": "庭院灯", "spec": "高 4.5 m，含基础、电缆", "unit": "套", "qty": {"场地": 8}, "total": 8.0, "src": "1栋院 3、大门内 1、2栋院 4", "note": ""}, {"no": 27, "cat": "灯光与标识", "item": "楼梯塔洗墙灯 / 标识墙投光灯", "spec": "", "unit": "套", "qty": {"1栋": 2, "2栋": 1, "场地": 2}, "total": 5.0, "src": "", "note": ""}, {"no": 28, "cat": "场地", "item": "大门标识墙（深灰石材干挂 + 钢架 + 标识）", "spec": "8.2 m × 3.0 m × 0.8 m", "unit": "m²", "qty": {"场地": 24.6}, "total": 24.6, "src": "正面面积；含标识 1 套", "note": "也可按项报价，请注明"}, {"no": 29, "cat": "场地", "item": "大门门柱石材包覆 + 门柱标识", "spec": "深灰花岗岩，1.2×1.2×3.6 m", "unit": "根", "qty": {"场地": 2}, "total": 2.0, "src": "北柱竖排「凯颜集团」，南柱 K 标", "note": ""}, {"no": 30, "cat": "场地", "item": "立面前绿篱花带", "spec": "种植池 + 灌木", "unit": "m", "qty": {"1栋": 24, "2栋": 42.3}, "total": 66.3, "src": "1栋西立面两段、2栋沿停车位", "note": ""}, {"no": 31, "cat": "场地", "item": "停车线重划（白色）", "spec": "", "unit": "个车位", "qty": {"场地": 29}, "total": 29.0, "src": "1栋院 12、2栋院 17", "note": ""}, {"no": 32, "cat": "场地", "item": "雨水管更换并移位（深灰 PVC Φ110）", "spec": "近 RAL 7016", "unit": "m", "qty": {"1栋": 71, "2栋": 71}, "total": 142.0, "src": "每栋 5 根 × 约 14.2 m", "note": ""}, {"no": 33, "cat": "措施", "item": "外墙吊篮 / 脚手架、成品保护", "spec": "按外立面施工面积计", "unit": "m²", "qty": {"1栋": 2719.7, "2栋": 2670.8, "宿舍": 1798.0, "货仓部": 239.3}, "total": 7427.8, "src": "公式：真石漆、铝板、门窗等外立面各项面积之和", "note": "也可按项报价，请注明"}], "tiles": [{"label": "外立面施工面积", "value": 7427.8, "unit": "m²"}, {"label": "真石漆（白 / 浅灰 / 暖灰 / 勒脚）", "value": 4105.6, "unit": "m²"}, {"label": "铝板（窗带 / 楼梯塔 / 红线）", "value": 2140.1, "unit": "m²"}, {"label": "更换门窗", "value": 1066.7, "unit": "m²", "extra": "274 樘"}]}, "eco": {"file": "经济版_外墙刷新询价清单.xlsx", "rows": [{"no": 1, "cat": "外墙涂料", "item": "外墙基层处理（马赛克面清洗、空鼓铲除修补、界面剂 / 封闭底漆）", "spec": "按外墙涂刷面积计", "unit": "m²", "qty": {"1栋": 2271.7, "2栋": 2193.7, "宿舍": 1618.6, "货仓部": 220.9, "场地": 79.4}, "total": 6384.3, "src": "公式：外墙各色涂料面积之和", "note": "请先检测空鼓率；空鼓修补按实际面积另列单价"}, {"no": 2, "cat": "外墙涂料", "item": "外墙白色涂料", "spec": "近 RAL 9010；外墙弹性涂料：封闭底漆 + 面漆两遍；请注明品牌、型号", "unit": "m²", "qty": {"1栋": 694.6, "2栋": 643.1, "宿舍": 965.6, "货仓部": 197.9, "场地": 67.7}, "total": 2568.9, "src": "模型统计（外表面 + 窗洞侧壁，未含女儿墙内侧）；场地为两处门卫室", "note": ""}, {"no": 3, "cat": "外墙涂料", "item": "1F 浅灰涂料", "spec": "近 RAL 7035", "unit": "m²", "qty": {"1栋": 515, "2栋": 503.6, "宿舍": 243.5}, "total": 1262.1, "src": "模型统计；宿舍为一层（食堂）外墙", "note": ""}, {"no": 4, "cat": "外墙涂料", "item": "2F、3F 深灰窗带涂料", "spec": "近 RAL 7016，窗带上下边需弹线分色", "unit": "m²", "qty": {"1栋": 397.9, "2栋": 403.2}, "total": 801.1, "src": "模型统计（窗带范围扣除窗洞）", "note": ""}, {"no": 5, "cat": "外墙涂料", "item": "楼梯塔 / 出屋面楼梯间深灰涂料", "spec": "近 RAL 7015", "unit": "m²", "qty": {"1栋": 542.9, "2栋": 522.4, "宿舍": 200.4}, "total": 1265.7, "src": "模型统计（厂房 2 座楼梯塔 + 出屋面；宿舍 3 个出屋面间）", "note": ""}, {"no": 6, "cat": "外墙涂料", "item": "开颜红色竖线涂料", "spec": "品牌色 #E84F5C（按 VI 调色），宽 0.35 m", "unit": "m²", "qty": {"1栋": 34.6, "2栋": 33.7}, "total": 68.3, "src": "模型统计（楼梯塔交接处，每栋 4 条）", "note": ""}, {"no": 7, "cat": "外墙涂料", "item": "深灰勒脚涂料", "spec": "近 RAL 7022，高 0.6 m（宿舍、平房 0.5 m）", "unit": "m²", "qty": {"1栋": 86.7, "2栋": 87.7, "宿舍": 39.8, "货仓部": 23, "场地": 11.7}, "total": 248.9, "src": "模型统计；场地为两处门卫室", "note": ""}, {"no": 8, "cat": "外墙涂料", "item": "宿舍阳台组暖灰涂料", "spec": "近 RAL 7044", "unit": "m²", "qty": {"宿舍": 169.3}, "total": 169.3, "src": "模型统计", "note": ""}, {"no": 9, "cat": "外墙涂料", "item": "宿舍阳台内墙涂料", "spec": "近 RAL 9001", "unit": "m²", "qty": {"宿舍": 432}, "total": 432.0, "src": "模型统计（凹阳台后墙、侧墙）", "note": ""}, {"no": 10, "cat": "构件刷漆", "item": "雨棚、门廊、窗顶滴水线深灰涂料", "spec": "近 RAL 7016", "unit": "m²", "qty": {"1栋": 57.6, "2栋": 99.3, "场地": 32.4}, "total": 189.3, "src": "模型统计（雨棚封檐、门廊柱与檐口、1F 窗顶滴水线）；场地为 2栋大门门柱", "note": "原混凝土构件，只刷不改"}, {"no": 11, "cat": "构件刷漆", "item": "雨棚底白色涂料", "spec": "近 RAL 9010", "unit": "m²", "qty": {"1栋": 70, "2栋": 86.7}, "total": 156.7, "src": "模型统计", "note": ""}, {"no": 12, "cat": "构件刷漆", "item": "平台板底、板边及板下隔墙白色涂料", "spec": "近 RAL 9010", "unit": "m²", "qty": {"底层平台": 595.3}, "total": 595.3, "src": "模型统计", "note": ""}, {"no": 13, "cat": "构件刷漆", "item": "女儿墙压顶刷深灰（含顶面、两侧）", "spec": "近 RAL 7016", "unit": "m", "qty": {"1栋": 182.6, "2栋": 182.6, "宿舍": 158.4, "货仓部": 53}, "total": 576.6, "src": "按图计算：女儿墙 + 出屋面楼梯间顶周长", "note": ""}, {"no": 14, "cat": "构件刷漆", "item": "平台钢柱、钢梁除锈刷深灰防锈漆", "spec": "近 RAL 7016", "unit": "m²", "qty": {"底层平台": 166.9}, "total": 166.9, "src": "模型统计（展开面积）", "note": ""}, {"no": 15, "cat": "构件刷漆", "item": "雨水管刷深灰漆（保留原管）", "spec": "近 RAL 7016", "unit": "m", "qty": {"1栋": 84, "2栋": 84}, "total": 168.0, "src": "每栋 6 根 × 约 14 m（西、东立面各 3 根）", "note": ""}, {"no": 16, "cat": "标识", "item": "女儿墙喷涂开颜标识（K + kaiyan medical + 凯颜集团）", "spec": "约 16 m × 1.8 m，外墙涂料按 VI 喷涂", "unit": "处", "qty": {"1栋": 1, "2栋": 1}, "total": 2.0, "src": "西立面女儿墙中部", "note": "请附喷涂样稿；按深圳户外招牌规定确认是否需报备"}, {"no": 17, "cat": "标识", "item": "楼号喷涂（1栋 / 2栋）", "spec": "白色，字高约 0.95 m", "unit": "处", "qty": {"1栋": 2, "2栋": 2}, "total": 4.0, "src": "两座楼梯塔各 1 处", "note": ""}, {"no": 18, "cat": "标识", "item": "2栋门廊檐口喷涂标识", "spec": "白色", "unit": "处", "qty": {"2栋": 1}, "total": 1.0, "src": "", "note": ""}, {"no": 19, "cat": "标识", "item": "铲除旧标语、招工横幅并修补墙面", "spec": "", "unit": "处", "qty": {"1栋": 1, "2栋": 2}, "total": 3.0, "src": "1栋 招工横幅 1 处；2栋 红色标语 2 组（12 字）", "note": ""}, {"no": 20, "cat": "场地", "item": "围墙灰色涂料（双面）", "spec": "近 RAL 7035", "unit": "m²", "qty": {"场地": 1999.2}, "total": 1999.2, "src": "模型统计（1栋院、2栋院围墙）", "note": "如只刷院内一侧，按一半计"}, {"no": 21, "cat": "场地", "item": "围墙、门卫室压顶深灰涂料", "spec": "近 RAL 7016", "unit": "m²", "qty": {"场地": 263.9}, "total": 263.9, "src": "模型统计", "note": ""}, {"no": 22, "cat": "选做", "item": "外窗清洗（保留原窗、原玻璃）", "spec": "", "unit": "樘", "qty": {"1栋": 63, "2栋": 77, "宿舍": 126, "货仓部": 8, "场地": 3}, "total": 277.0, "src": "模型统计（每个洞口计 1 樘）", "note": "不换窗；如需更换另行询价"}, {"no": 23, "cat": "措施", "item": "外墙吊篮 / 脚手架、成品保护（遮盖门窗）", "spec": "按外墙涂刷面积计", "unit": "m²", "qty": {"1栋": 2271.7, "2栋": 2193.7, "宿舍": 1618.6, "货仓部": 220.9, "场地": 79.4}, "total": 6384.3, "src": "公式：外墙各色涂料面积之和", "note": "也可按项报价，请注明"}], "tiles": [{"label": "外墙涂刷面积", "value": 6384.3, "unit": "m²"}, {"label": "浅色涂料（白 / 浅灰 / 暖灰）", "value": 4000.3, "unit": "m²"}, {"label": "深色涂料（窗带 / 楼梯塔 / 勒脚 / 红线）", "value": 2384.0, "unit": "m²"}, {"label": "保留原窗（只清洗）", "value": 277.0, "unit": "樘"}]}};
+const VIEWS = [
+  ["aerial-sw", "鸟瞰 · 西南"], ["aerial-nw", "鸟瞰 · 西北"], ["b1-gate", "1栋 西南角"],
+  ["dorm", "宿舍与平台"], ["b2-yard", "2栋 西立面"], ["b2-entry", "2栋 门廊入口"]
+];
+const DAY = VIEWS.concat([["gate", "大门与标识墙"], ["b1-dock", "1栋 卸货口雨棚"], ["roof-garden", "宿舍二层屋顶花园"]]);
+const NIGHT = [["aerial-sw", "夜景鸟瞰"], ["b1-gate", "1栋 夜景"], ["b2-entry", "2栋 门廊夜景"], ["gate", "大门夜景"]];
+const fmt = (v, d = 0) => v == null ? "" : Number(v).toLocaleString("zh-CN", { minimumFractionDigits: d, maximumFractionDigits: d });
+
+function chips(el, list, onPick, first) {
+  list.forEach(([key, label], i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.textContent = label;
+    b.setAttribute("aria-pressed", String(key === first));
+    b.addEventListener("click", () => {
+      el.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", "false"));
+      b.setAttribute("aria-pressed", "true");
+      onPick(key);
+    });
+    el.appendChild(b);
+  });
+}
+
+// 前后对比（可选两个版本）
+const NAMES = { asis: "现状", eco: "经济版", s1: "方案一" };
+const ba = document.getElementById("ba");
+let baPair = ["asis", "eco"], baView = "aerial-sw";
+function baUpdate() {
+  const a = document.getElementById("ba-before"), b = document.getElementById("ba-after");
+  a.src = "img/" + baPair[0] + "-" + baView + ".jpg"; a.alt = NAMES[baPair[0]];
+  b.src = "img/" + baPair[1] + "-" + baView + ".jpg"; b.alt = NAMES[baPair[1]];
+  document.getElementById("ba-l").textContent = NAMES[baPair[0]];
+  document.getElementById("ba-r").textContent = NAMES[baPair[1]];
+}
+document.getElementById("ba-range").addEventListener("input", e => ba.style.setProperty("--pos", e.target.value + "%"));
+document.querySelectorAll("#ba-pair button").forEach(btn => btn.addEventListener("click", () => {
+  document.querySelectorAll("#ba-pair button").forEach(x => x.setAttribute("aria-pressed", "false"));
+  btn.setAttribute("aria-pressed", "true");
+  baPair = btn.dataset.pair.split(",");
+  baUpdate();
+}));
+chips(document.getElementById("ba-views"), VIEWS, key => { baView = key; baUpdate(); }, "aerial-sw");
+
+// 三联对比
+chips(document.getElementById("tri-views"), VIEWS, key => {
+  ["asis", "eco", "s1"].forEach(k => document.getElementById("tri-" + k).src = "img/" + k + "-" + key + ".jpg");
+}, "aerial-sw");
+
+// 三方案
+chips(document.getElementById("sc-views"), VIEWS, key => {
+  [1, 2, 3].forEach(n => document.getElementById("sc-" + n).src = "img/s" + n + "-" + key + ".jpg");
+}, "aerial-sw");
+
+// 深化图库
+function gallery(el, list, prefix) {
+  list.forEach(([key, label]) => {
+    const f = document.createElement("figure");
+    f.innerHTML = '<img loading="lazy" data-zoom alt="' + label + '" src="img/' + prefix + key + '.jpg"><figcaption>' + label + "</figcaption>";
+    el.appendChild(f);
+  });
+}
+gallery(document.getElementById("g-day"), DAY, "s1-");
+gallery(document.getElementById("g-night"), NIGHT, "night-");
+gallery(document.getElementById("g-eco"), VIEWS.concat([["gate", "大门（G107 一侧）"], ["b1-dock", "1栋 卸货口雨棚"]]), "eco-");
+function showGal(k) {
+  ["day", "night", "eco"].forEach(n => {
+    document.getElementById("g-" + n).hidden = n !== k;
+    document.getElementById("dn-" + n).setAttribute("aria-pressed", String(n === k));
+  });
+}
+["day", "night", "eco"].forEach(k => document.getElementById("dn-" + k).addEventListener("click", () => showGal(k)));
+
+// 大图
+const lb = document.getElementById("lb"), lbImg = document.getElementById("lb-img");
+document.addEventListener("click", e => {
+  const img = e.target.closest("img[data-zoom]");
+  if (!img) return;
+  lbImg.src = img.src; lbImg.alt = img.alt;
+  lb.classList.toggle("wide", img.dataset.zoom === "wide" && window.innerWidth > 900);
+  if (typeof lb.showModal === "function") lb.showModal();
+});
+document.getElementById("lb-x").addEventListener("click", () => lb.close());
+lb.addEventListener("click", e => { if (e.target === lb) lb.close(); });
+
+// 工程量（不含任何价格）
+document.getElementById("fact-area").textContent = fmt(QTY.s1.tiles[0].value) + " m²";
+function qty(ver) {
+  const Q = QTY[ver];
+  document.querySelectorAll("#q-ver button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.ver === ver)));
+  document.getElementById("q-file").textContent = Q.file;
+  const tiles = document.getElementById("q-tiles");
+  tiles.innerHTML = "";
+  Q.tiles.forEach(t => {
+    const d = document.createElement("div");
+    d.className = "qtile";
+    d.innerHTML = "<b>" + fmt(t.value) + " " + t.unit + "</b><span>" + t.label + (t.extra ? " · " + t.extra : "") + "</span>";
+    tiles.appendChild(d);
+  });
+  const B = ["1栋", "2栋", "宿舍", "底层平台", "货仓部", "场地"];
+  const t = document.getElementById("q-lines");
+  t.innerHTML = "<thead><tr><th>项目 / 做法</th><th>单位</th>" + B.map(b => '<th class="n">' + b + "</th>").join("") +
+    '<th class="n">合计</th><th>工程量来源 / 备注</th></tr></thead>';
+  const tb = document.createElement("tbody");
+  let cat = "";
+  Q.rows.forEach(r => {
+    if (r.cat !== cat) { cat = r.cat; const c = document.createElement("tr"); c.className = "cat"; c.innerHTML = '<td colspan="10">' + cat + "</td>"; tb.appendChild(c); }
+    const tr = document.createElement("tr");
+    const d = (r.unit === "m²" || r.unit === "m") ? 1 : 0;
+    tr.innerHTML = "<td>" + r.item + (r.spec ? "<small>" + r.spec + "</small>" : "") + "</td><td>" + r.unit + "</td>" +
+      B.map(b => '<td class="n">' + (r.qty[b] ? fmt(r.qty[b], d) : "") + "</td>").join("") +
+      '<td class="n"><b>' + fmt(r.total, d) + "</b></td><td><small>" + r.src + "</small>" + (r.note ? "<small>" + r.note + "</small>" : "") + "</td>";
+    tb.appendChild(tr);
+  });
+  t.appendChild(tb);
+  document.getElementById("q-count").textContent = Q.rows.length;
+}
+document.querySelectorAll("#q-ver button").forEach(b => b.addEventListener("click", () => qty(b.dataset.ver)));
+qty("eco");
+</script>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+// 地面障碍物（Blender 坐标 x0,y0,x1,y1），由 build_campus.py 建模时记录
+const COLLIDE = [["all", -30, -64, 22, -44], ["all", 26, -64, 60, -44], ["all", -28, -100, 30, -72], ["all", 38, -34, 66, 22], ["all", 38, 30, 66, 84], ["all", 74, -40, 104, 40], ["all", -28, 96, 24, 118], ["all", -100, -70, -78, 0], ["all", -100, 12, -80, 60], ["all", -104, 72, -84, 92], ["all", -104, 102, -84, 122], ["all", -8, 128, 14, 148], ["all", 24, 120, 44, 140], ["all", -150, -40, -128, -18], ["all", -150, -4, -128, 18], ["all", 60, 96, 96, 130], ["all", -60, 150, -30, 175], ["all", 100, 60, 130, 95], ["all", -56.15, -220, -55.85, 300], ["all", -4.45, 35.25, -0.1, 35.45], ["all", -40.12, -38.0, -39.88, -34.6], ["all", -40.12, -25.4, -39.88, 26.0], ["all", -40.12, -38.12, 31.12, -37.88], ["all", 30.88, -38.0, 31.12, 26.0], ["all", -40.0, 24.9, -34.0, 25.1], ["all", -34.12, 25.1, -33.88, 55.4], ["all", -34.12, 64.6, -33.88, 88.0], ["all", -34.0, 87.88, 31.12, 88.12], ["all", 30.88, 26.0, 31.12, 88.0], ["all", -40.6, -35.2, -39.4, -34.0], ["all", -40.6, -26.0, -39.4, -24.8], ["all", -40.4, -28.5, -39.6, -25.6], ["all", -39.6, -37.6, -36.2, -34.8], ["all", -34.55, 54.95, -33.65, 55.85], ["all", -34.55, 64.15, -33.65, 65.05], ["all", -34.1, 61.7, -33.9, 64.15], ["all", -33.4, 65.6, -29.8, 68.6], ["all", -13.2, -19.2, -11.9, -14.3], ["all", -41.5, -105.2, -41.14, -104.8], ["all", -41.5, -75.2, -41.14, -74.8], ["all", -41.5, -45.2, -41.14, -44.8], ["all", -41.5, -15.2, -41.14, -14.8], ["all", -41.5, 14.8, -41.14, 15.2], ["all", -41.5, 44.8, -41.14, 45.2], ["all", -41.5, 74.8, -41.14, 75.2], ["all", -41.5, 104.8, -41.14, 105.2], ["all", -41.5, 134.8, -41.14, 135.2], ["reno", -7.4, -22.2, -7.0, -21.8], ["reno", -7.4, -4.2, -7.0, -3.8], ["reno", -7.4, 13.8, -7.0, 14.2], ["reno", -34.2, -30.2, -33.8, -29.8], ["reno", -9.7, 39.8, -9.3, 40.2], ["reno", -9.7, 57.8, -9.3, 58.2], ["reno", -9.7, 75.8, -9.3, 76.2], ["reno", -28.2, 44.8, -27.8, 45.2], ["reno", -40.5, -24.8, -39.7, -16.6], ["all", -42.3, -110.3, -41.7, -109.7], ["all", -42.3, -101.3, -41.7, -100.7], ["all", -42.3, -92.3, -41.7, -91.7], ["all", -42.3, -83.3, -41.7, -82.7], ["all", -42.3, -74.3, -41.7, -73.7], ["all", -42.3, -65.3, -41.7, -64.7], ["all", -42.3, -56.3, -41.7, -55.7], ["all", -42.3, -47.3, -41.7, -46.7], ["all", -42.3, -11.3, -41.7, -10.7], ["all", -42.3, -2.3, -41.7, -1.7], ["all", -42.3, 6.7, -41.7, 7.3], ["all", -42.3, 15.7, -41.7, 16.3], ["all", -42.3, 24.7, -41.7, 25.3], ["all", -42.3, 33.7, -41.7, 34.3], ["all", -42.3, 42.7, -41.7, 43.3], ["all", -42.3, 51.7, -41.7, 52.3], ["all", -42.3, 69.7, -41.7, 70.3], ["all", -42.3, 78.7, -41.7, 79.3], ["all", -42.3, 87.7, -41.7, 88.3], ["all", -42.3, 96.7, -41.7, 97.3], ["all", -42.3, 105.7, -41.7, 106.3], ["all", -42.3, 114.7, -41.7, 115.3], ["all", -42.3, 123.7, -41.7, 124.3], ["all", -42.3, 132.7, -41.7, 133.3], ["all", -42.3, 141.7, -41.7, 142.3], ["all", -42.3, 150.7, -41.7, 151.3], ["all", -70.3, -105.3, -69.7, -104.7], ["all", -70.3, -94.3, -69.7, -93.7], ["all", -70.3, -83.3, -69.7, -82.7], ["all", -70.3, -72.3, -69.7, -71.7], ["all", -70.3, -61.3, -69.7, -60.7], ["all", -70.3, -50.3, -69.7, -49.7], ["all", -70.3, -39.3, -69.7, -38.7], ["all", -70.3, -28.3, -69.7, -27.7], ["all", -70.3, -17.3, -69.7, -16.7], ["all", -70.3, -6.3, -69.7, -5.7], ["all", -70.3, 4.7, -69.7, 5.3], ["all", -70.3, 15.7, -69.7, 16.3], ["all", -70.3, 26.7, -69.7, 27.3], ["all", -70.3, 37.7, -69.7, 38.3], ["all", -70.3, 48.7, -69.7, 49.3], ["all", -70.3, 59.7, -69.7, 60.3], ["all", -70.3, 70.7, -69.7, 71.3], ["all", -70.3, 81.7, -69.7, 82.3], ["all", -70.3, 92.7, -69.7, 93.3], ["all", -70.3, 103.7, -69.7, 104.3], ["all", -70.3, 114.7, -69.7, 115.3], ["all", -70.3, 125.7, -69.7, 126.3], ["all", -70.3, 136.7, -69.7, 137.3], ["all", -70.3, 147.7, -69.7, 148.3], ["all", -70.3, 158.7, -69.7, 159.3], ["all", -30.3, 81.7, -29.7, 82.3], ["all", -26.3, 84.2, -25.7, 84.8], ["all", -31.8, 73.7, -31.2, 74.3], ["all", 23.7, 83.7, 24.3, 84.3], ["all", 15.7, 84.7, 16.3, 85.3], ["all", 33.7, -20.3, 34.3, -19.7], ["all", 34.2, -5.3, 34.8, -4.7], ["all", 34.7, 9.7, 35.3, 10.3], ["all", 5.7, -36.6, 6.3, -36.0], ["all", 35.7, 39.7, 36.3, 40.3], ["all", 35.2, 59.7, 35.8, 60.3], ["all", 0.0, -30.0, 27.05, 20.07], ["all", 0.0, 30.0, 26.69, 79.07], ["all", -4.05, 29.13, -3.41, 29.77], ["all", -4.05, 34.03, -3.41, 34.67], ["all", -2.6, 29.4, -0.4, 30.0], ["all", -2.6, 33.6, -0.4, 34.2], ["all", -37.0, -12.5, -25.5, 21.2], ["all", -14.35, -12.3, -14.15, -12.1], ["all", -14.35, -8.16, -14.15, -7.96], ["all", -14.35, -4.02, -14.15, -3.82], ["all", -14.35, 0.11, -14.15, 0.31], ["all", -14.35, 4.25, -14.15, 4.45], ["all", -14.35, 8.39, -14.15, 8.59], ["all", -14.35, 12.53, -14.15, 12.73], ["all", -14.35, 16.66, -14.15, 16.86], ["all", -14.35, 20.8, -14.15, 21.0], ["all", -25.5, -4.0, -17.0, -3.8], ["all", -25.5, 4.25, -17.0, 4.45], ["all", -25.5, 12.5, -17.0, 12.7], ["all", -30.0, -23.0, -14.0, -12.5]];
+const wrap = document.getElementById("v-wrap"), box = document.getElementById("viewer"), loadEl = document.getElementById("v-load");
+const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.domElement.className = "v-gl";
+box.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xc9d7e6);
+scene.fog = new THREE.Fog(0xc9d7e6, 260, 1400);
+const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 5000);
+// Blender (x, y, z) → three (x, z, -y)
+const P = (x, y, z) => new THREE.Vector3(x, z, -y);
+const clamp = THREE.MathUtils.clamp;
+const EYE = 1.65;
+
+scene.add(new THREE.HemisphereLight(0xdfe9f5, 0x6d6a60, 1.15));
+const sun = new THREE.DirectionalLight(0xfff3e2, 2.2);
+const sd = P(-0.54, -0.643, 0.545).normalize();
+sun.position.copy(sd.multiplyScalar(260)).add(new THREE.Vector3(-4, 0, -20));
+sun.target.position.set(-4, 0, -20);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -130, right: 130, top: 130, bottom: -130, near: 10, far: 700 });
+sun.shadow.bias = -0.0004;
+scene.add(sun, sun.target);
+
+const SCHEMES = [["s1", "方案一"], ["eco", "经济版"], ["asis", "现状"], ["s2", "方案二"], ["s3", "方案三"]];
+const MODES = [["orbit", "环绕"], ["walk", "漫游"], ["fly", "飞行"], ["tour", "自动巡游"]];
+// 视角：[名称, 类型, 相机位置, 看向]，坐标为 Blender 坐标；air = 高空环绕，eye = 人视漫游，fly = 半空飞行
+const VIEWS = [
+  ["鸟瞰 · 西南", "air", [-80, -74, 50], [-4, 8, 3]],
+  ["鸟瞰 · 西北", "air", [-82, 118, 48], [-4, 20, 2]],
+  ["鸟瞰 · 东南", "air", [72, -66, 46], [-6, 16, 3]],
+  ["正俯视", "air", [-12, 24, 190], [-12, 25, 0]],
+  ["从 1栋 屋面看宿舍", "fly", [-0.3, 4.5, 14.9], [-31, 4.5, 6.8]],
+  ["宿舍屋顶花园", "fly", [-19.6, -11.9, 5.25], [-21.5, 10, 6]],
+  ["大门外（G107）", "eye", [-50, -30], [-30, -28]],
+  ["1栋 西南角", "eye", [-17, -36], [0, -17]],
+  ["1栋 卸货口", "eye", [-13.5, -31.5], [0, -24.5]],
+  ["1栋 院内", "eye", [-8, -20], [-8, 15]],
+  ["平台下", "eye", [-10, 4.5], [-25, 4.5]],
+  ["2栋 大门", "eye", [-38, 60], [-20, 58]],
+  ["2栋 停车场", "eye", [-23, 52.4], [-2, 58.5]],
+  ["2栋 门廊", "eye", [-17.5, 41.5], [-2, 33]],
+];
+const HELP = {
+  orbit: "拖动旋转 · 滚轮或双指缩放 · 右键或双指拖动平移 · 数字键 1–5 切换方案",
+  walk: "W/A/S/D 或 ↑↓ 移动，←→ 转向 · Shift 加速 · 拖动画面看四周 · 点小地图传送（先点一下画面再用键盘）",
+  fly: "同漫游，另加 Q/E（或屏幕上的升、降）升降，可穿过建筑",
+  tour: "沿路线从大门外走到 2栋门廊，可随时切换方案、拖动画面看四周",
+};
+const coarse = window.matchMedia("(pointer: coarse)").matches;
+if (coarse) Object.assign(HELP, {
+  orbit: "单指拖动旋转 · 双指缩放、平移",
+  walk: "左下摇杆移动 · 拖动画面转向 · 点小地图传送",
+  fly: "摇杆移动 · 「升」「降」改变高度 · 拖动画面转向",
+  tour: "沿路线自动行走 · 拖动画面看四周 · 可随时切换方案",
+});
+
+// ---------------- 模型
+const models = {}, pending = {};
+let scheme = "s1";
+const loader = new GLTFLoader();
+// Artifact 的 CSP 不许 fetch data: 地址，GLTFLoader 读内嵌 buffer 会被拦。
+// 改为自己取 json（边读边报进度）、解出 base64，拼成 GLB 再 parse，全程只 fetch 同目录文件。
+async function fetchGlb(url, onProgress) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(url + ": HTTP " + res.status);
+  const total = +res.headers.get("content-length") || 0;
+  let text;
+  if (total && res.body) {
+    const reader = res.body.getReader(), parts = [];
+    let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value); got += value.length; onProgress(Math.min(got / total, 1));
+    }
+    text = await new Blob(parts).text();
+  } else text = await res.text();
+  const gltf = JSON.parse(text);
+  const uri = gltf.buffers[0].uri;
+  const b64 = atob(uri.slice(uri.indexOf(",") + 1));
+  const bin = new Uint8Array(b64.length);
+  for (let i = 0; i < b64.length; i++) bin[i] = b64.charCodeAt(i);
+  delete gltf.buffers[0].uri;
+  const pad4 = n => (n + 3) & ~3;
+  const json = new TextEncoder().encode(JSON.stringify(gltf));
+  const jLen = pad4(json.length), bLen = pad4(bin.length);
+  const out = new Uint8Array(12 + 8 + jLen + 8 + bLen);
+  const dv = new DataView(out.buffer);
+  dv.setUint32(0, 0x46546c67, true); dv.setUint32(4, 2, true); dv.setUint32(8, out.length, true);
+  dv.setUint32(12, jLen, true); dv.setUint32(16, 0x4e4f534a, true);
+  out.fill(0x20, 20, 20 + jLen); out.set(json, 20);
+  dv.setUint32(20 + jLen, bLen, true); dv.setUint32(24 + jLen, 0x004e4942, true);
+  out.set(bin, 28 + jLen);
+  return out.buffer;
+}
+function load(key) {
+  if (models[key]) return Promise.resolve(models[key]);
+  if (pending[key]) return pending[key];
+  loadEl.hidden = false;
+  loadEl.textContent = "正在加载" + SCHEMES.find(s => s[0] === key)[1] + "模型…";
+  pending[key] = fetchGlb("model/" + key + ".json", p => { loadEl.textContent = "正在加载模型… " + Math.round(p * 100) + "%"; })
+    .then(glb => new Promise((res, rej) => loader.parse(glb, "", res, rej)))
+    .then(g => {
+      g.scene.traverse(o => {
+        if (o.isMesh) {
+          o.castShadow = true; o.receiveShadow = true;
+          const m = o.material;
+          if (m && m.transparent) { m.depthWrite = false; o.castShadow = false; }
+        }
+      });
+      models[key] = g.scene; g.scene.visible = key === scheme; scene.add(g.scene); loadEl.hidden = true; return g.scene;
+    })
+    .catch(e => { loadEl.textContent = "模型加载失败，请刷新重试"; delete pending[key]; throw e; });
+  return pending[key];
+}
+let OBS = [];
+function setScheme(key) {
+  scheme = key;
+  OBS = COLLIDE.filter(o => o[0] === "all" || (o[0] === "reno" && /^s[123]$/.test(key)));
+  document.querySelectorAll("#v-schemes button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === key)));
+  document.getElementById("v-scheme").textContent = SCHEMES.find(s => s[0] === key)[1];
+  load(key).then(() => Object.entries(models).forEach(([k, s]) => s.visible = k === scheme));
+}
+
+// ---------------- 状态（第一人称用 Blender 坐标）
+let mode = "orbit";
+const st = { x: -50, y: -30, z: EYE, yaw: 0, pitch: 0 };
+const look = { yaw: 0, pitch: 0 };          // 巡游时拖动看四周的偏移
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.minDistance = 3; controls.maxDistance = 700;
+controls.maxPolarAngle = Math.PI * 0.495;
+camera.position.copy(P(...VIEWS[0][2]));
+controls.target.copy(P(...VIEWS[0][3]));
+
+function applyFP() {
+  const yaw = st.yaw + look.yaw, pitch = clamp(st.pitch + look.pitch, -1.45, 1.45), c = Math.cos(pitch);
+  camera.position.copy(P(st.x, st.y, st.z));
+  camera.lookAt(camera.position.clone().add(P(c * Math.cos(yaw), c * Math.sin(yaw), Math.sin(pitch))));
+}
+function fromCamera() {
+  const p = camera.position, d = new THREE.Vector3();
+  camera.getWorldDirection(d);
+  st.x = p.x; st.y = -p.z; st.z = p.y;
+  st.yaw = Math.atan2(-d.z, d.x); st.pitch = Math.asin(clamp(d.y, -1, 1));
+}
+const R = 0.35;
+function resolve() {
+  for (let pass = 0; pass < 3; pass++) {
+    for (const [, x0, y0, x1, y1] of OBS) {
+      const cx = clamp(st.x, x0, x1), cy = clamp(st.y, y0, y1);
+      const dx = st.x - cx, dy = st.y - cy, d2 = dx * dx + dy * dy;
+      if (d2 >= R * R) continue;
+      if (d2 > 1e-9) { const d = Math.sqrt(d2); st.x = cx + dx / d * R; st.y = cy + dy / d * R; }
+      else {
+        const l = st.x - x0, r = x1 - st.x, b = st.y - y0, t = y1 - st.y, m = Math.min(l, r, b, t);
+        if (m === l) st.x = x0 - R; else if (m === r) st.x = x1 + R; else if (m === b) st.y = y0 - R; else st.y = y1 + R;
+      }
+    }
+  }
+  st.x = clamp(st.x, -140, 130); st.y = clamp(st.y, -110, 175);
+}
+
+// ---------------- 过渡动画
+let anim = null;
+const lerpAngle = (a, b, t) => { let d = ((b - a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; return a + d * t; };
+const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function flyOrbit(pos, tgt) {
+  if (reduce) { camera.position.copy(pos); controls.target.copy(tgt); return; }
+  anim = { kind: "orbit", t0: performance.now(), p0: camera.position.clone(), q0: controls.target.clone(), p1: pos, q1: tgt };
+}
+function flyFP(to) {
+  if (reduce) { Object.assign(st, to); return; }
+  anim = { kind: "fp", t0: performance.now(), a: { ...st }, b: to };
+}
+
+// ---------------- 模式
+function setMode(m) {
+  if (m === mode) return;
+  anim = null;
+  if (mode === "orbit") {
+    fromCamera();
+    if (m === "walk" && st.z > 4) {                 // 从高空落地：落在环绕中心前方
+      const t = controls.target, ty = -t.z, tx = t.x;
+      st.x = tx - Math.cos(st.yaw) * 12; st.y = ty - Math.sin(st.yaw) * 12;
+    }
+  }
+  look.yaw = 0; look.pitch = 0;
+  mode = m;
+  controls.enabled = m === "orbit";
+  if (m === "orbit") {
+    const t = P(st.x + Math.cos(st.yaw) * 25, st.y + Math.sin(st.yaw) * 25, 0);
+    if (st.z < 6) camera.position.copy(P(st.x - Math.cos(st.yaw) * 10, st.y - Math.sin(st.yaw) * 10, 12));
+    controls.target.copy(t);
+  } else if (m === "walk") {
+    st.z = EYE; st.pitch = clamp(st.pitch, -0.4, 0.4); resolve();
+  } else if (m === "tour") {
+    if (tourU >= 1) tourU = 0;
+    tourPlaying = true;
+    const p = curve.getPointAt(tourU); st.x = p.x; st.y = p.y; st.z = EYE; st.pitch = 0;
+  }
+  ui();
+}
+function ui() {
+  document.querySelectorAll("#v-modes button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === mode)));
+  document.getElementById("v-help").textContent = HELP[mode];
+  document.getElementById("v-joy").hidden = !(coarse && (mode === "walk" || mode === "fly"));
+  document.getElementById("v-ud").hidden = !(coarse && mode === "fly");
+  document.getElementById("v-tour").hidden = mode !== "tour";
+  document.getElementById("t-play").textContent = tourPlaying ? "暂停" : (tourU >= 1 ? "重播" : "继续");
+}
+
+// ---------------- 视角
+function goView(v) {
+  const [, kind, pos, tgt] = v;
+  if (kind === "air") {
+    if (mode !== "orbit") setMode("orbit");
+    flyOrbit(P(...pos), P(...tgt));
+    return;
+  }
+  const z = kind === "eye" ? EYE : pos[2], tz = kind === "eye" ? EYE : tgt[2];
+  const to = { x: pos[0], y: pos[1], z, yaw: Math.atan2(tgt[1] - pos[1], tgt[0] - pos[0]),
+               pitch: Math.atan2(tz - z, Math.hypot(tgt[0] - pos[0], tgt[1] - pos[1])) };
+  const want = kind === "eye" ? (mode === "fly" ? "fly" : "walk") : "fly";
+  if (mode !== want) setMode(want);
+  flyFP(to);
+}
+
+// ---------------- 巡游
+const TOUR = [[-52, -30], [-44.5, -30], [-38, -30], [-26, -27], [-11, -26], [-9, -15], [-10, 0], [-11, 10], [-8, 20],
+  [-16, 12], [-16, -6], [-11, -12], [-11, -30], [-30, -31], [-38, -30], [-44.5, -27], [-44.5, 55], [-37, 60], [-30, 60],
+  [-20, 52], [-14, 40], [-12, 34]];
+const curve = new THREE.CatmullRomCurve3(TOUR.map(([x, y]) => new THREE.Vector3(x, y, 0)), false, "centripetal");
+const tourLen = curve.getLength();
+let tourU = 0, tourPlaying = false, tourSpeed = 2;
+const seek = document.getElementById("t-seek");
+document.getElementById("t-play").addEventListener("click", () => {
+  if (tourU >= 1) tourU = 0;
+  tourPlaying = !tourPlaying; ui();
+});
+seek.addEventListener("input", () => { tourU = seek.value / 1000; tourPlaying = false; ui(); });
+document.getElementById("t-speed").addEventListener("change", e => { tourSpeed = +e.target.value; });
+
+// ---------------- 输入
+let active = false;
+document.addEventListener("pointerdown", e => { active = wrap.contains(e.target); });
+const keys = new Set();
+window.addEventListener("keydown", e => {
+  if (!active && !document.fullscreenElement) return;
+  if (e.target.closest && e.target.closest("input, select, textarea")) return;
+  if (/^Digit[1-5]$/.test(e.code)) { setScheme(SCHEMES[+e.code.slice(5) - 1][0]); return; }
+  if (mode === "walk" || mode === "fly") {
+    keys.add(e.code);
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "PageUp", "PageDown"].includes(e.code)) e.preventDefault();
+  }
+});
+window.addEventListener("keyup", e => keys.delete(e.code));
+window.addEventListener("blur", () => keys.clear());
+
+const cv = renderer.domElement;
+let drag = null;
+cv.addEventListener("pointerdown", e => {
+  if (mode === "orbit") return;
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener("pointermove", e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.x = e.clientX; drag.y = e.clientY;
+  if (mode === "tour") { look.yaw -= dx * 0.004; look.pitch = clamp(look.pitch - dy * 0.004, -1.2, 1.2); }
+  else { st.yaw -= dx * 0.004; st.pitch = clamp(st.pitch - dy * 0.004, -1.45, 1.45); }
+});
+const endDrag = e => { if (drag && e.pointerId === drag.id) drag = null; };
+cv.addEventListener("pointerup", endDrag);
+cv.addEventListener("pointercancel", endDrag);
+
+const joyEl = document.getElementById("v-joy"), knob = document.getElementById("v-knob");
+let joy = { x: 0, y: 0 }, joyId = null, ud = 0;
+function joyMove(e) {
+  const r = joyEl.getBoundingClientRect();
+  let dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2), dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
+  const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; }
+  joy = { x: dx, y: dy }; knob.style.transform = "translate(" + dx * 34 + "px," + dy * 34 + "px)";
+}
+joyEl.addEventListener("pointerdown", e => { e.stopPropagation(); joyId = e.pointerId; joyEl.setPointerCapture(e.pointerId); joyMove(e); });
+joyEl.addEventListener("pointermove", e => { if (e.pointerId === joyId) joyMove(e); });
+const joyEnd = e => { if (e.pointerId === joyId) { joyId = null; joy = { x: 0, y: 0 }; knob.style.transform = ""; } };
+joyEl.addEventListener("pointerup", joyEnd);
+joyEl.addEventListener("pointercancel", joyEnd);
+for (const [id, v] of [["v-up", 1], ["v-down", -1]]) {
+  const b = document.getElementById(id);
+  b.addEventListener("pointerdown", e => { e.stopPropagation(); ud = v; });
+  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(ev, () => { ud = 0; });
+}
+
+function moveStep(dt) {
+  let f = 0, s = 0, u = 0, turn = 0;
+  if (keys.has("KeyW") || keys.has("ArrowUp")) f += 1;
+  if (keys.has("KeyS") || keys.has("ArrowDown")) f -= 1;
+  if (keys.has("KeyD")) s += 1;
+  if (keys.has("KeyA")) s -= 1;
+  if (keys.has("ArrowRight")) turn -= 1;
+  if (keys.has("ArrowLeft")) turn += 1;
+  if (keys.has("KeyE") || keys.has("PageUp") || keys.has("Space")) u += 1;
+  if (keys.has("KeyQ") || keys.has("PageDown") || keys.has("KeyC")) u -= 1;
+  f -= joy.y; s += joy.x; u += ud;
+  st.yaw += turn * 1.6 * dt;
+  if (!f && !s && !u) return;
+  const run = keys.has("ShiftLeft") || keys.has("ShiftRight") ? 3 : 1;
+  const sp = (mode === "fly" ? 12 : 3.2) * run;
+  const cy = Math.cos(st.yaw), sy = Math.sin(st.yaw);
+  st.x += (cy * f + sy * s) * sp * dt;
+  st.y += (sy * f - cy * s) * sp * dt;
+  if (mode === "fly") st.z = clamp(st.z + u * sp * dt, 0.6, 250);
+  else { st.z = EYE; resolve(); }
+}
+
+// ---------------- 小地图（img/siteplan.jpg：正交俯视，中心 (-18, 25)，边长 175 m）
+const map = document.getElementById("v-map"), mctx = map.getContext("2d");
+const MAP = { cx: -18, cy: 25, size: 175 };
+const mapImg = new Image(); mapImg.src = "img/siteplan.jpg";
+const toMap = (x, y) => [(x - (MAP.cx - MAP.size / 2)) / MAP.size * map.width, (1 - (y - (MAP.cy - MAP.size / 2)) / MAP.size) * map.height];
+const fromMap = (u, v) => [MAP.cx - MAP.size / 2 + u / map.width * MAP.size, MAP.cy - MAP.size / 2 + (1 - v / map.height) * MAP.size];
+function drawMap() {
+  const w = map.width, h = map.height;
+  if (mapImg.complete && mapImg.naturalWidth) mctx.drawImage(mapImg, 0, 0, w, h); else { mctx.fillStyle = "#cfd8e0"; mctx.fillRect(0, 0, w, h); }
+  if (mode === "tour") {
+    mctx.strokeStyle = "rgba(232,79,92,.85)"; mctx.lineWidth = 3; mctx.beginPath();
+    for (let i = 0; i <= 120; i++) { const p = curve.getPointAt(i / 120); const [u, v] = toMap(p.x, p.y); i ? mctx.lineTo(u, v) : mctx.moveTo(u, v); }
+    mctx.stroke();
+  }
+  const p = camera.position, d = new THREE.Vector3(); camera.getWorldDirection(d);
+  let [u, v] = toMap(p.x, -p.z);
+  const yaw = Math.atan2(-d.z, d.x);
+  u = clamp(u, 12, w - 12); v = clamp(v, 12, h - 12);         // 相机在地图外时贴边显示
+  mctx.save(); mctx.translate(u, v); mctx.rotate(-yaw);
+  mctx.fillStyle = "rgba(232,79,92,.25)"; mctx.beginPath(); mctx.moveTo(0, 0); mctx.arc(0, 0, 46, -0.55, 0.55); mctx.closePath(); mctx.fill();
+  mctx.fillStyle = "#e84f5c"; mctx.strokeStyle = "#fff"; mctx.lineWidth = 2;
+  mctx.beginPath(); mctx.moveTo(13, 0); mctx.lineTo(-8, -8); mctx.lineTo(-4, 0); mctx.lineTo(-8, 8); mctx.closePath(); mctx.fill(); mctx.stroke();
+  mctx.restore();
+}
+map.addEventListener("click", e => {
+  const r = map.getBoundingClientRect();
+  const [x, y] = fromMap((e.clientX - r.left) / r.width * map.width, (e.clientY - r.top) / r.height * map.height);
+  if (mode === "orbit") {
+    const off = camera.position.clone().sub(controls.target);
+    const t = P(x, y, 0);
+    flyOrbit(t.clone().add(off), t);
+  } else {
+    if (mode === "tour") setMode("walk");
+    st.x = x; st.y = y;
+    if (mode === "walk") { st.z = EYE; resolve(); }
+  }
+});
+
+// ---------------- 工具条
+const mk = (el, list, fn, cur) => list.forEach(([k, label]) => {
+  const b = document.createElement("button");
+  b.type = "button"; b.dataset.k = k; b.textContent = label; b.setAttribute("aria-pressed", String(k === cur));
+  b.addEventListener("click", () => fn(k)); el.appendChild(b);
+});
+mk(document.getElementById("v-schemes"), SCHEMES.map(([k, l], i) => [k, (i + 1) + " " + l]), setScheme, scheme);
+mk(document.getElementById("v-modes"), MODES, setMode, mode);
+for (const [id, kinds] of [["v-air", ["air", "fly"]], ["v-eye", ["eye"]]]) {
+  const el = document.getElementById(id);
+  VIEWS.filter(v => kinds.includes(v[1])).forEach(v => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.textContent = v[0];
+    b.addEventListener("click", () => goView(v)); el.appendChild(b);
+  });
+}
+const fullBtn = document.getElementById("v-full");
+if (!wrap.requestFullscreen) fullBtn.hidden = true;
+fullBtn.addEventListener("click", () => {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else wrap.requestFullscreen().then(() => { active = true; }).catch(() => { fullBtn.hidden = true; });
+});
+document.addEventListener("fullscreenchange", () => { fullBtn.textContent = document.fullscreenElement ? "退出全屏" : "全屏"; });
+
+// ---------------- 渲染循环
+function resize() {
+  const w = box.clientWidth, h = box.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(box);
+resize();
+let visible = true;
+new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe(box);
+const clock = new THREE.Clock();
+let mapTick = 0;
+renderer.setAnimationLoop(now => {
+  const dt = Math.min(clock.getDelta(), 0.1);
+  if (!visible && !document.fullscreenElement) return;
+  if (anim) {
+    const k = Math.min(1, (now - anim.t0) / 900), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    if (anim.kind === "orbit") { camera.position.lerpVectors(anim.p0, anim.p1, e); controls.target.lerpVectors(anim.q0, anim.q1, e); }
+    else {
+      const a = anim.a, b = anim.b;
+      st.x = a.x + (b.x - a.x) * e; st.y = a.y + (b.y - a.y) * e; st.z = a.z + (b.z - a.z) * e;
+      st.yaw = lerpAngle(a.yaw, b.yaw, e); st.pitch = a.pitch + (b.pitch - a.pitch) * e;
+    }
+    if (k >= 1) anim = null;
+  }
+  if (mode === "orbit") controls.update();
+  else {
+    if (mode === "tour") {
+      if (tourPlaying) {
+        tourU = Math.min(1, tourU + 1.4 * tourSpeed * dt / tourLen);
+        if (tourU >= 1) { tourPlaying = false; ui(); }
+        seek.value = Math.round(tourU * 1000);
+      }
+      const p = curve.getPointAt(tourU);
+      const q = tourU < 0.995 ? curve.getPointAt(Math.min(1, tourU + 6 / tourLen)) : new THREE.Vector3(-4, 32, 0);
+      st.x = p.x; st.y = p.y; st.z = EYE;
+      st.yaw = lerpAngle(st.yaw, Math.atan2(q.y - p.y, q.x - p.x), 1 - Math.exp(-dt * 3));
+      st.pitch += (0.03 - st.pitch) * (1 - Math.exp(-dt * 3));
+      if (!drag) { look.yaw *= Math.exp(-dt * 0.8); look.pitch *= Math.exp(-dt * 0.8); }
+    } else if (!anim) moveStep(dt);
+    applyFP();
+  }
+  renderer.render(scene, camera);
+  if ((mapTick = (mapTick + 1) % 3) === 0) drawMap();
+});
+setScheme("s1");
+ui();
+</script>

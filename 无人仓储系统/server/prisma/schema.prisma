@@ -1,0 +1,226 @@
+// 稔田厂区无人仓储系统：数据模型
+// 开发和单机部署用 SQLite；上线换 PostgreSQL 时把 provider 改成 "postgresql"、DATABASE_URL 改成连接串，再执行 prisma migrate。
+// SQLite 不支持枚举，状态字段用字符串，取值写在注释里。
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// 系统用户。role：admin 管理员 | manager 仓库主管 | operator 工作站操作员
+/// tokenVersion：停用、重置密码、修改密码时加 1，之前签发的 token 全部失效
+model User {
+  id                Int       @id @default(autoincrement())
+  username          String    @unique
+  displayName       String
+  role              String
+  passwordHash      String
+  active            Boolean   @default(true)
+  tokenVersion      Int       @default(0)
+  lastLoginAt       DateTime?
+  passwordChangedAt DateTime?
+  createdAt         DateTime  @default(now())
+}
+
+/// 物料（产品）。isExample=true 表示示例数据，待替换为真实物料主数据
+model Sku {
+  code         String  @id
+  name         String
+  spec         String  @default("")
+  unitsPerTote Int     @default(100)
+  isExample    Boolean @default(true)
+}
+
+/// 注塑单元：每台注塑机当前生产的物料
+model Cell {
+  id      String  @id
+  kind    String
+  skuCode String?
+  active  Boolean @default(true)
+}
+
+/// 箱位。status：empty 空 | occupied 有箱 | reserved_in 预留入库 | reserved_out 预留出库
+model Slot {
+  code       String  @id
+  rack       Int
+  side       String
+  col        Int
+  level      Int
+  aisle      Int
+  x          Float
+  y          Float
+  h          Float
+  status     String  @default("empty")
+  toteCode   String? @unique
+  locked     Boolean @default(false)
+  lockReason String?
+
+  @@index([aisle, status])
+  @@index([status])
+}
+
+/// 周转箱。state：empty 空箱 | filling 装箱中 | full 满箱 | partial 部分出库后的余箱
+/// locType：slot 货架 | cell 注塑单元 | amr | acr | conveyor 入库输送线 | stand 空箱回流架 | station 工作站 | yard 其他
+model Tote {
+  code       String    @id
+  state      String    @default("empty")
+  skuCode    String?
+  qty        Int       @default(0)
+  batch      String?
+  machine    String?
+  producedAt DateTime?
+  locType    String    @default("yard")
+  locRef     String?
+  updatedAt  DateTime  @updatedAt
+
+  @@index([skuCode, state])
+  @@index([locType])
+}
+
+/// 周转箱移动记录（追溯用）
+model ToteMove {
+  id       Int      @id @default(autoincrement())
+  toteCode String
+  at       DateTime @default(now())
+  from     String
+  to       String
+  taskCode String?
+
+  @@index([toteCode])
+}
+
+/// 任务。type：TRANSPORT 机台→入库口（AMR）| PUTAWAY 上架 | RETRIEVE 出库取箱 | RETURN 余箱回库 | EMPTY_RETURN 空箱回流
+/// status：pending 待执行 | assigned 已分配 | running 执行中 | done 完成 | failed 失败 | cancelled 已取消
+model Task {
+  id         Int       @id @default(autoincrement())
+  code       String    @unique
+  type       String
+  status     String    @default("pending")
+  priority   Int       @default(5)
+  toteCode   String?
+  from       String
+  to         String
+  robotId    String?
+  orderId    Int?
+  note       String?
+  error      String?
+  createdAt  DateTime  @default(now())
+  startedAt  DateTime?
+  finishedAt DateTime?
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([finishedAt])
+  @@index([type, status])
+}
+
+/// 设备（机器人）。kind：ACR 箱式仓储机器人 | AMR 搬运机器人
+model Robot {
+  id         String  @id
+  kind       String
+  model      String
+  enabled    Boolean @default(true)
+  odometer   Float   @default(0)
+  runSeconds Float   @default(0)
+  lastFault  String?
+}
+
+/// 拣选/打包工作站。mode：auto 仿真操作员自动确认 | manual 人工在页面确认
+model Station {
+  id   Int     @id
+  name String
+  mode String  @default("auto")
+  open Boolean @default(true)
+}
+
+/// 出库单。status：open 待分配 | picking 拣选中 | done 完成 | short 缺货 | cancelled 已取消
+model OutboundOrder {
+  id         Int         @id @default(autoincrement())
+  code       String      @unique
+  customer   String      @default("")
+  status     String      @default("open")
+  createdBy  String      @default("")
+  simulated  Boolean     @default(false)
+  createdAt  DateTime    @default(now())
+  finishedAt DateTime?
+  lines      OrderLine[]
+}
+
+model OrderLine {
+  id           Int           @id @default(autoincrement())
+  orderId      Int
+  order        OutboundOrder @relation(fields: [orderId], references: [id])
+  skuCode      String
+  qty          Int
+  allocatedQty Int           @default(0)
+  pickedQty    Int           @default(0)
+  picks        Pick[]
+}
+
+/// 拣选明细：从哪个箱子拣多少。status：planned 已分配 | at_station 到工作站 | done 已拣 | cancelled
+model Pick {
+  id        Int       @id @default(autoincrement())
+  lineId    Int
+  line      OrderLine @relation(fields: [lineId], references: [id])
+  orderId   Int
+  toteCode  String
+  qty       Int
+  pickedQty Int       @default(0)
+  status    String    @default("planned")
+  stationId Int?
+  taskCode  String?
+  doneAt    DateTime?
+  doneBy    String?
+
+  @@index([toteCode, status])
+  @@index([orderId])
+}
+
+/// 操作记录：只能追加，数据库触发器禁止修改和删除
+model AuditLog {
+  id     Int      @id @default(autoincrement())
+  at     DateTime @default(now())
+  user   String
+  action String
+  target String   @default("")
+  detail String   @default("")
+
+  @@index([at])
+}
+
+/// 告警。level：info | warn | error
+model Alarm {
+  id      Int       @id @default(autoincrement())
+  at      DateTime  @default(now())
+  level   String
+  source  String
+  message String
+  key     String?
+  acked   Boolean   @default(false)
+  ackedBy String?
+  ackedAt DateTime?
+
+  @@index([acked])
+  @@index([key])
+}
+
+/// 视觉检测和装箱计数（每台机每天）
+model ProductionCount {
+  id        Int    @id @default(autoincrement())
+  day       String
+  cell      String
+  inspected Int    @default(0)
+  ng        Int    @default(0)
+  totes     Int    @default(0)
+
+  @@unique([day, cell])
+}
+
+model Setting {
+  key   String @id
+  value String
+}

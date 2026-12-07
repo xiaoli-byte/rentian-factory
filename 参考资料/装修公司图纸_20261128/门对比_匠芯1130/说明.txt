@@ -1,0 +1,6 @@
+12-03 晚：按匠芯 11-30 施工图 PDF 对齐楼上门位、门宽（用户「门的尺寸你要和装修公司的对齐，除了注塑的」）。
+pdf_doors.py：平面布置图页上的门弧（短线段拼的）拟合成圆 → 门轴 + 门扇宽；柱子实心块配准到 floors_upper 的 col_rects（比例按柱距定，柱网对称要试 4 种翻转）。
+door_compare.py：配成单开 / 双开，和 FLOORS 的 doors_cad 逐樘对。门扇宽比我们的洞口小 4–5 cm（门框），不算差别。
+overlay.py：叠图（灰 = 匠芯图线，蓝 = 我们的墙，绿 = 我们的门，红 = 匠芯门弧）；z_*.png 是改之前的叠图。
+用法（脚本目录外跑，先拼 fu.py）：cat 模型/cad_upper_data.py 模型/floors_upper.py > fu.py；python -X utf8 pdf_doors.py fu.py pdf_doors.json；python -X utf8 door_compare.py fu.py pdf_doors.json out.json
+改法在 模型/floors_upper.py DOOR_ALIGN + _door_align_edit。

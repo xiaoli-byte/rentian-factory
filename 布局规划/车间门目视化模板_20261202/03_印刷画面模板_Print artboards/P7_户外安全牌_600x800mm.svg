@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="606mm" height="806mm" viewBox="0 0 606 806">
+<!-- P7 Outdoor safety panel · trim 600x800 mm + bleed 3 mm -->
+<g id="Background" data-name="00 底色 Background" inkscape:groupmode="layer" inkscape:label="00 底色 Background">
+<rect x="0" y="0" width="606" height="806" fill="#ffffff"/>
+</g>
+<g id="Zones" data-name="01 文字区（参考）Text zones – guide" inkscape:groupmode="layer" inkscape:label="01 文字区（参考）Text zones – guide">
+<rect x="33" y="33" width="540" height="120" fill="none" stroke="#16a34a" stroke-width="0.56" stroke-dasharray="2.45 1.75"/>
+<text x="35.1" y="40.35" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="7" font-weight="bold" fill="#16a34a" text-anchor="start">标题 TITLE</text>
+<rect x="33" y="173" width="265" height="250" fill="none" stroke="#16a34a" stroke-width="0.56" stroke-dasharray="2.45 1.75"/>
+<text x="35.1" y="180.35" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="7" font-weight="bold" fill="#16a34a" text-anchor="start">标志 SIGN 1</text>
+<rect x="308" y="173" width="265" height="250" fill="none" stroke="#16a34a" stroke-width="0.56" stroke-dasharray="2.45 1.75"/>
+<text x="310.1" y="180.35" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="7" font-weight="bold" fill="#16a34a" text-anchor="start">标志 SIGN 2</text>
+<rect x="33" y="433" width="265" height="250" fill="none" stroke="#16a34a" stroke-width="0.56" stroke-dasharray="2.45 1.75"/>
+<text x="35.1" y="440.35" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="7" font-weight="bold" fill="#16a34a" text-anchor="start">标志 SIGN 3</text>
+<rect x="308" y="433" width="265" height="250" fill="none" stroke="#16a34a" stroke-width="0.56" stroke-dasharray="2.45 1.75"/>
+<text x="310.1" y="440.35" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="7" font-weight="bold" fill="#16a34a" text-anchor="start">标志 SIGN 4</text>
+<rect x="33" y="703" width="540" height="70" fill="none" stroke="#16a34a" stroke-width="0.56" stroke-dasharray="2.45 1.75"/>
+<text x="35.1" y="710.35" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="7" font-weight="bold" fill="#16a34a" text-anchor="start">位置 LOCATION</text>
+</g>
+<g id="Holes" data-name="03 安装孔 φ6（参考）Fixing holes – guide" inkscape:groupmode="layer" inkscape:label="03 安装孔 φ6（参考）Fixing holes – guide">
+<circle cx="28" cy="28" r="3" fill="none" stroke="#000000" stroke-width="0.4"/>
+<circle cx="578" cy="28" r="3" fill="none" stroke="#000000" stroke-width="0.4"/>
+<circle cx="28" cy="778" r="3" fill="none" stroke="#000000" stroke-width="0.4"/>
+<circle cx="578" cy="778" r="3" fill="none" stroke="#000000" stroke-width="0.4"/>
+</g>
+<g id="Sample" data-name="02 示意内容（替换）Sample content – replace" inkscape:groupmode="layer" inkscape:label="02 示意内容（替换）Sample content – replace">
+<rect x="0" y="0" width="606" height="153" fill="#f2c12e"/>
+<text x="33" y="103" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="64" font-weight="bold" fill="#1f2326" text-anchor="start">注意安全</text>
+<text x="323" y="103" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="34" font-weight="bold" fill="#1f2326" text-anchor="start">CAUTION</text>
+<circle cx="165" cy="273" r="72" fill="#ffffff" stroke="#d93a3a" stroke-width="12"/>
+<text x="165" y="293" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="60" font-weight="bold" fill="#1f2326" text-anchor="middle">5</text>
+<text x="165" y="383" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="26" font-weight="bold" fill="#1f2326" text-anchor="middle">限速 5 km/h</text>
+<text x="165" y="411" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="14" font-weight="normal" fill="#3a4046" text-anchor="middle">Speed limit 5 km/h</text>
+<polygon points="440,201 522,335 358,335" fill="#f2c12e" stroke="#1f2326" stroke-width="8"/>
+<text x="440" y="383" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="26" font-weight="bold" fill="#1f2326" text-anchor="middle">当心叉车</text>
+<text x="440" y="411" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="14" font-weight="normal" fill="#3a4046" text-anchor="middle">Forklifts operating</text>
+<circle cx="165" cy="533" r="72" fill="#ffffff" stroke="#d93a3a" stroke-width="12"/>
+<polyline points="114,482 216,584" fill="none" stroke="#d93a3a" stroke-width="12"/>
+<text x="165" y="643" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="26" font-weight="bold" fill="#1f2326" text-anchor="middle">门下禁止停留</text>
+<text x="165" y="671" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="14" font-weight="normal" fill="#3a4046" text-anchor="middle">No standing under door</text>
+<circle cx="440" cy="533" r="72" fill="#2f6fd0"/>
+<text x="440" y="543" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="28" font-weight="bold" fill="#ffffff" text-anchor="middle">图标</text>
+<text x="440" y="643" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="26" font-weight="bold" fill="#1f2326" text-anchor="middle">人员走人行通道</text>
+<text x="440" y="671" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="14" font-weight="normal" fill="#3a4046" text-anchor="middle">Pedestrians use walkway</text>
+<text x="33" y="751" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="15.967" font-weight="bold" fill="#3a4046" text-anchor="start">26栋 1F 注塑车间 · 卸货口  Bldg 26 1F Molding hall · Loading dock</text>
+</g>
+<g id="Trim" data-name="90 裁切线（参考）Trim – guide" inkscape:groupmode="layer" inkscape:label="90 裁切线（参考）Trim – guide">
+<rect x="3" y="3" width="600" height="800" fill="none" stroke="#e0218a" stroke-width="0.35"/>
+</g>
+<g id="Safe" data-name="92 安全区（参考）Safe area – guide" inkscape:groupmode="layer" inkscape:label="92 安全区（参考）Safe area – guide">
+<rect x="33" y="33" width="540" height="740" fill="none" stroke="#06a3c4" stroke-width="0.35" stroke-dasharray="4 2"/>
+</g>
+<g id="Bleed" data-name="93 出血边（参考）Bleed edge – guide" inkscape:groupmode="layer" inkscape:label="93 出血边（参考）Bleed edge – guide">
+<rect x="0" y="0" width="606" height="806" fill="none" stroke="#e0218a" stroke-width="0.2" stroke-dasharray="1.5 1.5"/>
+</g>
+</svg>

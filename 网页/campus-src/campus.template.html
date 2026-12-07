@@ -1,0 +1,244 @@
+<title>稔田厂区三维</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* 版式：同开颜新办公楼系统——顶栏是模式、楼层、楼栋、外墙方案，左侧是楼层清单和外景图，右边满屏三维；
+   强调色取厂区地坪绿，部门色同楼上各层平面图 */
+:root {
+  --bg: #eef1f0; --surface: #ffffff; --ink: #1d2422; --ink-2: #5b6662; --line: #d6ddda; --chip: #eaefed;
+  --accent: #2f7d5c; --accent-ink: #ffffff; --stage: #dfe5e3; --shade: rgb(20 30 26 / 0.06);
+  --dim: #c8372d; --axis: #7a8a85;
+  --f-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --f-mono: "IBM Plex Mono", Consolas, monospace;
+  --t-1: 0.78rem; --t-2: 0.88rem; --t-3: 1rem; --t-4: 1.15rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121615; --surface: #1a201e; --ink: #e3ebe7; --ink-2: #9aa8a3; --line: #2b3431; --chip: #222a27;
+    --accent: #5fb98f; --accent-ink: #0c1310; --stage: #1d2422; --shade: rgb(0 0 0 / 0.3); --dim: #f07a6f; --axis: #8d9c97;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121615; --surface: #1a201e; --ink: #e3ebe7; --ink-2: #9aa8a3; --line: #2b3431; --chip: #222a27;
+  --accent: #5fb98f; --accent-ink: #0c1310; --stage: #1d2422; --shade: rgb(0 0 0 / 0.3); --dim: #f07a6f; --axis: #8d9c97;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: var(--t-2); line-height: 1.5; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: var(--surface); z-index: 10; }
+[hidden] { display: none !important; }
+#app { display: grid; grid-template-rows: auto 1fr; grid-template-columns: 300px minmax(0, 1fr); height: 100vh; height: 100dvh; }
+
+/* 顶栏 */
+header.top {
+  grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; background: var(--surface);
+  border-bottom: 1px solid var(--line); padding-block: 8px; padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px)); position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+}
+.brand { display: flex; align-items: center; gap: 10px; margin-right: 6px; }
+.brand .k { width: 30px; height: 30px; border-radius: 6px; background: #c8372d; color: #fff; display: grid; place-items: center; font-weight: 700; }
+.brand h1 { margin: 0; font-size: var(--t-3); font-weight: 700; line-height: 1.2; }
+.brand span { display: block; font-size: var(--t-1); color: var(--ink-2); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; background: var(--chip); }
+.seg button { font: inherit; font-size: var(--t-2); color: var(--ink); background: transparent; border: 0; padding: 5px 11px; cursor: pointer; white-space: nowrap; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button:hover { color: var(--accent); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.seg button:focus-visible, .tab:focus-visible, .row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.lbl { font-size: var(--t-1); color: var(--ink-2); margin-right: -6px; }
+.grow { flex: 1; }
+#sideBtn { display: none; }
+
+/* 左侧 */
+aside.side { background: var(--surface); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.tabs { display: flex; gap: 18px; padding: 10px 16px 0; border-bottom: 1px solid var(--line); }
+.tab { font: inherit; background: none; border: 0; padding: 6px 0 8px; color: var(--ink-2); cursor: pointer; border-bottom: 2px solid transparent; }
+.tab[aria-selected="true"] { color: var(--ink); font-weight: 700; border-bottom-color: var(--accent); }
+.pane { overflow-y: auto; min-height: 0; flex: 1; }
+.bld { padding: 12px 16px 4px; font-weight: 700; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; white-space: nowrap; }
+.bld small { white-space: normal; text-align: right; }
+.schemebox { display: inline-flex; align-items: center; gap: 12px; }        /* 「外墙」和它的三个按钮换行时不分开 */
+.bld small { font-weight: 400; color: var(--ink-2); font-size: var(--t-1); }
+.row { display: block; width: 100%; text-align: left; font: inherit; background: none; border: 0; border-left: 3px solid transparent;
+  padding: 8px 16px 10px 13px; cursor: pointer; color: var(--ink); }
+.row:hover { background: var(--shade); }
+.row[aria-current="true"] { background: color-mix(in srgb, var(--accent) 12%, transparent); border-left-color: var(--accent); }
+.row .h { display: flex; gap: 8px; align-items: baseline; }
+.row .h b { font-family: var(--f-mono); color: var(--accent); }
+.row .h span { font-weight: 500; }
+.row .s { font-size: var(--t-1); color: var(--ink-2); margin: 2px 0 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 3px 10px; font-size: var(--t-1); color: var(--ink-2); }
+.chips i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: 0; }
+.note { font-size: var(--t-1); color: var(--ink-2); padding: 8px 16px 16px; }
+.gal { padding: 10px 16px 18px; display: grid; gap: 14px; }
+.gal h3 { margin: 4px 0 -6px; font-size: var(--t-2); }
+.gal .g { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gal figure { margin: 0; display: grid; gap: 2px; cursor: zoom-in; min-width: 0; }
+.gal img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 4px; border: 1px solid var(--line); background: var(--chip); }
+.gal figcaption { font-size: 0.72rem; color: var(--ink-2); }
+
+/* 三维舞台 */
+main#stage { position: relative; min-width: 0; min-height: 0; background: var(--stage); overflow: hidden; touch-action: none; }
+#stage canvas { display: block; width: 100%; height: 100%; }
+#plan { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; font-family: var(--f-body); }
+#plan text { paint-order: stroke; stroke: var(--stage); stroke-width: 3px; stroke-linejoin: round; }
+#labels { position: absolute; inset: 0; pointer-events: none; }
+/* 浮动标签：深蓝底白字（同开颜新办公楼系统），面积用小一号浅色字；子房间浅底 */
+.lab { position: absolute; left: 0; top: 0; font-size: 12px; line-height: 20px; padding: 0 7px; border-radius: 4px; white-space: nowrap;
+  background: #33475b; color: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.25); }
+.lab small { font-size: 10.5px; margin-left: 5px; color: #c9d6e2; }
+.lab.big { font-weight: 700; background: #22303d; }
+.lab.sub { background: color-mix(in srgb, var(--surface) 92%, transparent); color: var(--ink); border: 1px solid var(--line); box-shadow: none; }
+.lab.sub small { color: var(--ink-2); }
+.lab.lv { font-family: var(--f-mono); font-weight: 700; background: var(--accent); color: var(--accent-ink); }
+.lab.link { background: #2f6fb5; font-weight: 700; }
+#loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-2); pointer-events: none; }
+.card { position: absolute; background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 2px 10px var(--shade); font-size: var(--t-1); }
+#help { right: 14px; top: 12px; padding: 6px 12px; max-width: min(460px, calc(100% - 28px)); text-align: right; line-height: 1.6; }
+#help kbd { font-family: var(--f-mono); padding: 0 4px; border: 1px solid var(--line); border-radius: 3px; background: var(--chip); }
+#legend { left: 14px; bottom: 14px; padding: 7px 11px; display: flex; flex-wrap: wrap; gap: 3px 12px; max-width: calc(100% - 28px); }
+#legend span { display: inline-flex; align-items: center; gap: 5px; }
+#legend i { width: 11px; height: 11px; border-radius: 2px; display: inline-block; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12); }
+#legend .br { flex-basis: 100%; height: 0; }
+#legend .vmh { font-weight: 700; color: var(--ink-2); }
+/* 目视化标准（左栏） */
+.vmstd { list-style: none; margin: 0; padding: 4px 16px 0; display: grid; gap: 6px; font-size: var(--t-1); color: var(--ink-2); }
+.vmstd li { display: flex; gap: 8px; align-items: flex-start; }
+.vmstd i { flex: none; width: 14px; height: 14px; border-radius: 3px; margin-top: 2px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15); }
+.vmstd b { color: var(--ink); font-weight: 700; }
+#demoHud { right: 14px; bottom: 58px; padding: 6px 12px; line-height: 1.6; max-width: calc(100% - 28px); }
+#demoHud b { font-family: var(--f-mono); color: var(--accent); }
+#demoIO { right: 14px; bottom: 100px; padding: 8px 10px; display: grid; grid-template-columns: auto auto auto auto; gap: 5px 8px; align-items: center; }
+#demoIO .t { grid-column: 1 / -1; color: var(--ink-2); max-width: 30em; }
+#demoIO .n { font-weight: 700; }
+#demoIO .c { font-family: var(--f-mono); color: var(--ink-2); min-width: 9.5em; max-width: 19em; }
+#demoIO .c b { color: var(--accent); }
+#demoIO button { font: inherit; padding: 3px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--chip); color: var(--ink); cursor: pointer; }
+#demoIO button:hover { border-color: var(--accent); }
+#demoIO button:active { background: var(--accent); color: var(--accent-ink); }
+#demoFlow { right: 14px; top: 54px; padding: 8px 10px; max-width: min(400px, calc(100% - 28px)); }
+#demoFlow .t { color: var(--ink-2); margin-bottom: 5px; }
+#demoFlow .b { display: flex; flex-wrap: wrap; gap: 5px; }
+#demoFlow button { font: inherit; padding: 3px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--chip); color: var(--ink); cursor: pointer; }
+#demoFlow button:hover:not(:disabled) { border-color: var(--accent); }
+#demoFlow button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+#demoFlow button:disabled { cursor: default; }
+#demoFlow button:disabled:not([aria-pressed="true"]) { opacity: 0.5; }
+#demoFlow ol { margin: 8px 0 0; padding-left: 1.6em; line-height: 1.55; }
+#demoFlow li { color: var(--ink-2); }
+#demoFlow li.done { opacity: 0.75; }
+#demoFlow li.done::after { content: ' ✓'; color: var(--accent); font-weight: 700; }
+#demoFlow li.cur { color: var(--ink); font-weight: 700; }
+#demoFlow li small { font-weight: 400; color: var(--ink-2); font-family: var(--f-mono); }
+#demoFlow .tm { margin-top: 5px; color: var(--ink-2); font-family: var(--f-mono); }
+#north { right: 16px; bottom: 16px; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; }
+#north svg { width: 40px; height: 40px; }
+#joy { position: absolute; right: 18px; bottom: 84px; width: 116px; height: 116px; border-radius: 50%; touch-action: none;
+  background: color-mix(in srgb, var(--surface) 45%, transparent); border: 2px solid color-mix(in srgb, var(--ink) 28%, transparent); }
+#knob { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: var(--accent); pointer-events: none; }
+#stage.walking canvas { cursor: pointer; }
+#stage.walking.mlock canvas { cursor: none; }
+#lb { position: fixed; inset: 0; background: rgb(0 0 0 / 0.85); display: grid; place-items: center; z-index: 20; padding: 16px; }
+#lb img { max-width: 100%; max-height: 88vh; border-radius: 4px; }
+#lb p { color: #eee; margin: 8px 0 0; text-align: center; font-size: var(--t-2); }
+
+@media (max-width: 860px) {
+  #app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  aside.side { position: fixed; left: 0; top: 0; bottom: 0; width: min(320px, 88vw); z-index: 8; box-shadow: 0 0 24px var(--shade);
+    padding-top: env(safe-area-inset-top, 0px); transform: translateX(-102%); transition: transform 0.2s; }
+  aside.side.open { transform: none; }
+  #sideBtn { display: inline-flex; }
+  .brand span { display: none; }
+  #help { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { aside.side { transition: none; } }
+/* 中英文：静态文字写两份（lang="zh" / lang="en"），按 <html data-lang> 只显示一份 */
+:root[data-lang="en"] body [lang="zh"], :root:not([data-lang="en"]) body [lang="en"] { display: none !important; }
+</style>
+
+<div id="app">
+  <header class="top">
+    <div class="seg" id="sideBtn"><button aria-pressed="false" id="sideToggle"><span lang="zh">楼层</span><span lang="en">Floors</span></button></div>
+    <div class="brand"><div class="k">K</div><div><h1><span lang="zh">稔田厂区</span><span lang="en">Rentian site</span></h1><span><span lang="zh">26栋 · 28栋 三维查看</span><span lang="en">Bldg 26 · 28 in 3D</span></span></div></div>
+    <div class="seg" id="modes" role="group" aria-label="查看模式 / View">
+      <button data-v="bird" aria-pressed="true"><span lang="zh">鸟瞰</span><span lang="en">Aerial</span></button><button data-v="plan" aria-pressed="false"><span lang="zh">平面</span><span lang="en">Plan</span></button>
+      <button data-v="walk" aria-pressed="false"><span lang="zh">漫游</span><span lang="en">Walk</span></button><button data-v="layers" aria-pressed="false"><span lang="zh">分层</span><span lang="en">Layers</span></button>
+    </div>
+    <div class="seg" id="floors" role="group" aria-label="楼层 / Floor">
+      <button data-v="all" aria-pressed="true"><span lang="zh">全部</span><span lang="en">All</span></button><button data-v="1F" aria-pressed="false">1F</button>
+      <button data-v="2F" aria-pressed="false">2F</button><button data-v="3F" aria-pressed="false">3F</button>
+    </div>
+    <div class="seg" id="blds" role="group" aria-label="楼栋 / Building">
+      <button data-v="both" aria-pressed="true"><span lang="zh">两栋</span><span lang="en">Both</span></button><button data-v="26" aria-pressed="false"><span lang="zh">26栋</span><span lang="en">Bldg 26</span></button>
+      <button data-v="28" aria-pressed="false"><span lang="zh">28栋</span><span lang="en">Bldg 28</span></button>
+    </div>
+    <span class="grow"></span>
+    <span class="schemebox"><span class="lbl" id="schemeLbl"><span lang="zh">外墙</span><span lang="en">Facade</span></span>
+    <div class="seg" id="schemes" role="group" aria-label="外墙方案 / Facade option">
+      <button data-v="asis" aria-pressed="false"><span lang="zh">现状</span><span lang="en">As is</span></button><button data-v="eco" aria-pressed="true"><span lang="zh">经济版</span><span lang="en">Economy</span></button>
+      <button data-v="s1" aria-pressed="false"><span lang="zh">方案一</span><span lang="en">Option 1</span></button>
+    </div></span>
+    <div class="seg" id="shows" role="group" aria-label="显示 / Show">
+      <button data-v="labels" aria-pressed="true"><span lang="zh">标注</span><span lang="en">Labels</span></button><button data-v="dims" aria-pressed="true"><span lang="zh">尺寸</span><span lang="en">Dims</span></button><button data-v="vis" aria-pressed="true" title="地面标线、区域吊牌、看板、安灯、安全标志、消防点、疏散指示"><span lang="zh">目视化</span><span lang="en">Visual mgmt</span></button><button data-v="fit" aria-pressed="false" title="装修公司图纸上的灯具、空调天花机、冷媒管（匠芯 11-28 天花图、11-24 空调图）"><span lang="zh">灯 / 空调</span><span lang="en">Lights / AC</span></button><button data-v="ph" aria-pressed="false" title="设备尺寸表（生产 11-28）的长 × 宽 × 高，画成蓝色线框；框里是照实物画的设备模型"><span lang="zh">占位框</span><span lang="en">Size boxes</span></button><button data-v="ceil" aria-pressed="false" title="26栋1F 百万级无尘车间的洁净吊顶（示意）：吊顶板、高效送风口、低位回风口、回风柱"><span lang="zh">洁净吊顶</span><span lang="en">Clean ceiling</span></button>
+    </div>
+    <div class="seg" id="demoSeg" role="group" aria-label="演示 / Demo">
+      <button data-v="demo" aria-pressed="false" title="AMR、仓储机器人按调度路线搬运、上架（仿真）"><span lang="zh">▶ 演示</span><span lang="en">▶ Demo</span></button>
+    </div>
+    <div class="seg" id="langs" role="group" aria-label="语言 / Language">
+      <button data-v="zh" aria-pressed="false">中文</button><button data-v="en" aria-pressed="true">EN</button>
+    </div>
+  </header>
+
+  <aside class="side" id="side">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="true" data-p="floorsPane"><span lang="zh">楼层</span><span lang="en">Floors</span></button>
+      <button class="tab" role="tab" aria-selected="false" data-p="extPane"><span lang="zh">外景</span><span lang="en">Exterior</span></button>
+    </div>
+    <div class="pane" id="floorsPane" role="tabpanel"></div>
+    <div class="pane" id="extPane" role="tabpanel" hidden></div>
+  </aside>
+
+  <main id="stage">
+    <svg id="plan" hidden></svg>
+    <div id="labels"></div>
+    <div id="loading">正在载入模型…</div>
+    <div class="card" id="help"></div>
+    <div class="card" id="demoHud" hidden></div>
+    <div class="card" id="demoIO" hidden>
+      <div class="t"><span lang="zh">28栋 1F 出入库：成品一车 6 托，物料 / 包材每次 6 箱</span><span lang="en">Bldg 28 1F orders: FG 6 pallets / truck, materials 6 cases</span></div>
+      <span class="n"><span lang="zh">成品</span><span lang="en">Finished goods</span></span><button data-c="fg" data-d="in"><span lang="zh">入库</span><span lang="en">In</span></button><button data-c="fg" data-d="out"><span lang="zh">出库</span><span lang="en">Out</span></button><span class="c" id="io-fg"></span>
+      <span class="n"><span lang="zh">物料</span><span lang="en">Materials</span></span><button data-c="mat" data-d="in"><span lang="zh">入库</span><span lang="en">In</span></button><button data-c="mat" data-d="out"><span lang="zh">出库</span><span lang="en">Out</span></button><span class="c" id="io-mat"></span>
+      <span class="n"><span lang="zh">包材</span><span lang="en">Packaging</span></span><button data-c="pack" data-d="in"><span lang="zh">入库</span><span lang="en">In</span></button><button data-c="pack" data-d="out"><span lang="zh">出库</span><span lang="en">Out</span></button><span class="c" id="io-pack"></span>
+    </div>
+    <div class="card" id="demoFlow" hidden>
+      <div class="t"><span lang="zh">流程演示：点一个，镜头跟着一箱货走完</span><span lang="en">Flow demos: pick one and the camera follows one load through it</span></div>
+      <div class="b">
+        <button data-s="call" aria-pressed="false"><span lang="zh">产线叫料 → 线头</span><span lang="en">Line call → line head</span></button>
+        <button data-s="aging" aria-pressed="false"><span lang="zh">产线完成 → 老化房</span><span lang="en">Line done → burn-in</span></button>
+        <button data-s="fg" aria-pressed="false"><span lang="zh">28栋2F 包装完成 → 成品仓</span><span lang="en">Bldg 28 2F packed → FG store</span></button>
+        <button data-s="fg26" aria-pressed="false"><span lang="zh">26栋3F 包装完成 → 成品仓</span><span lang="en">Bldg 26 3F packed → FG store</span></button>
+        <button data-s="moldE" aria-pressed="false"><span lang="zh">26栋1F 东排换模（行车 1 · 180T）</span><span lang="en">Bldg 26 1F mould change, east row (crane 1, 180 t)</span></button>
+        <button data-s="moldM" aria-pressed="false"><span lang="zh">26栋1F 中排换模（行车 2）</span><span lang="en">Bldg 26 1F mould change, middle row (crane 2)</span></button>
+        <button data-s="hoist26" aria-pressed="false"><span lang="zh">26栋2F 绣花机吊装进场</span><span lang="en">Bldg 26 2F embroidery machine hoist-in</span></button>
+        <button id="flowStop" hidden><span lang="zh">停止 / 关闭</span><span lang="en">Stop / close</span></button>
+      </div>
+      <div id="flowSteps"></div>
+    </div>
+    <div class="card" id="legend"></div>
+    <div class="card" id="north" hidden title="北"><svg viewBox="-20 -20 40 40"><circle r="18" fill="none" stroke="currentColor" stroke-width="1.2"/>
+      <path d="M0 -15 L5 6 L0 2 L-5 6 Z" fill="currentColor"/><text y="-6" x="0" font-size="0" fill="none"></text></svg></div>
+    <div id="joy" hidden><div id="knob"></div></div>
+  </main>
+</div>
+<div id="lb" hidden><div><img id="lbImg" alt=""><p id="lbCap"></p></div></div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+               "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+<script type="module">/*__BUNDLE__*/</script>

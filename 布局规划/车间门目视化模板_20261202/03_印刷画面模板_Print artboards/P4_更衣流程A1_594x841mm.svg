@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="600mm" height="847mm" viewBox="0 0 600 847">
+<!-- P4 Gowning procedure A1 · trim 594x841 mm + bleed 3 mm -->
+<g id="Background" data-name="00 底色 Background" inkscape:groupmode="layer" inkscape:label="00 底色 Background">
+<rect x="0" y="0" width="600" height="847" fill="#ffffff"/>
+</g>
+<g id="Zones" data-name="01 文字区（参考）Text zones – guide" inkscape:groupmode="layer" inkscape:label="01 文字区（参考）Text zones – guide">
+<rect x="28" y="28" width="544" height="105" fill="none" stroke="#16a34a" stroke-width="0.48" stroke-dasharray="2.1 1.5"/>
+<text x="29.8" y="34.3" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="6" font-weight="bold" fill="#16a34a" text-anchor="start">标题 TITLE</text>
+<rect x="28" y="153" width="262" height="150" fill="none" stroke="#16a34a" stroke-width="0.4" stroke-dasharray="1.75 1.25"/>
+<text x="29.5" y="158.25" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="5" font-weight="bold" fill="#16a34a" text-anchor="start">步骤 STEP 1：照片 + 说明</text>
+<rect x="310" y="153" width="262" height="150" fill="none" stroke="#16a34a" stroke-width="0.4" stroke-dasharray="1.75 1.25"/>
+<text x="311.5" y="158.25" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="5" font-weight="bold" fill="#16a34a" text-anchor="start">步骤 STEP 2：照片 + 说明</text>
+<rect x="28" y="316" width="262" height="150" fill="none" stroke="#16a34a" stroke-width="0.4" stroke-dasharray="1.75 1.25"/>
+<text x="29.5" y="321.25" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="5" font-weight="bold" fill="#16a34a" text-anchor="start">步骤 STEP 3：照片 + 说明</text>
+<rect x="310" y="316" width="262" height="150" fill="none" stroke="#16a34a" stroke-width="0.4" stroke-dasharray="1.75 1.25"/>
+<text x="311.5" y="321.25" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="5" font-weight="bold" fill="#16a34a" text-anchor="start">步骤 STEP 4：照片 + 说明</text>
+<rect x="28" y="479" width="262" height="150" fill="none" stroke="#16a34a" stroke-width="0.4" stroke-dasharray="1.75 1.25"/>
+<text x="29.5" y="484.25" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="5" font-weight="bold" fill="#16a34a" text-anchor="start">步骤 STEP 5：照片 + 说明</text>
+<rect x="310" y="479" width="262" height="150" fill="none" stroke="#16a34a" stroke-width="0.4" stroke-dasharray="1.75 1.25"/>
+<text x="311.5" y="484.25" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="5" font-weight="bold" fill="#16a34a" text-anchor="start">步骤 STEP 6：照片 + 说明</text>
+<rect x="28" y="642" width="262" height="150" fill="none" stroke="#16a34a" stroke-width="0.4" stroke-dasharray="1.75 1.25"/>
+<text x="29.5" y="647.25" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="5" font-weight="bold" fill="#16a34a" text-anchor="start">步骤 STEP 7：照片 + 说明</text>
+<rect x="310" y="642" width="262" height="150" fill="none" stroke="#16a34a" stroke-width="0.4" stroke-dasharray="1.75 1.25"/>
+<text x="311.5" y="647.25" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="5" font-weight="bold" fill="#16a34a" text-anchor="start">步骤 STEP 8：照片 + 说明</text>
+<rect x="28" y="799" width="544" height="20" fill="none" stroke="#16a34a" stroke-width="0.4" stroke-dasharray="1.75 1.25"/>
+<text x="29.5" y="804.25" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="5" font-weight="bold" fill="#16a34a" text-anchor="start">受控 DOC</text>
+</g>
+<g id="Sample" data-name="02 示意内容（替换）Sample content – replace" inkscape:groupmode="layer" inkscape:label="02 示意内容（替换）Sample content – replace">
+<rect x="0" y="0" width="600" height="133" fill="#12324f"/>
+<text x="28" y="77" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="44" font-weight="bold" fill="#ffffff" text-anchor="start">更衣流程</text>
+<text x="228" y="77" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="20" font-weight="bold" fill="#a9c3da" text-anchor="start">GOWNING PROCEDURE</text>
+<text x="28" y="115" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="12" font-weight="normal" fill="#ffffff" text-anchor="start">塑料包胶类组装车间（无尘）· 每次进入都按此顺序 · Follow every time you enter</text>
+<rect x="28" y="153" width="262" height="150" rx="6" fill="#f4f6f5"/>
+<circle cx="50" cy="175" r="15" fill="#2f6fd0"/>
+<text x="50" y="181" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">1</text>
+<rect x="74" y="163" width="206" height="96" fill="#d7dedb"/>
+<text x="177" y="215" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="9" font-weight="normal" fill="#5b6662" text-anchor="middle">照片 / 图示 Photo</text>
+<text x="40" y="279" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="13" font-weight="bold" fill="#1d2422" text-anchor="start">换鞋</text>
+<text x="40" y="295" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="9" font-weight="normal" fill="#5b6662" text-anchor="start">Change shoes</text>
+<rect x="310" y="153" width="262" height="150" rx="6" fill="#f4f6f5"/>
+<circle cx="332" cy="175" r="15" fill="#2f6fd0"/>
+<text x="332" y="181" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">2</text>
+<rect x="356" y="163" width="206" height="96" fill="#d7dedb"/>
+<text x="459" y="215" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="9" font-weight="normal" fill="#5b6662" text-anchor="middle">照片 / 图示 Photo</text>
+<text x="322" y="279" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="13" font-weight="bold" fill="#1d2422" text-anchor="start">脱外衣、存个人物品</text>
+<text x="322" y="295" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="9" font-weight="normal" fill="#5b6662" text-anchor="start">Store coat &amp; personal items</text>
+<rect x="28" y="316" width="262" height="150" rx="6" fill="#f4f6f5"/>
+<circle cx="50" cy="338" r="15" fill="#2f6fd0"/>
+<text x="50" y="344" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">3</text>
+<rect x="74" y="326" width="206" height="96" fill="#d7dedb"/>
+<text x="177" y="378" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="9" font-weight="normal" fill="#5b6662" text-anchor="middle">照片 / 图示 Photo</text>
+<text x="40" y="442" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="13" font-weight="bold" fill="#1d2422" text-anchor="start">洗手</text>
+<text x="40" y="458" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="9" font-weight="normal" fill="#5b6662" text-anchor="start">Wash hands</text>
+<rect x="310" y="316" width="262" height="150" rx="6" fill="#f4f6f5"/>
+<circle cx="332" cy="338" r="15" fill="#2f6fd0"/>
+<text x="332" y="344" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">4</text>
+<rect x="356" y="326" width="206" height="96" fill="#d7dedb"/>
+<text x="459" y="378" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="9" font-weight="normal" fill="#5b6662" text-anchor="middle">照片 / 图示 Photo</text>
+<text x="322" y="442" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="13" font-weight="bold" fill="#1d2422" text-anchor="start">手部消毒</text>
+<text x="322" y="458" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="9" font-weight="normal" fill="#5b6662" text-anchor="start">Sanitise hands</text>
+<rect x="28" y="479" width="262" height="150" rx="6" fill="#f4f6f5"/>
+<circle cx="50" cy="501" r="15" fill="#2f6fd0"/>
+<text x="50" y="507" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">5</text>
+<rect x="74" y="489" width="206" height="96" fill="#d7dedb"/>
+<text x="177" y="541" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="9" font-weight="normal" fill="#5b6662" text-anchor="middle">照片 / 图示 Photo</text>
+<text x="40" y="605" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="13" font-weight="bold" fill="#1d2422" text-anchor="start">戴帽（头发全部收进）</text>
+<text x="40" y="621" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="9" font-weight="normal" fill="#5b6662" text-anchor="start">Hair cover</text>
+<rect x="310" y="479" width="262" height="150" rx="6" fill="#f4f6f5"/>
+<circle cx="332" cy="501" r="15" fill="#2f6fd0"/>
+<text x="332" y="507" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">6</text>
+<rect x="356" y="489" width="206" height="96" fill="#d7dedb"/>
+<text x="459" y="541" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="9" font-weight="normal" fill="#5b6662" text-anchor="middle">照片 / 图示 Photo</text>
+<text x="322" y="605" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="13" font-weight="bold" fill="#1d2422" text-anchor="start">穿洁净服</text>
+<text x="322" y="621" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="9" font-weight="normal" fill="#5b6662" text-anchor="start">Cleanroom suit</text>
+<rect x="28" y="642" width="262" height="150" rx="6" fill="#f4f6f5"/>
+<circle cx="50" cy="664" r="15" fill="#2f6fd0"/>
+<text x="50" y="670" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">7</text>
+<rect x="74" y="652" width="206" height="96" fill="#d7dedb"/>
+<text x="177" y="704" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="9" font-weight="normal" fill="#5b6662" text-anchor="middle">照片 / 图示 Photo</text>
+<text x="40" y="768" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="13" font-weight="bold" fill="#1d2422" text-anchor="start">戴口罩、手套</text>
+<text x="40" y="784" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="9" font-weight="normal" fill="#5b6662" text-anchor="start">Mask &amp; gloves</text>
+<rect x="310" y="642" width="262" height="150" rx="6" fill="#f4f6f5"/>
+<circle cx="332" cy="664" r="15" fill="#2f6fd0"/>
+<text x="332" y="670" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">8</text>
+<rect x="356" y="652" width="206" height="96" fill="#d7dedb"/>
+<text x="459" y="704" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="9" font-weight="normal" fill="#5b6662" text-anchor="middle">照片 / 图示 Photo</text>
+<text x="322" y="768" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="13" font-weight="bold" fill="#1d2422" text-anchor="start">镜前检查 → 风淋</text>
+<text x="322" y="784" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="9" font-weight="normal" fill="#5b6662" text-anchor="start">Mirror check → air shower</text>
+<rect x="28" y="801.8" width="544" height="15.4" fill="#eef1f0"/>
+<text x="32.2" y="813" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="7" font-weight="normal" fill="#3a4046" text-anchor="start">文件编号 Doc No. ______   版本 Rev __   生效 Effective ____-__-__   批准 Approved ____</text>
+</g>
+<g id="Trim" data-name="90 裁切线（参考）Trim – guide" inkscape:groupmode="layer" inkscape:label="90 裁切线（参考）Trim – guide">
+<rect x="3" y="3" width="594" height="841" fill="none" stroke="#e0218a" stroke-width="0.35"/>
+</g>
+<g id="FrameLip" data-name="91 画框压边（参考）Frame lip – guide" inkscape:groupmode="layer" inkscape:label="91 画框压边（参考）Frame lip – guide">
+<rect x="13" y="13" width="574" height="821" fill="none" stroke="#d93a3a" stroke-width="0.3" stroke-dasharray="3 2"/>
+</g>
+<g id="Safe" data-name="92 安全区（参考）Safe area – guide" inkscape:groupmode="layer" inkscape:label="92 安全区（参考）Safe area – guide">
+<rect x="28" y="28" width="544" height="791" fill="none" stroke="#06a3c4" stroke-width="0.35" stroke-dasharray="4 2"/>
+</g>
+<g id="Bleed" data-name="93 出血边（参考）Bleed edge – guide" inkscape:groupmode="layer" inkscape:label="93 出血边（参考）Bleed edge – guide">
+<rect x="0" y="0" width="600" height="847" fill="none" stroke="#e0218a" stroke-width="0.2" stroke-dasharray="1.5 1.5"/>
+</g>
+</svg>

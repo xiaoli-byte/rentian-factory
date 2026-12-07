@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="906mm" height="286mm" viewBox="0 0 906 286">
+<!-- F1 Door floor decal · trim 900x280 mm + bleed 3 mm -->
+<g id="Background" data-name="00 底色 Background" inkscape:groupmode="layer" inkscape:label="00 底色 Background">
+<rect x="0" y="0" width="906" height="286" fill="#ffffff"/>
+</g>
+<g id="Zones" data-name="01 文字区（参考）Text zones – guide" inkscape:groupmode="layer" inkscape:label="01 文字区（参考）Text zones – guide">
+<rect x="43" y="43" width="820" height="200" fill="none" stroke="#16a34a" stroke-width="0.64" stroke-dasharray="2.8 2"/>
+<text x="45.4" y="51.4" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="8" font-weight="bold" fill="#16a34a" text-anchor="start">文字 TEXT（两种：物料门 / 一般门）</text>
+</g>
+<g id="Sample" data-name="02 示意内容（替换）Sample content – replace" inkscape:groupmode="layer" inkscape:label="02 示意内容（替换）Sample content – replace">
+<rect x="15" y="15" width="876" height="256" fill="none" stroke="#d93a3a" stroke-width="18"/>
+<text x="453" y="153" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="82" font-weight="bold" fill="#d93a3a" text-anchor="middle">物料入口 · 保持畅通</text>
+<text x="453" y="217" font-family="'Microsoft YaHei','DengXian','PingFang SC',sans-serif" font-size="38" font-weight="bold" fill="#1f2326" text-anchor="middle">MATERIAL ENTRY · KEEP CLEAR</text>
+</g>
+<g id="Trim" data-name="90 裁切线（参考）Trim – guide" inkscape:groupmode="layer" inkscape:label="90 裁切线（参考）Trim – guide">
+<rect x="3" y="3" width="900" height="280" fill="none" stroke="#e0218a" stroke-width="0.35"/>
+</g>
+<g id="Safe" data-name="92 安全区（参考）Safe area – guide" inkscape:groupmode="layer" inkscape:label="92 安全区（参考）Safe area – guide">
+<rect x="23" y="23" width="860" height="240" fill="none" stroke="#06a3c4" stroke-width="0.35" stroke-dasharray="4 2"/>
+</g>
+<g id="Bleed" data-name="93 出血边（参考）Bleed edge – guide" inkscape:groupmode="layer" inkscape:label="93 出血边（参考）Bleed edge – guide">
+<rect x="0" y="0" width="906" height="286" fill="none" stroke="#e0218a" stroke-width="0.2" stroke-dasharray="1.5 1.5"/>
+</g>
+</svg>
