@@ -50,11 +50,11 @@ export function walkBoxes(L: Layout): Box[] {
       const G = L.GOWN26;
       // 12-04 楼梯间首层按实测格局（L.STAIRS1F，同 scene.ts）：楼梯厅（通道）能走，梯段、平台、楼梯下小间、东墙、朝车间那面墙（门留开）挡人
       const spec = (q: number[]) => (L.STAIRS1F ?? []).find((s) => s.fx0 > q[0] && s.fx1 < q[2] && s.a[0] > q[1] - 0.3 && s.a[1] < q[3] + 0.3);
-      const stairBlock = (s: Stair1F, q: number[]) => {
+      const stairBlock = (s: Stair1F, q: number[], noRoom = false) => {   // 12-07 晚 noRoom：楼梯下小间并进更衣风淋室
         const p = stairParts(s);
-        for (const f of [p.flightA, p.flightB, p.landing]) add(Math.min(f[0], f[2]), Math.min(f[1], f[3]), Math.max(f[0], f[2]), Math.max(f[1], f[3]));
+        for (const f of noRoom ? [p.flightA, p.landing] : [p.flightA, p.flightB, p.landing]) add(Math.min(f[0], f[2]), Math.min(f[1], f[3]), Math.max(f[0], f[2]), Math.max(f[1], f[3]));   // 12-07 晚 小间并进更衣风淋室：第二跑底下能走
         if (s.east) add(s.east[0], q[1], s.east[1], q[3]);
-        if (s.room) add(s.room[0], s.room[1], s.room[2], s.room[3]);
+        if (s.room && !noRoom) add(s.room[0], s.room[1], s.room[2], s.room[3]);
       };
       const hallSide = (q: number[], ds: number[][]) => {   // 朝车间那面墙（不贴外墙的南 / 北边），门留开
         const south = Math.abs(q[1] - (bd.oy + 0.2)) > 0.3, fy = south ? q[1] : q[3], wy = fy + (south ? 0.2 : -0.2);
@@ -63,7 +63,13 @@ export function walkBoxes(L: Layout): Box[] {
       };
       if (G && r.kind === 'core' && r.name.includes('楼梯') && r.rects.length === 1 && G.stair.every((v, i) => Math.abs(v - r.rects[0][i]) < 0.05)) {   // 12-02 西南楼梯间首层做更衣：梯段、小间、朝车间的墙（留风淋室进门）、柜子挡人
         const gs = spec(r.rects[0]);
-        if (gs) stairBlock(gs, r.rects[0]); else for (const k of G.keep) add(k[0], k[1], k[2], k[3]);
+        if (gs) stairBlock(gs, r.rects[0], !!G.merged); else for (const k of G.keep) add(k[0], k[1], k[2], k[3]);
+        if (G.part) {   // 12-07 晚 楼梯间北半截隔成更衣风淋室：南面隔墙（门留开）、东墙（原楼梯下小间东墙）、换鞋凳也挡人
+          const [gx0, gy0, gx1, gy1] = G.rect, [d0, d1] = G.part.door, T = G.part.t;
+          for (const [a, b] of subtract(gx0, gx1, [[d0, d1]])) add(a, gy0, b, gy0 + T);
+          if (G.merged) add(gx1 - T, gy0, gx1, gy1);
+          add(G.bench[0], G.bench[1], G.bench[2], G.bench[3]);
+        }
         for (const [a, b] of subtract(G.rect[0], gs ? r.rects[0][2] : G.keep[1][0], [[G.doorN[0], G.doorN[1]]])) add(a, G.rect[3] - 0.06, b, G.rect[3] + 0.06);
         for (const q of [...G.lockers, G.sink]) add(q[0], q[1], q[2], q[3]);
         continue;

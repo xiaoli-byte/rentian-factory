@@ -461,20 +461,31 @@ def floor_26_1f():
             sx, s0, s1 = cg["seal"][0], cg["seal"][1] - oy, cg["seal"][2] - oy
             plines.append(("稔田-快速门卷帘", [(sx, s0), (sx, s1)], False))
     go = W.get("GOWN26")
-    if go:                                                              # 西南楼梯首层更衣（扣掉楼梯段）
+    gp = (go or {}).get("part")
+    if go and gp:
+        # 12-07 晚 用户「风淋门+更衣，一个独立的室」：西南楼梯间北半截隔成更衣风淋室，并进楼梯下小间（实测 lx 2.61–6.51）。
+        # 新砌隔墙只画新的一段 newX（东段是小间原有南墙）；门 = 小间原有那樘换乙级防火门（门扇照画、往房里开）；小间西墙拆（MANUAL_DEMO）
+        q = L(go["rect"])
+        plines.append(("稔田-新建隔墙", RP([gp["newX"][0], q[1], gp["newX"][1], q[1] + gp["t"]]), True))
+        doors.append(dict(seg=[gp["door"][0], q[1] + gp["t"], gp["door"][1], q[1] + gp["t"]], type="单开乙级防火门", room="更衣风淋室", lab_out=True))
+    elif go:                                                            # 西南楼梯首层更衣（扣掉楼梯段）
         g = sbox(*L(go["rect"]))
         for k in go.get("keep", []):
             g = g.difference(sbox(*L(k)))
         for gg in getattr(g, "geoms", [g]):
             if gg.area > 1.0:
                 plines.append(("稔田-划线区", list(gg.exterior.coords)[:-1], True))
+    if go:
         for q in go.get("lockers", []) + go.get("outLockers", []):   # 12-03 晚「衣柜可以搬到门外，然后更衣在楼梯间，做风淋门」：楼梯外门外的衣柜也画
             objs.append(dict(name="", rect=L(q[:4]), cls="furn", type="更衣柜"))
         for key in ("bench", "sink"):
             if go.get(key):
                 objs.append(dict(name="", rect=L(go[key][:4]), cls="furn", type=key))
         q = L(go["rect"])
-        texts.append(("更衣 约 %d ㎡" % go.get("area", 12), q[0] + 1.25, q[1] + 1.0, 170, "稔田-房间名称"))
+        if gp:                                                          # 房间窄（ly 1.76 m）：房名竖着写在衣柜和换鞋凳之间
+            texts.append(("更衣风淋室 约 %d ㎡" % round(go.get("area", 11)), 4.3, (q[1] + q[3]) / 2 + 0.05, 150, "稔田-房间名称", 90))
+        else:
+            texts.append(("更衣 约 %d ㎡" % go.get("area", 12), q[0] + 1.25, q[1] + 1.0, 170, "稔田-房间名称"))
     for sl in W.get("SEAL26") or []:                                    # 外墙门洞封墙 / 补墙（12-03 晚 起是西北卷帘门洞北端那截，字照数据里的名字写）
         q = L(sl["rect"])
         plines.append(("稔田-新建隔墙", RP(q), True))
@@ -628,11 +639,11 @@ def floor_26_1f():
              "每排两串尺寸：靠机台一串是机台连取件 / 装箱单元的占宽和人行净宽，外侧一串是机身宽、机身到机身；北头一串是横断面"]
     if cl.get("rects"):
         # 12-02 夜 洁净区缩回机台区（北头横隔墙、东侧隔墙），按消防和医疗器械洁净室检查要点补门、补辅助间
-        notes.append("百万级洁净区（点划线以内，约 %d ㎡，彩钢板岩棉芯吊顶底 %.2f m）= 机台区 + 东南角充电区；北隔墙（ly 41.7 一条直线，只在提升机那里包一个凹口）和东隔墙（lx %.2f；隔墙里 AMR 车道 %.1f m + 人行道 %.1f m，隔墙外东侧通道 1.6 m）做到吊顶，"
-                     "北头物流区、东侧通道、模仓、保养、供料都在洁净区外。人员从西南楼梯外门进：外门外衣柜（雨棚下）→ 楼梯间首层换洁净服、换鞋（不放柜子）→ 楼梯进车间那樘门的单人风淋室；模具、物料都走西北角的货淋室（西北卷帘门里面，门 2.0 × 2.5 m；模仓的模具沿东侧通道、北头通道走过来）；"
+        notes.append("百万级洁净区（点划线以内，约 %d ㎡，彩钢板岩棉芯吊顶底 %.2f m）= 机台区 + 东南角充电区；北隔墙（ly 41.7 一条直线，连廊输送线从墙上高位穿墙口进来，输送线货淋门、提升机都在墙里）和东隔墙（lx %.2f；隔墙里 AMR 车道 %.1f m + 人行道 %.1f m，隔墙外东侧通道 1.6 m）做到吊顶，"
+                     "北头物流区、东侧通道、模仓、保养、供料都在洁净区外。人员从西南楼梯外门进：楼梯厅 → 更衣风淋室（楼梯间北半截新砌隔墙隔出、并入楼梯下小间，约 %d ㎡，门为乙级防火门；换鞋、换洁净服、洗手）→ 转角式单人风淋室（东进北出，出口在楼梯进车间那樘门洞里）；模具、物料都走西北角的货淋室（西北卷帘门里面，门 2.0 × 2.5 m；模仓的模具沿东侧通道、北头通道走过来）；"
                      "连廊输送线从对接台到连廊北头架高（底下净高 %.1f m，两头提升机）、在洁净隔墙上分段穿墙；西侧装卸口保留开门（12-03 不封）。疏散门（平开、平时关闭）：北隔墙西段货淋室旁一樘（→ 货梯前通道 → 西北楼梯 / 卷帘门旁新开的疏散门）、东隔墙中段一樘 1.2 m（→ 东侧通道 → 北头通道 → 西北卷帘门旁疏散门，12-04 补）；风淋室、货淋室不算疏散门；东北出口保留原卷帘门、不算疏散门（12-04）。"
                      "货梯门前非洁净通道深 4.2 m。送 / 回风口为暂定，待暖通计算"
-                     % (round(cl.get("area") or 0), cl.get("h", 4.25), _zr["东侧人行道"][2], _ez[2] - _ez[0], _zr["东侧人行道"][2] - _zr["东侧人行道"][0], (((W.get("LINK_CONV") or {}).get("hi") or {}).get("clear", 2.2))))
+                     % (round(cl.get("area") or 0), cl.get("h", 4.25), _zr["东侧人行道"][2], _ez[2] - _ez[0], _zr["东侧人行道"][2] - _zr["东侧人行道"][0], round((W.get("GOWN26") or {}).get("area") or 0), (((W.get("LINK_CONV") or {}).get("hi") or {}).get("clear", 2.2))))
     if cranes:
         crs, gts = [c for c in cranes if not c.get("gantry")], [c for c in cranes if c.get("gantry")]   # 12-02 夜 行车 3 改移动龙门架；12-04 改回行车 3（落地钢柱）
         def _how(c):   # 12-04 行车 3：东轨借东墙壁柱（牛腿）、北头和西轨新立钢柱
@@ -1257,6 +1268,8 @@ BASE_WALL = "01-原建筑墙、柱"
 MANUAL_DEMO = {
     "28栋1F": [dict(rect=[9.17, 3.74, 17.32, 3.99], label="原 AMR 间北墙连门整段拆除 8150（12-03 定，同匠芯拆除图）", replace=True)],
     "26栋3F": [dict(rect=[17.88, 46.36, 18.08, 47.17], label="开门洞 820（茶水间门，卫生间前室东墙）")],
+    # 12-07 晚 楼梯间更衣风淋室并进楼梯下小间：小间西墙（带 1.1 m 小窗）整段拆（layout.ts GOWN26.part.demo）
+    "26栋1F": [dict(rect=[2.61, 2.22, 2.73, 3.98], label="楼梯下小间西墙拆除 1760（含小窗）", replace=True)],
 }
 # 整块拆的范围（局部坐标 lx0, ly0, lx1, ly1）：里面外墙、柱子以外的底图实体全删（隔断、门、洁具、标注）
 DEMO_BLOCK = {"28栋2F": [[17.86, 0.21, 26.48, 4.06]]}      # 东南角原有卫生间（同装修公司 11-30 拆除图），改成老化房
@@ -1395,8 +1408,9 @@ def strip_demolished(sh, key, fd, base, final, skip=None):
     grown = unary_union([g.buffer(0.15, join_style="mitre") for g in pieces] or [Polygon()]).intersection(G["existing"].buffer(-0.07))
     blocks = unary_union([sbox(*q) for q in DEMO_BLOCK.get(key, [])] or [Polygon()])
     manual = unary_union([sbox(*m["rect"]).buffer(0.05, join_style="mitre") for m in MANUAL_DEMO.get(key, []) if m.get("replace")] or [Polygon()])
-    Z = unary_union([grown, manual, blocks]).difference(final.buffer(0.03)).difference(band_t).difference(cols_raw)
-    Z = Z.difference(cores_raw).difference(keep_z)
+    # 12-07 晚 MANUAL_DEMO 整段拆的不扣核心筒（26栋1F 楼梯下小间西墙在楼梯间里）；自动找的拆墙段、整块拆除区照旧扣
+    Z = unary_union([unary_union([grown, blocks]).difference(cores_raw), manual]).difference(final.buffer(0.03)).difference(band_t).difference(cols_raw)
+    Z = Z.difference(keep_z)
     stat = defaultdict(int)
     if Z.is_empty:
         return dict(stat)
@@ -1468,6 +1482,9 @@ def strip_demolished(sh, key, fd, base, final, skip=None):
             stat["整块拆除区实体"] += 1
             if lay in STRIP_DOOR_LAYERS:
                 doors_seen.append((P, True))
+        elif t == "MTEXT" and not manual.is_empty and manual.buffer(0.6).contains(Point(*to_local(sh, e.dxf.insert[0], e.dxf.insert[1]))) and re.match(r"\s*(CH|LD)\s*[:：]", e.text or ""):
+            msp.delete_entity(e)                              # 12-07 晚 整段拆的墙上原有窗的窗台高 / 窗高标注（楼梯下小间西墙小窗 CH1080）
+            stat["拆墙上的窗标注"] += 1
         elif lay == BASE_WALL and Zb.intersection(P).area >= 0.9 * P.area:   # 墙图层上的门框、小折线（墙带拐角处差一点点，不要求整个包住）
             msp.delete_entity(e)
             stat["墙图层其它"] += 1
@@ -1669,7 +1686,8 @@ def main():
         allx0, ally1 = min(allx0, fr[0]), max(ally1, fr[3])
     if not ONLY:
         cover(msp, doc, allx0 - A3[0] * 160 - 5000, ally1, 160, sheets)
-    doc.header["$EXTMIN"] = (0, 0, 0)
+    import dxf_view
+    dxf_view.fit_view(doc)                                 # 12-08 打开即显示全图（原来停在原点，一片空白）
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     tmp = OUT + ".tmp"
     doc.saveas(tmp)

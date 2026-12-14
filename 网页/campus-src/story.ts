@@ -145,6 +145,7 @@ export function createStory(ctx: StoryCtx) {
 
   // ---- 运行状态
   let steps: Step[] = [], cur = -1, name: StoryName | null = null, simT = 0, total = 0, callSeq = 0, building = false;
+  let why = '';   // 12-11 排不出步骤时写在面板里的原因（见 start）
   let cleanup: Array<() => void> = [];
   const marker = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 4), new THREE.MeshBasicMaterial({ color: HOT }));
   marker.rotation.x = Math.PI; marker.visible = false; marker.name = '流程演示'; ctx.scene.add(marker);
@@ -426,7 +427,11 @@ export function createStory(ctx: StoryCtx) {
     const [ox, oy] = ctx.org('26');
     // 中排：模具车停在物流通道中线（吊钩够得到）。东排：车停在锁模端后面，车身东西向（长 1.7 m，离锁模端 0.15 m），两个模具位（车中心 ± 0.42）都要在吊钩东极限以内
     const clampX = D.g.wx + D.g.d * D.g.L, cx0 = clampX + 0.15 + 0.85, cx1 = C.c.hookX[1] - 0.05 - 0.42;
-    if (E && cx0 > cx1 + 1e-6) return [];
+    if (E && cx0 > cx1 + 1e-6) {   // 12-11 排不下时说明差多少（此前只 return []，start 里接着读 steps[0] 抛 TypeError，按钮点了没反应）
+      why = ctx.tr(`东排换模演示排不出来：${id} ${m.ton} 锁模端后面停模具车（车长 1.7 m，离锁模端 0.15 m），靠东那个模具位超出${C.c.name}吊钩东极限 ${(cx0 - cx1).toFixed(2)} m（按模型尺寸）。中排换模可以演示`,
+        `The east-row mould change cannot be laid out: with the mould cart (1.7 m long, 0.15 m off the clamp end) behind ${id} ${m.ton}, its east mould position is ${(cx0 - cx1).toFixed(2)} m beyond the hook limit of ${C.c.name_en ?? 'Crane 1'} (by the model dimensions). The middle-row demo works`);
+      return [];
+    }
     const ax = E ? (cx0 + cx1) / 2 : Math.max((ais[0] + ais[2]) / 2, C.c.hookX[0] + 0.05);
     const ys = m.y + m.op * (0.35 + m.w / 2);                            // 往操作侧挪出机台的那条线（模具让开机械手横梁）
     const ex = (east[0] + east[2]) / 2, DY = 31.8 + oy, X0 = 23.9 + ox;   // 12-04 行车 3 改回行车，西轨坐独立钢柱、模具架背后那一跨（ly 32.95–36.75）有交叉支撑：模具车改从西排模具架中间那个 2 m 口（ly 30.8–32.8）进出，中线 31.8（此前 35.6 会从西排架子和支撑中间穿过去）   // 12-02 夜 模仓按柱子分（ly 32.04–39.04），模具车进出的口在 ly 34.39–36.79，中线 35.6。此前 36.6   // 12-02 夜 货淋门做大、模仓门再南移 0.7 m（37.3 → 36.6）；   // 12-02 夜 模仓门南移 1.5 m（38.8 → 37.3）；   // 东侧通道中线；模仓门口；南头横通道（过货淋门）；车在模仓里停的位置
@@ -857,7 +862,7 @@ export function createStory(ctx: StoryCtx) {
   // ============================================================ 对外
   function stop() {
     for (const f of cleanup.splice(0)) f();
-    steps = []; cur = -1; name = null; marker.visible = false; lastAt = null;
+    steps = []; cur = -1; name = null; marker.visible = false; lastAt = null; why = '';
     ctx.onChange();
   }
   async function start(n: StoryName) {
@@ -866,8 +871,12 @@ export function createStory(ctx: StoryCtx) {
     building = true;
     try {
       const built = await (n === 'call' ? buildCall() : n === 'aging' ? buildAging() : n === 'fg26' ? buildFg26() : n === 'moldE' || n === 'moldM' ? buildMold(n) : n === 'hoist26' ? buildHoist() : buildFg());
-      steps = built; name = n; cur = 0; simT = 0; total = 0;
-      steps[0].enter?.();
+      if (!built.length) {   // 12-11 按现在的布局排不出步骤：面板里写原因，不往下走
+        name = n; why = why || ctx.tr('这段演示按现在的布局排不出来（缺行车、机台或通道的数据）', 'This demo cannot be laid out with the current layout (crane, machine or aisle data missing)');
+      } else {
+        steps = built; name = n; cur = 0; simT = 0; total = 0;
+        steps[0].enter?.();
+      }
     } finally { building = false; }
     ctx.onChange();
   }
@@ -892,7 +901,7 @@ export function createStory(ctx: StoryCtx) {
   const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c] as string));
   /** 步骤列表（面板里画） */
   function html() {
-    if (!steps.length) return '';
+    if (!steps.length) return why ? `<div class="tm">${esc(why)}</div>` : '';
     const done = cur >= steps.length;
     return '<ol>' + steps.map((s, i) => {
       const note = i === cur || (done && i === steps.length - 1) ? s.note?.() ?? '' : '';
@@ -900,6 +909,6 @@ export function createStory(ctx: StoryCtx) {
     }).join('') + '</ol><div class="tm">' + (done ? ctx.tr(`走完了，全程 ${mmss(total)}（仿真时间）`, `Done, ${mmss(total)} in total (simulated time)`)
       : ctx.tr(`已用 ${mmss(simT)}（仿真时间）`, `${mmss(simT)} elapsed (simulated time)`)) + '</div>';
   }
-  return { start, stop, step, focus, html, get active() { return active(); }, get name() { return name; }, get shown() { return steps.length > 0; } };
+  return { start, stop, step, focus, html, get active() { return active(); }, get name() { return name; }, get shown() { return steps.length > 0 || !!why; } };
 }
 export type Story = ReturnType<typeof createStory>;

@@ -799,6 +799,8 @@ def child():
         recs.append(dict(kind=KIND, set=NAME, key=key, no=M.NO[key], title=title or "%s%s" % (key, NAME), box=list(fr), notes=notes, stat=stat))
     os.makedirs(OUTDIR, exist_ok=True)
     tmp = OUT + ".tmp"
+    import dxf_view
+    dxf_view.fit_view(doc)                                 # 12-08 打开即显示全图
     doc.saveas(tmp)
     ezdxf.readfile(tmp)
     os.replace(tmp, OUT)
@@ -974,6 +976,8 @@ def front_dxf(sets, path):
         say("  说明字号 %.1f mm" % fh)
     for x, y, ln, h in placed:
         T(ln, x, y, h)
+    import dxf_view
+    dxf_view.fit_view(doc)                                 # 12-08 打开即显示全图
     doc.saveas(path + ".tmp")
     ezdxf.readfile(path + ".tmp")
     os.replace(path + ".tmp", path)

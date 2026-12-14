@@ -67,7 +67,7 @@ const BAYS: Array<{ r: R4; zh: string; en: string; top: P2 }> = [
 ];
 const KEEP: R4 = [-4.0, 75.4, -0.2, 78.7];              // 28栋西北楼梯新外门前禁停
 const ASSEMBLY: R4 = [-20.2, 29.0, -13.2, 49.0];         // 紧急集合点 7 × 20 m
-const LOCKERS: R4 = [2.0, -31.4, 6.0, -30.0];            // 26栋西南楼梯门外衣柜雨棚（layout.ts GOWN26.outCanopy）：只在导视图上画
+// 12-07 晚 衣柜挪进楼梯间里隔出来的更衣风淋室，门外衣柜、雨棚去掉。此前 const LOCKERS: R4 = [2.0, -31.4, 6.0, -30.0]; 26栋西南楼梯门外衣柜雨棚（layout.ts GOWN26.outCanopy）：只在导视图上画
 
 // ---------------------------------------------------------------- 标签（campus.ts 当浮动标签用：名字 + 一两个数）
 export const SITE_LABELS: Array<{ zh: [string, string]; en: [string, string]; x: number; y: number; h: number; prio: number }> = [
@@ -201,7 +201,7 @@ function siteMapTex(here: P2, tag: 'up' | 'down') {
     bld(B26); bld(B28); bld([12.67, 20.07, 17.32, 30]);
     for (const r of [[-37, -12.5, -25.5, 21.2], [-30, -23, -14, -12.5], [29.55, -26.46, 33.05, 21.14], [22.05, 23.14, 33.05, 24.94], [28.31, 26.03, 32.54, 38.58], [-39.6, -37.6, -36.2, -34.8], [-22.25, 62.8, -18.58, 66.69]]) bld(r, '#dcdcdc', '#9a9a9a');
     bld([-25.5, -12.5, -14, 21.2], '#ececec', '#b4b4b4');
-    bld(LOCKERS, '#ececec', '#b4b4b4');
+    // 12-07 晚 门外衣柜雨棚去掉。此前 bld(LOCKERS, '#ececec', '#b4b4b4');
     label(13.5, -5, '26栋', '注塑 · 生产车间', 34);
     label(13.3, 54.5, '28栋', '仓库 · 车间 · 前台 3F', 34);
     label(-31.25, 4.4, '宿舍', '', 22);

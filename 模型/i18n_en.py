@@ -2011,3 +2011,15 @@ NOTES.update({   # 12-07「这一台机器也去掉吧，然后给AMR做过道�
         "after charging it reverses back onto the cross aisle and carries on east to the docking station at the lift",
 })
 NAMES.update({"北横通道（AMR）": "North cross aisle (AMR)"})
+
+# 12-07「这个墙壁做给模具外面，然后行车拉到这个柱子这里来」：供料间北墙挪到东墙壁柱南面、行车 3 往南接到 25.02 壁柱
+_derive("12-05 缩到约 80 ㎡、整体南移：中央供料间 lx 20.36–26.85、ly 13.36–25.7，6.49 × 12.34 ≈ 80 ㎡（原材料仓保持 40 ㎡，省出来的都并给模仓），",
+        "12-07 北墙挪到东墙壁柱南面：中央供料间 lx 20.36–26.85、ly 13.36–24.66，6.49 × 11.3 ≈ 73 ㎡（壁柱整根归模仓，行车 3 南头坐它的牛腿），",
+        "Cut to about 80 m² and moved south on 5 Dec: central feeding room x 20.36–26.85, y 13.36–25.7, 6.49 × 12.34 ≈ 80 m² (the raw-material store stays at 40 m²; the space saved all goes to the mould store). ",
+        "North wall moved to the south face of the east-wall pilaster on 7 Dec: central feeding room x 20.36–26.85, y 13.36–24.66, 6.49 × 11.3 ≈ 73 m² (the whole pilaster now belongs to the mould store and carries the south end of crane 3). ")
+NOTES.update({
+    "12-07 供料间北墙挪到东墙壁柱南面以后：模仓在东墙边 ly 24.76–41.0，16.24 × 4.83 ≈ 78 ㎡，地面划线、不砌墙；两排模具架在北段——贴东墙一排 4 格、靠东侧通道一排 3 格（中间留 2 m 口），每格约 2.0 × 1.0 m；南段约 8 m 空着，暂放模具、模具车。南边是供料间北墙，北边紧挨模具保养维修；行车 3 轨道往南接到 25.02 那根壁柱，整个模仓都吊得到（最南约 1 m 除外）。格数、层数、承重按模具清单定":
+        "After the feeding room's north wall moved to the south face of the east-wall pilaster on 7 Dec: mould store along the east wall, y 24.76–41.0, 16.24 × 4.83 ≈ 78 m², floor-marked, no walls; two rows of mould racks in the north part — 4 bays against the east wall and 3 along the east aisle (2 m gap in the middle), each about 2.0 × 1.0 m. "
+        "The southern ~8 m is left clear for staging moulds and mould trolleys. The feeding room's north wall is to the south and mould maintenance directly north; crane 3's runway now extends south to the pilaster at y 25.02, so it reaches the whole mould store except the last metre or so. Bay count, levels and load per the mould list",
+})
+

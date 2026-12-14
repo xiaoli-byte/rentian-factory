@@ -386,6 +386,8 @@ def front_dxf(sets, sched, notes, path):
         y -= rh
     T("注：1. 编号 M = 普通门，FM甲 / FM乙 = 甲级 / 乙级防火门，TLM = 推拉门，JLM = 卷帘门，KSM = 快速卷帘门，DK = 门洞（无门扇）；后四位 = 宽、高（dm）。", x0, y - 5, 2.2)
     T("    2. 数量按本套平面布置图统计，制作前按现场洞口复核；窗（防火窗、洁净区观察窗）见新建墙体图标注。门的开启方向见平面图。", x0, y - 9, 2.2)
+    import dxf_view
+    dxf_view.fit_view(doc)                                 # 12-08 打开即显示全图
     doc.saveas(path + ".tmp")
     ezdxf.readfile(path + ".tmp")
     os.replace(path + ".tmp", path)

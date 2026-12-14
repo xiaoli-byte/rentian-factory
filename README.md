@@ -24,6 +24,7 @@
 | `网页/无人仓储演示.html` | 无人仓储运行演示 | `网页/demo-src/` |
 | `网页/稔田厂区翻新.html` | 外墙翻新方案对比（与 `index.html` 相同） | `模型/build_campus.py`、`模型/export_web.py` |
 | `网页/稔田生产布局.html` | 生产布局（与 `生产布局v2.html` 相同） | `模型/factory_layout_v2.py`、`模型/export_layout_page_v2.py` |
+| `网页/film/index.html` | 录屏用的自动播放影片（约 3 分 10 秒）：对话 → 现场实拍 → 消防图 → 实地扫描测绘成 CAD → 图纸设计调整 → 三维工厂 → 仓储 / 注塑（含中排行车换模）/ 配送 | 页面本身；素材由 `模型/make_film_assets.py` 生成 |
 
 本地预览：
 
@@ -31,7 +32,7 @@
 node 网页/serve_preview.mjs
 ```
 
-然后打开 http://localhost:8775/ 。
+然后打开 http://localhost:8775/ 。影片页是 http://localhost:8775/film/ ，全屏后按空格开始，用录屏软件录下来；文案和对话在页面脚本开头的 `CFG` 里改。
 
 ## 重新生成
 

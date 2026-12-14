@@ -127,7 +127,7 @@ def door_label(d, notes):
     if w < 0.3 or typ == "电梯门" or "敞开" in typ or "洞" in typ:
         return None
     mm = int(round(w * 1000 / 50.0) * 50)
-    fire = any("防火" in n for n in notes)
+    fire = any("防火" in n for n in notes) or "防火" in typ   # 12-07 晚 1F 门类型里写了防火（更衣风淋室门 = 单开乙级防火门）
     if "卷" in typ or "帘" in typ:
         s = "卷帘门 %d" % mm
     elif "快速" in typ:
@@ -359,6 +359,8 @@ def process_floor(doc, msp, key, picked, base):
                 c = unary_union([sbox(*q) for q in r["rects"]]).centroid
                 if (c.x - (x0 + x1) / 2) * nx + (c.y - (y0 + y1) / 2) * ny < 0:
                     nx, ny = -nx, -ny
+            if d.get("lab_out"):                           # 12-07 晚 门扇那边挤（更衣风淋室门）：标注写到墙另一边
+                nx, ny = -nx, -ny
             off = min(1.2, max(0.55, w * 0.55))
             cx, cy = sh.P((x0 + x1) / 2 + nx * off, (y0 + y1) / 2 + ny * off)
             rot = 90 if abs(uy) < abs(ux) else 0          # 沿墙方向写（图上 X = −ly）
@@ -583,6 +585,8 @@ def main():
     frames.insert(0, ("目录", (cx0, ally1 - M.A3[1] * 160, cx0 + M.A3[0] * 160, ally1)))
     os.makedirs(OUTDIR, exist_ok=True)
     tmp = OUT + ".tmp"
+    import dxf_view
+    dxf_view.fit_view(doc)                                 # 12-08 打开即显示全图
     doc.saveas(tmp)
     ezdxf.readfile(tmp)
     os.replace(tmp, OUT)

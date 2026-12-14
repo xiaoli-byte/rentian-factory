@@ -1,0 +1,1128 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>从 0 到一座三维工厂 · 稔田厂区</title>
+<!--
+  录屏用的自动播放影片页。打开方式：node 网页/serve_preview.mjs，然后浏览器开 http://localhost:8775/film/
+  画面固定按 1920 × 1080 排版，整体缩放到窗口大小；全屏（F11）后按空格开始，录屏软件录整个屏幕即可。
+  顺序（12-11 按实际经过改）：片头 → 对话 → 现场实拍 → 消防图 → 实地扫描测绘成 CAD → 图纸设计调整 → 生成三维工厂 → 智能仓储 → 注塑自动化（含中排行车换模）→ 产线配送 → 片尾。
+  三维部分是嵌进来的 ../_test_campus.html（构建脚本写出的本地测试页，带 window.__c，影片用它摆镜头）；没有它时退回 ../稔田厂区三维.html，镜头用页面自己的。
+  素材（img/*.jpg、cad26.json）由 模型/make_film_assets.py 生成。
+  文案、对话内容、时长都在下面脚本开头的 CFG 里改。
+  地址参数：?auto=1 不等空格直接播；?from=3 从第 3 幕（现场实拍）开始；?speed=2 两倍速（调试用）。
+-->
+<style>
+:root {
+  --bg: #0a0d0c; --panel: #141a18; --line: #26302d; --ink: #eef3f0; --ink-2: #9fb0a9; --ink-3: #64736d;
+  --accent: #5fb98f; --accent-hi: #7df0bf; --red: #c8372d; --amber: #f2a23a;
+  --f-zh: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+  --f-num: "Bahnschrift", "DIN Alternate", "Segoe UI", var(--f-zh);
+  --f-mono: "Cascadia Mono", "Consolas", "IBM Plex Mono", monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+body { font-family: var(--f-zh); color: var(--ink); -webkit-font-smoothing: antialiased; }
+#fit { position: fixed; inset: 0; overflow: hidden; }
+/* 舞台固定 1920 × 1080，钉在窗口正中再整体缩放（窗口比它小时用 grid 居中不管用：放不下的格子会靠左上） */
+#stage { width: 1920px; height: 1080px; position: absolute; left: 50%; top: 50%; margin: -540px 0 0 -960px; overflow: hidden; background: var(--bg); transform-origin: center; }
+.L { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity 0.7s ease, visibility 0s linear 0.7s; }
+.L.on { opacity: 1; visibility: visible; transition: opacity 0.7s ease, visibility 0s; }
+
+/* ── 片头 ── */
+#L-title { display: grid; place-items: center; background: radial-gradient(1200px 700px at 50% 55%, #121917 0%, var(--bg) 70%); }
+#zero { position: absolute; font: 500 560px/1 var(--f-num); color: var(--ink); letter-spacing: -0.02em; opacity: 0; }
+#zero::after { content: ""; position: absolute; left: 50%; bottom: 36px; width: 180px; height: 8px; margin-left: -90px; background: var(--accent); animation: blink 0.9s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+#ttl { text-align: center; opacity: 0; }
+#ttl .k { font: 500 26px/1 var(--f-mono); color: var(--accent); letter-spacing: 0.42em; margin-bottom: 44px; }
+#ttl h1 { margin: 0; font-size: 112px; font-weight: 700; letter-spacing: 0.06em; line-height: 1.15; }
+#ttl h1 b { font: 600 150px/0.8 var(--f-num); color: var(--accent-hi); padding: 0 0.06em; }
+#ttl .flow { margin-top: 56px; display: flex; justify-content: center; align-items: center; gap: 22px; font-size: 30px; color: var(--ink-2); }
+#ttl .flow span { opacity: 0; }
+#ttl .flow i { width: 44px; height: 2px; background: var(--ink-3); opacity: 0; }
+
+/* ── 对话 ── */
+#L-chat { background: var(--bg); }
+.chat { position: absolute; left: 50%; top: 0; bottom: 0; width: 1220px; margin-left: -610px; display: flex; flex-direction: column; justify-content: flex-end; padding: 56px 0 58px; }
+.msgs { display: flex; flex-direction: column; gap: 26px; margin-bottom: 34px; }
+.m { max-width: 940px; font-size: 30px; line-height: 1.62; opacity: 0; transform: translateY(18px); transition: opacity 0.35s, transform 0.35s; }
+.m.in { opacity: 1; transform: none; }
+.m.me { align-self: flex-end; background: #1d2623; border: 1px solid var(--line); border-radius: 26px 26px 6px 26px; padding: 20px 30px; }
+.m.me .pics { display: flex; gap: 12px; margin-bottom: 14px; }
+.m.me .pics img { width: 212px; height: 159px; object-fit: cover; border-radius: 12px; display: block; }
+.m.ai { align-self: flex-start; display: flex; gap: 22px; padding: 4px 0; }
+.m.ai .av { flex: none; width: 50px; height: 50px; margin-top: 2px; border-radius: 14px; background: #d97757; display: grid; place-items: center; font: 700 26px/1 var(--f-num); color: #fff; }
+.m.ai .tx { min-height: 49px; }
+.m.ai .tx.wait::after { content: "●●●"; letter-spacing: 6px; font-size: 18px; color: var(--ink-3); animation: blink 0.9s steps(1) infinite; }
+.composer { border: 1px solid #33403c; background: var(--panel); border-radius: 26px; padding: 20px 24px 20px 30px; display: flex; align-items: center; gap: 18px; min-height: 96px; }
+.composer .att { display: flex; gap: 10px; }
+.composer .att img { width: 76px; height: 57px; object-fit: cover; border-radius: 9px; opacity: 0; transform: scale(0.6); transition: 0.3s; }
+.composer .att img.in { opacity: 1; transform: none; }
+.composer .inp { flex: 1; font-size: 30px; line-height: 1.5; color: var(--ink); min-height: 45px; }
+.composer .inp:empty::before { content: "输入消息…"; color: var(--ink-3); }
+.caret { display: inline-block; width: 3px; height: 34px; background: var(--accent-hi); vertical-align: -6px; margin-left: 3px; animation: blink 0.9s steps(1) infinite; }
+.composer .send { flex: none; width: 56px; height: 56px; border-radius: 50%; background: var(--accent); color: #06110c; display: grid; place-items: center; font: 700 30px/1 var(--f-num); transition: transform 0.15s; }
+.composer .send.hit { transform: scale(0.82); }
+
+/* ── 现场实拍 ── */
+#L-site { background: #000; }
+#site-v { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: filter 0.9s; }
+#L-site.dim #site-v { filter: brightness(0.34) saturate(0.6); }
+#L-site .rec { position: absolute; right: 64px; top: 50px; text-align: right; font: 600 28px/1.5 var(--f-mono); color: #fff; text-shadow: 0 1px 6px rgb(0 0 0 / 0.7); transition: opacity 0.6s; }
+#L-site .rec b { display: inline-flex; align-items: center; gap: 12px; font-weight: 600; }
+#L-site .rec b::before { content: ""; width: 18px; height: 18px; border-radius: 50%; background: #ff3b30; animation: blink 1s steps(1) infinite; }
+#L-site.dim .rec { opacity: 0; }
+#site-cards figure { position: absolute; margin: 0; width: 520px; padding: 14px 14px 16px; background: #f4f1ea; border-radius: 6px; box-shadow: 0 30px 80px rgb(0 0 0 / 0.65);
+  opacity: 0; transform: translateY(80px) rotate(var(--r)) scale(0.92); transition: opacity 0.5s, transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1); }
+#site-cards figure.in { opacity: 1; transform: rotate(var(--r)); }
+#site-cards img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; border-radius: 3px; }
+#site-cards figcaption { margin-top: 10px; font: 500 22px var(--f-mono); color: #33403c; display: flex; justify-content: space-between; }
+
+/* ── 消防图照片 + 描线 ── */
+#L-photo { transition-duration: 0.25s, 0s; }
+#ph { position: absolute; left: 240px; top: -70px; width: 1440px; height: 1080px; transform-origin: 0 0; border-radius: 10px; box-shadow: 0 30px 90px rgb(0 0 0 / 0.55); }
+#ph img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 10px; }
+#ph svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#trace .wall { fill: none; stroke: var(--accent-hi); stroke-width: 7; stroke-linejoin: round; filter: drop-shadow(0 0 10px rgb(125 240 191 / 0.8)); stroke-dasharray: 1; stroke-dashoffset: 1; }
+#trace .ax { stroke: var(--accent-hi); stroke-width: 2.4; stroke-dasharray: 22 10 4 10; opacity: 0; }
+#trace .bub circle { fill: rgb(10 13 12 / 0.82); stroke: var(--accent-hi); stroke-width: 3; }
+#trace .bub text { fill: var(--accent-hi); font: 600 30px var(--f-num); text-anchor: middle; dominant-baseline: central; }
+#trace .bub { opacity: 0; }
+#trace .col { fill: var(--accent-hi); opacity: 0; transform-box: fill-box; transform-origin: center; }
+#trace .dim line { stroke: var(--amber); stroke-width: 3.5; }
+#trace .dim text { fill: var(--amber); font: 600 46px var(--f-num); text-anchor: middle; paint-order: stroke; stroke: rgb(10 13 12 / 0.85); stroke-width: 10px; stroke-linejoin: round; }
+#trace .dim { opacity: 0; }
+#trace .co { opacity: 0; }
+#trace .co line { stroke: var(--accent-hi); stroke-width: 4; }
+#trace .co circle { fill: var(--accent-hi); stroke: rgb(10 13 12 / 0.8); stroke-width: 3; }
+#trace .co rect { fill: var(--accent-hi); }
+#trace .co text { fill: #06110c; font: 700 42px var(--f-zh); text-anchor: middle; dominant-baseline: central; }
+
+/* ── CAD ── */
+#L-cad { background: #070909; }
+#cad { position: absolute; inset: 0; width: 1920px; height: 1080px; display: block; }
+.cadhud { position: absolute; right: 56px; top: 44px; text-align: right; font: 500 22px/1.7 var(--f-mono); color: var(--ink-2); transition: opacity 0.5s; background: rgb(7 9 9 / 0.78); padding: 8px 18px; border-radius: 10px; }
+.cadhud b { color: var(--accent-hi); font-weight: 500; }
+.cadhud .f { color: var(--ink); }
+#sheets { position: absolute; inset: 0; pointer-events: none; }
+#sheets figure { position: absolute; margin: 0; width: 480px; opacity: 0; transform: translateY(46px) scale(0.94); transition: opacity 0.55s, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
+#sheets figure.in { opacity: 1; transform: none; }
+#sheets img { width: 480px; height: 340px; display: block; border-radius: 4px; box-shadow: 0 18px 50px rgb(0 0 0 / 0.6); }
+#sheets figcaption { margin-top: 12px; font-size: 24px; color: var(--ink-2); }
+#sheets figcaption b { font: 600 24px var(--f-num); color: var(--ink); margin-right: 10px; letter-spacing: 0.04em; }
+#revs { position: absolute; inset: 0; pointer-events: none; }
+#revs figure { position: absolute; margin: 0; width: 410px; opacity: 0; transform: translateX(60px) scale(0.94); transition: opacity 0.5s, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
+#revs figure.in { opacity: 1; transform: none; }
+#revs img { width: 410px; height: 290px; object-fit: cover; display: block; border-radius: 4px; box-shadow: 0 18px 50px rgb(0 0 0 / 0.6); background: #000; }
+#revs figure.now img { outline: 3px solid var(--accent-hi); }
+#revs figcaption { margin-top: 14px; font: 600 28px var(--f-num); color: var(--ink-2); letter-spacing: 0.04em; }
+#revs figure.now figcaption { color: var(--accent-hi); }
+#revs figure + figure::before { content: "→"; position: absolute; left: -36px; top: 122px; font: 500 30px var(--f-num); color: var(--ink-3); }
+
+/* ── 三维 ── */
+#L-3d { background: #0d1110; transition-duration: 1.3s, 0s; }
+#win { position: absolute; left: 0; top: 0; width: 1920px; height: 1136px; transform: translateY(-56px); transform-origin: 50% 50%;
+  transition: transform 1s cubic-bezier(0.6, 0, 0.2, 1), border-radius 1s, box-shadow 1s; overflow: hidden; background: #dfe5e3; }
+#win.framed { transform: translateY(-28px) scale(0.84); border-radius: 20px; box-shadow: 0 40px 120px rgb(0 0 0 / 0.7), 0 0 0 2px #2c3633; }
+#win .bar { height: 56px; background: #1b2220; display: flex; align-items: center; gap: 12px; padding: 0 24px; }
+#win .bar i { width: 15px; height: 15px; border-radius: 50%; background: #3a4642; }
+#win .bar i:nth-child(1) { background: #e0685c; } #win .bar i:nth-child(2) { background: #e3b04b; } #win .bar i:nth-child(3) { background: #5fb98f; }
+#win .bar .url { margin-left: 26px; flex: 1; max-width: 900px; height: 36px; border-radius: 18px; background: #0f1412; display: flex; align-items: center; padding: 0 22px; font: 500 20px var(--f-mono); color: var(--ink-2); }
+#win .bar .url b { color: var(--ink); font-weight: 500; }
+#win .view { width: 1920px; height: 1080px; overflow: hidden; position: relative; }
+#campus { position: absolute; left: 0; top: 0; width: 1440px; height: 810px; border: 0; transition: opacity 0.3s; transform: scale(1.33334); transform-origin: 0 0; background: #dfe5e3; }
+#veil { position: absolute; inset: 0; background: rgb(8 11 10 / 0.86); display: grid; place-items: center; opacity: 0; visibility: hidden; transition: opacity 0.55s, visibility 0s linear 0.55s; }
+#veil.on { opacity: 1; visibility: visible; transition: opacity 0.55s, visibility 0s; }
+#veil .box { text-align: center; }
+#veil .no { font: 600 34px/1 var(--f-mono); color: var(--accent-hi); letter-spacing: 0.3em; }
+#veil .nm { font-size: 124px; font-weight: 700; letter-spacing: 0.1em; margin: 30px 0 26px; }
+#veil .ds { font-size: 34px; color: var(--ink-2); letter-spacing: 0.08em; }
+#veil .rule { width: 120px; height: 5px; background: var(--accent); margin: 0 auto; }
+#cursor { position: absolute; left: 0; top: 0; width: 44px; height: 44px; opacity: 0; transition: transform 0.6s cubic-bezier(0.5, 0, 0.2, 1), opacity 0.3s; filter: drop-shadow(0 3px 6px rgb(0 0 0 / 0.5)); pointer-events: none; }
+#ring { position: absolute; left: 0; top: 0; width: 70px; height: 70px; margin: -35px 0 0 -35px; border-radius: 50%; border: 5px solid var(--accent-hi); opacity: 0; pointer-events: none; }
+#tag { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity 0.4s; pointer-events: none; will-change: transform; }
+#tag.on { opacity: 1; }
+#tag .dot { position: absolute; left: -46px; top: -46px; width: 92px; height: 92px; border-radius: 50%; border: 4px solid var(--accent-hi); box-shadow: 0 0 0 2px rgb(10 13 12 / 0.5), inset 0 0 0 2px rgb(10 13 12 / 0.5); animation: pulse 1.6s ease-in-out infinite; }
+#tag .tx { position: absolute; left: 62px; top: -24px; white-space: nowrap; font-size: 26px; font-weight: 700; padding: 8px 18px; border-radius: 10px; background: var(--accent-hi); color: #06110c; }
+#tag .tx::before { content: ""; position: absolute; left: -16px; top: 22px; width: 16px; height: 3px; background: var(--accent-hi); }
+@keyframes pulse { 50% { transform: scale(1.14); opacity: 0.6; } }
+#steps { position: absolute; left: 50%; top: 56px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; opacity: 0; transition: opacity 0.5s; white-space: nowrap; }
+#steps.on { opacity: 1; }
+#steps span { font-size: 26px; padding: 11px 24px; border-radius: 30px; background: rgb(10 13 12 / 0.78); color: var(--ink-2); border: 2px solid transparent; transition: 0.4s; }
+#steps span.cur { color: #06110c; background: var(--accent-hi); font-weight: 700; }
+#steps span.done { color: var(--ink); border-color: var(--accent); }
+#steps i { width: 26px; height: 3px; background: rgb(10 13 12 / 0.78); }
+
+/* ── 片尾 ── */
+#L-end { background: var(--bg); display: grid; place-items: center; }
+#L-end .bgimg { position: absolute; inset: 0; background: url(img/render-both.jpg) center / cover; opacity: 0.16; filter: saturate(0.6); }
+#L-end .wrap { position: relative; width: 1560px; text-align: center; }
+#stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 54px 40px; margin-bottom: 86px; }
+#stats div { opacity: 0; }
+#stats b { display: block; font: 600 118px/1 var(--f-num); color: var(--ink); letter-spacing: 0.01em; }
+#stats b small { font: 500 40px var(--f-zh); color: var(--accent-hi); margin-left: 10px; }
+#stats span { display: block; margin-top: 16px; font-size: 26px; color: var(--ink-2); }
+#endttl { opacity: 0; }
+#endttl h2 { margin: 0; font-size: 76px; font-weight: 700; letter-spacing: 0.08em; }
+#endttl h2 b { font: 600 100px/0.8 var(--f-num); color: var(--accent-hi); padding: 0 0.06em; }
+#endttl p { margin: 26px 0 0; font-size: 30px; color: var(--ink-2); letter-spacing: 0.12em; }
+#endttl .k { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 9px; background: var(--red); color: #fff; font: 700 26px var(--f-num); vertical-align: -9px; margin-right: 16px; letter-spacing: 0; }
+
+/* ── 常驻：章节、字幕、进度 ── */
+#chap { position: absolute; left: 56px; top: 48px; display: flex; align-items: center; gap: 18px; opacity: 0; transition: opacity 0.5s; padding: 10px 22px 10px 16px; border-radius: 12px; background: rgb(10 13 12 / 0.72); }
+#chap.on { opacity: 1; }
+#chap b { font: 600 30px/1 var(--f-mono); color: var(--accent-hi); }
+#chap i { width: 2px; height: 26px; background: var(--ink-3); }
+#chap span { font-size: 28px; letter-spacing: 0.1em; }
+#cap { position: absolute; left: 0; right: 0; bottom: 54px; display: grid; justify-items: center; opacity: 0; transform: translateY(14px); transition: opacity 0.4s, transform 0.4s; pointer-events: none; }
+#cap.on { opacity: 1; transform: none; }
+#cap .pill { background: rgb(10 13 12 / 0.8); border-radius: 18px; padding: 18px 44px 20px; text-align: center; max-width: 1500px; }
+#cap .c1 { font-size: 46px; font-weight: 700; letter-spacing: 0.04em; line-height: 1.3; }
+#cap .c2 { font-size: 28px; color: var(--ink-2); margin-top: 6px; letter-spacing: 0.04em; }
+#cap .c2:empty { display: none; }
+#prog { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: rgb(255 255 255 / 0.08); opacity: 0; transition: opacity 0.5s; }
+#prog.on { opacity: 1; }
+#prog i { display: block; height: 100%; width: 0; background: var(--accent); }
+#shield { position: absolute; inset: 0; z-index: 50; cursor: none; }
+
+/* ── 开始前的说明（不进画面：按空格后消失） ── */
+#gate { position: fixed; inset: 0; z-index: 99; background: rgb(6 8 7 / 0.94); display: grid; place-items: center; font-size: 17px; line-height: 1.8; }
+#gate[hidden] { display: none; }
+#gate .card { width: min(720px, 92vw); padding: 34px 40px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+#gate h2 { margin: 0 0 6px; font-size: 26px; }
+#gate p { margin: 6px 0; color: var(--ink-2); }
+#gate ol { margin: 14px 0; padding-left: 1.4em; }
+#gate kbd { font: 500 14px var(--f-mono); padding: 2px 8px; border: 1px solid #3a4642; border-radius: 5px; background: #0f1412; color: var(--ink); }
+#gate .st { margin-top: 16px; padding: 10px 14px; border-radius: 9px; background: #0f1412; font: 500 15px var(--f-mono); color: var(--amber); }
+#gate .st.ok { color: var(--accent-hi); }
+#gate button { margin-top: 18px; font: 700 18px var(--f-zh); padding: 12px 34px; border: 0; border-radius: 10px; background: var(--accent); color: #06110c; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="fit"><div id="stage">
+
+  <section class="L" id="L-title">
+    <div id="zero">0</div>
+    <div id="ttl">
+      <div class="k" id="t-kick"></div>
+      <h1>从 <b>0</b> 到一座三维工厂</h1>
+      <div class="flow" id="t-flow"></div>
+    </div>
+  </section>
+
+  <section class="L" id="L-chat">
+    <div class="chat">
+      <div class="msgs" id="msgs"></div>
+      <div class="composer"><div class="att" id="att"></div><div class="inp" id="inp"></div><div class="send" id="send">↑</div></div>
+    </div>
+  </section>
+
+  <section class="L" id="L-site">
+    <video id="site-v" muted playsinline preload="auto" poster="img/photo-b2.jpg" src="img/site.mp4"></video>
+    <div class="rec"><b>REC</b><br><span id="site-dt"></span></div>
+    <div id="site-cards"></div>
+  </section>
+
+  <section class="L" id="L-cad">
+    <canvas id="cad" width="3840" height="2160"></canvas>
+    <div class="cadhud" id="cadhud"><div class="f" id="cad-file"></div><div id="cad-l1"></div><div id="cad-l2"></div></div>
+    <div id="revs"></div>
+    <div id="sheets"></div>
+  </section>
+
+  <section class="L" id="L-photo">
+    <div id="ph"><img src="img/photo-plan.jpg" alt="" id="ph-img"><svg id="trace" viewBox="0 0 2212 1659"></svg></div>
+  </section>
+
+  <section class="L" id="L-3d">
+    <div id="win">
+      <div class="bar"><i></i><i></i><i></i><div class="url">localhost:8775 /&nbsp;<b>稔田厂区三维.html</b></div></div>
+      <div class="view"><iframe id="campus" title="稔田厂区三维" tabindex="-1"></iframe></div>
+    </div>
+    <div id="tag"><div class="dot"></div><div class="tx" id="tag-tx"></div></div>
+    <div id="steps"></div>
+    <div id="veil"><div class="box"><div class="no" id="v-no"></div><div class="nm" id="v-nm"></div><div class="rule"></div><div class="ds" id="v-ds" style="margin-top:30px"></div></div></div>
+    <svg id="cursor" viewBox="0 0 24 24"><path d="M4 2.5 L19.5 11 L12.6 12.7 L9.6 19.6 Z" fill="#fff" stroke="#0a0d0c" stroke-width="1.3" stroke-linejoin="round"/></svg>
+    <div id="ring"></div>
+  </section>
+
+  <section class="L" id="L-end">
+    <div class="bgimg"></div>
+    <div class="wrap">
+      <div id="stats"></div>
+      <div id="endttl"><h2>从 <b>0</b> 到一座三维工厂</h2><p id="end-sub"></p></div>
+    </div>
+  </section>
+
+  <div id="chap"><b id="ch-no"></b><i></i><span id="ch-nm"></span></div>
+  <div id="cap"><div class="pill"><div class="c1" id="c1"></div><div class="c2" id="c2"></div></div></div>
+  <div id="prog"><i id="prog-i"></i></div>
+  <div id="shield"></div>
+</div></div>
+
+<div id="gate"><div class="card">
+  <h2>从 0 到一座三维工厂 · 录屏版</h2>
+  <p>整段约 3 分 10 秒，自动播放，结束后停在片尾。</p>
+  <ol>
+    <li>按 <kbd>F11</kbd> 让浏览器全屏（画面按 16:9 自动铺满）。</li>
+    <li>打开录屏软件，开始录整个屏幕。</li>
+    <li>按 <kbd>空格</kbd> 开始。开头有 1.5 秒黑场，方便剪掉。</li>
+  </ol>
+  <p><kbd>R</kbd> 从头重播　<kbd>1</kbd>–<kbd>9</kbd>、<kbd>0</kbd> 跳到第 1–10 幕　<kbd>Esc</kbd> 回到这页</p>
+  <div class="st" id="gate-st">三维场景：载入中…（载入完再开始，三维部分才不会卡）</div>
+  <button id="gate-go">开始播放（空格）</button>
+</div></div>
+
+<script>
+'use strict';
+// ════════════════════════════════════════════════════════════════ 文案和时长：改这里
+const CFG = {
+  kicker: '凯颜集团 · 稔田厂区',
+  flow: ['现场实拍', '消防图', '扫描测绘', '图纸设计', '三维工厂'],
+  start: '2026-10-15',                         // 现场实拍那天（实景实拍/ 里照片的日期）；片尾的「N 天」从这天算到今天
+  // 对话是按这个项目的经过写的示意，不是原话。想用当时的原话，直接改 text
+  chat: [
+    { who: 'me', pics: ['photo-b2.jpg', 'photo-dorm.jpg', 'photo-plan.jpg'],
+      text: '公司要搬进稔田厂区的 26 栋和 28 栋。这是现场拍的照片和视频，还有厂房墙上的消防图。' },
+    { who: 'ai', text: '先靠实拍和消防图把厂房看明白。尺寸等实地扫描测绘的 CAD 出来再定，然后在图上做布局、反复调整，最后生成三维工厂。' },
+    { who: 'me', text: '仓库想做无人仓储，注塑车间要自动化，物料直接送到产线线头。' },
+    { who: 'ai', text: '那就把机器人、行车、天车都放进同一座三维工厂里，让它们按流程跑起来。' },
+  ],
+  // 现场实拍：日期、时间取自照片的拍摄信息
+  site: { date: '2026.10.15', sub: '2026 年 10 月 15 日，两栋空厂房，里里外外拍一遍',
+    cards: [['photo-b2.jpg', '厂房外景', '14:51'], ['photo-dorm.jpg', '宿舍楼', '15:18'], ['photo-plan.jpg', '墙上的消防图', '15:27']] },
+  // 26 栋一层平面布置图的历史版本（日期见图签 / 文件名）；最后一张「现行」是页面里画的那张，日期取自 cad26.json 的文件名
+  revs: [['11-20', 'sheet-1.jpg'], ['11-28', 'rev-1128.jpg'], ['12-03', 'rev-1203.jpg']],
+  sheets: [['26栋 1F', '注塑车间'], ['26栋 2F', '车缝 / 裁切'], ['26栋 3F', '组装 / 包装'], ['28栋 1F', '智能仓储'], ['28栋 2F', '组装 / 包装'], ['28栋 3F', '试产 / 办公']],
+  // 片尾数字：出处见各行注释
+  stats: [
+    ['DAYS', '天', '从现场实拍到今天'],
+    ['2 × 3', '层', '26 栋、28 栋，各三层'],
+    ['16', '台', '注塑机（26 栋一层）'],              // 三维页左栏 26栋 1F
+    ['3,924', '个', '料箱箱位（28 栋一层）'],          // 三维页左栏 28栋 1F
+    ['11', '台', '机器人：AMR 4 · 料箱 6 · 叉车 1'],   // 仓储仿真 snapshot().robots
+    ['79', '个', '建模、出图、导出脚本（模型/）'],      // 模型/ 下的 .py .mjs .cjs
+  ],
+  endSub: '稔田厂区 · 和 Claude 一起搭出来',
+  // 三维页：先试带调试入口的本地测试页，没有就用发布页
+  campus: ['../_test_campus.html#zh', '../稔田厂区三维.html#zh'],
+};
+
+// ════════════════════════════════════════════════════════════════ 小工具
+const $ = (s, r = document) => r.querySelector(s);
+const QS = new URLSearchParams(location.search);
+const SPEED = Math.max(0.25, +QS.get('speed') || 1);
+const lerp = (a, b, k) => a + (b - a) * k;
+const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const stage = $('#stage');
+function fit() { stage.style.transform = `scale(${Math.min(innerWidth / 1920, innerHeight / 1080)})`; }
+addEventListener('resize', fit); fit();
+const on = (id) => $('#' + id).classList.add('on');
+const off = (id) => $('#' + id).classList.remove('on');
+const anim = (el, kf, ms, easing = 'cubic-bezier(.2,.7,.2,1)', delay = 0) =>
+  el.animate(kf, { duration: ms / SPEED, delay: delay / SPEED, easing, fill: 'both' });
+/** 元素在舞台坐标系（1920 × 1080）里的矩形 */
+function stageRect(r) {
+  const s = stage.getBoundingClientRect(), k = s.width / 1920;
+  return { x: (r.left - s.left) / k, y: (r.top - s.top) / k, w: r.width / k, h: r.height / k };
+}
+function chapter(no, nm) {
+  if (!no) { off('chap'); return; }
+  $('#ch-no').textContent = no; $('#ch-nm').textContent = nm; on('chap');
+}
+let capT = 0;
+function cap(a, b = '') {
+  clearTimeout(capT);
+  if (!a) { off('cap'); return; }
+  off('cap');
+  capT = setTimeout(() => { $('#c1').textContent = a; $('#c2').textContent = b; on('cap'); }, 260 / SPEED);
+}
+
+// ════════════════════════════════════════════════════════════════ 平面图照片上的描线
+// 照片（2212 × 1659）里楼的四个角，按照片量的；柱子在两个方向上的位置比例取自 26栋1F 图纸的柱网
+const QUAD = { tl: [138, 470], tr: [2018, 502], br: [2020, 1350], bl: [103, 1336] };
+const COL_U = [0.010, 0.081, 0.218, 0.357, 0.497, 0.637, 0.777, 0.917, 0.990], COL_V = [0.028, 0.335, 0.665, 0.972];
+const PH = { left: 240, top: -70, w: 1440, h: 1080 };                // #ph 在舞台里的位置（同样式表）
+const quadPt = (u, v) => {
+  const tx = lerp(QUAD.tl[0], QUAD.tr[0], u), ty = lerp(QUAD.tl[1], QUAD.tr[1], u);
+  const bx = lerp(QUAD.bl[0], QUAD.br[0], u), by = lerp(QUAD.bl[1], QUAD.br[1], u);
+  return [lerp(tx, bx, v), lerp(ty, by, v)];
+};
+// 标注：[文字, 指的点 x, y, 牌子中心 x, y]（照片坐标）
+const CALLOUTS = [['安全出口', 228, 462, 470, 590], ['电梯', 245, 965, 420, 965], ['楼梯', 252, 1185, 420, 1185], ['柱网', 1076, 770, 1076, 915], ['电房', 1880, 640, 1700, 640], ['楼梯', 1880, 1190, 1700, 1190]];
+function buildTrace() {
+  const o = [], f = (p) => p.map((v) => v.toFixed(1)).join(' ');
+  o.push(`<path class="wall" pathLength="1" d="M${f(QUAD.tl)} L${f(QUAD.tr)} L${f(QUAD.br)} L${f(QUAD.bl)} Z"/>`);
+  for (const v of COL_V) for (const u of COL_U) { const p = quadPt(u, v); o.push(`<rect class="col" x="${p[0] - 14}" y="${p[1] - 14}" width="28" height="28"/>`); }
+  for (const [t, x, y, cx, cy] of CALLOUTS) {
+    const w = t.length * 44 + 52;
+    o.push(`<g class="co"><line x1="${x}" y1="${y}" x2="${cx}" y2="${cy}"/><circle cx="${x}" cy="${y}" r="11"/><rect x="${cx - w / 2}" y="${cy - 34}" width="${w}" height="68" rx="34"/><text x="${cx}" y="${cy + 2}">${t}</text></g>`);
+  }
+  $('#trace').innerHTML = o.join('');
+}
+
+// ════════════════════════════════════════════════════════════════ CAD：按 cad26.json 一笔一笔画
+const cad = {
+  data: null, total: 0, cv: $('#cad'), ctx: $('#cad').getContext('2d'),
+  n: 0, nA: null,                                  // 画到第几条线；{ from, to, t0, dur }
+  view: { s: 0.03176, cx: 25035, cy: 13525, ox: 960, oy: 520 }, vA: null, dirty: true, pen: true,
+};
+// 扫描测绘：把原建筑墙柱那一层的线打散成点（每 0.24 m 一个，带一点抖动），按 3 个测站、每站转一圈的顺序出现。
+// 点是从实测图的线反推出来的示意，不是真的点云数据
+const scan = { pts: null, st: [[8500, 13500], [25000, 13500], [41500, 13500]], t0: 0, on: false, dur: 1500, fade0: 0, fadeMs: 0 };
+function scanBuild() {
+  const pts = []; let seed = 20261113;
+  const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  for (const a of cad.data.phases[0].lines) for (let j = 1; j + 3 < a.length; j += 2) {
+    const x0 = a[j], y0 = a[j + 1], x1 = a[j + 2], y1 = a[j + 3], n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / 240));
+    for (let k = 0; k <= n; k++) {
+      const x = x0 + (x1 - x0) * k / n + (rnd() - 0.5) * 120, y = y0 + (y1 - y0) * k / n + (rnd() - 0.5) * 120;
+      let si = 0, bd = Infinity;
+      scan.st.forEach((q, i) => { const d = (x - q[0]) ** 2 + (y - q[1]) ** 2; if (d < bd) { bd = d; si = i; } });
+      pts.push([x, y, si + ((Math.atan2(y - scan.st[si][1], x - scan.st[si][0]) + 2 * Math.PI) % (2 * Math.PI)) / (2 * Math.PI)]);
+    }
+  }
+  scan.pts = pts;
+}
+const scanFade = (ms) => { scan.fade0 = performance.now(); scan.fadeMs = ms / SPEED; };
+const VIEW_A = { s: 0.03176, cx: 25035, cy: 13525, ox: 960, oy: 520 };   // 楼 + 外包尺寸
+let VIEW_B = { s: 0.0212, cx: 24963, cy: 9965, ox: 960, oy: 540 };        // 整张图带图框（载入数据后按图的范围算）
+async function cadLoad() {
+  const d = await (await fetch('cad26.json')).json();
+  cad.data = d; cad.total = d.phases.reduce((a, p) => a + p.lines.length, 0);
+  const [x0, y0, x1, y1] = d.ext;
+  VIEW_B = { s: Math.min(1920 / (x1 - x0), 1080 / (y1 - y0)) * 0.93, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, ox: 960, oy: 540 };
+  $('#cad-file').textContent = d.src;
+}
+function cadDraw() {
+  const { ctx, data: d, view: v } = cad;
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  ctx.clearRect(0, 0, 1920, 1080);
+  if (!d) return;
+  const X = (x) => v.ox + (x - v.cx) * v.s, Y = (y) => v.oy - (y - v.cy) * v.s;
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  let scanInfo = null;
+  if (scan.on && scan.pts) {                          // 点云 + 测站的扫描线
+    const now = performance.now(), T = (now - scan.t0) / (scan.dur / SPEED);
+    const al = scan.fadeMs ? Math.max(0, 1 - (now - scan.fade0) / scan.fadeMs) : 1;
+    if (al <= 0) scan.on = false;
+    let n = 0;
+    ctx.globalAlpha = al;
+    for (const p of scan.pts) {
+      if (p[2] > T) continue;
+      n++;
+      const fresh = T - p[2] < 0.1;
+      ctx.fillStyle = fresh ? '#ffffff' : '#7df0bf';
+      const z = fresh ? 4.2 : 2.3;
+      ctx.fillRect(X(p[0]) - z / 2, Y(p[1]) - z / 2, z, z);
+    }
+    const si = Math.floor(T);
+    scan.st.forEach((q, i) => {
+      if (i > si) return;
+      const x = X(q[0]), y = Y(q[1]);
+      ctx.strokeStyle = '#7df0bf'; ctx.fillStyle = i === si ? '#7df0bf' : 'rgb(125 240 191 / 0.35)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y, 8, 0, 7); ctx.fill();
+      if (i !== si) return;
+      const a = (T - si) * 2 * Math.PI, R = 27000 * v.s;
+      ctx.beginPath(); ctx.arc(x, y, 20, 0, 7); ctx.stroke();
+      const g = ctx.createConicGradient(-a, x, y);    // 画布的角度顺时针为正，图上逆时针转：取负
+      g.addColorStop(0, 'rgb(125 240 191 / 0.34)'); g.addColorStop(0.12, 'rgb(125 240 191 / 0)'); g.addColorStop(1, 'rgb(125 240 191 / 0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, R, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * R, y - Math.sin(a) * R); ctx.stroke();
+    });
+    ctx.globalAlpha = 1;
+    scanInfo = { si: Math.min(si, scan.st.length - 1), n };
+  }
+  let left = cad.n, last = null, lastPhase = d.phases[0];
+  const hot = [];
+  for (const ph of d.phases) {
+    const m = Math.max(0, Math.min(ph.lines.length, Math.floor(left))), k = ph.lines.length ? m / ph.lines.length : (left > 0 ? 1 : 0);
+    left -= ph.lines.length;
+    if (!m && k <= 0) continue;
+    lastPhase = ph;
+    const nf = Math.floor(ph.fills.length * k);
+    for (let i = 0; i < nf; i++) {
+      const a = ph.fills[i];
+      ctx.fillStyle = d.palette[a[0]]; ctx.globalAlpha = 0.55; ctx.beginPath();
+      for (let j = 1; j < a.length; j += 2) j === 1 ? ctx.moveTo(X(a[j]), Y(a[j + 1])) : ctx.lineTo(X(a[j]), Y(a[j + 1]));
+      ctx.fill(); ctx.globalAlpha = 1;
+    }
+    ctx.lineWidth = ph.key === 'struct' ? 2 : ph.key === 'wall' ? 2.2 : 1.25;
+    for (let i = 0; i < m; i++) {
+      const a = ph.lines[i];
+      ctx.strokeStyle = d.palette[a[0]]; ctx.beginPath();
+      for (let j = 1; j < a.length; j += 2) j === 1 ? ctx.moveTo(X(a[j]), Y(a[j + 1])) : ctx.lineTo(X(a[j]), Y(a[j + 1]));
+      ctx.stroke();
+      if (m < ph.lines.length && i >= m - 26) hot.push(a);
+      if (i === m - 1 && m < ph.lines.length) last = a;
+    }
+    const nt = Math.floor(ph.texts.length * k);
+    for (let i = 0; i < nt; i++) {
+      const [c, x, y, h, rot, al, s] = ph.texts[i], px = h * v.s;
+      if (px < 5) continue;
+      ctx.save(); ctx.translate(X(x), Y(y)); if (rot) ctx.rotate(-rot * Math.PI / 180);
+      ctx.font = `${px.toFixed(1)}px "Microsoft YaHei", sans-serif`; ctx.fillStyle = d.palette[c];
+      ctx.textAlign = al[0] === 'c' ? 'center' : al[0] === 'r' ? 'right' : 'left';
+      ctx.textBaseline = al[1] === 'm' ? 'middle' : al[1] === 't' ? 'top' : 'alphabetic';
+      ctx.fillText(s, 0, 0); ctx.restore();
+    }
+  }
+  if (cad.pen && hot.length) {                       // 刚画的那几笔亮一下 + 十字光标
+    ctx.strokeStyle = '#ffffff'; ctx.shadowColor = '#7df0bf'; ctx.shadowBlur = 14;
+    hot.forEach((a, q) => {
+      ctx.globalAlpha = (q + 1) / hot.length; ctx.lineWidth = 2.6; ctx.beginPath();
+      for (let j = 1; j < a.length; j += 2) j === 1 ? ctx.moveTo(X(a[j]), Y(a[j + 1])) : ctx.lineTo(X(a[j]), Y(a[j + 1]));
+      ctx.stroke();
+    });
+    ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+    if (last) {
+      const px = X(last[last.length - 2]), py = Y(last[last.length - 1]);
+      ctx.strokeStyle = 'rgb(125 240 191 / 0.4)'; ctx.lineWidth = 1; ctx.beginPath();
+      ctx.moveTo(0, py); ctx.lineTo(1920, py); ctx.moveTo(px, 0); ctx.lineTo(px, 1080); ctx.stroke();
+      ctx.strokeStyle = '#7df0bf'; ctx.lineWidth = 2; ctx.strokeRect(px - 7, py - 7, 14, 14);
+    }
+  }
+  if (scanInfo && cad.n < 1) {
+    $('#cad-l1').innerHTML = `测站 <b>${scanInfo.si + 1}</b> / ${scan.st.length}`; $('#cad-l2').innerHTML = `点 <b>${scanInfo.n}</b>`;
+  } else {
+    $('#cad-l1').innerHTML = `图层 <b>${lastPhase.zh}</b>`; $('#cad-l2').innerHTML = `线段 <b>${Math.min(cad.total, Math.floor(cad.n))}</b> / ${cad.total}`;
+  }
+}
+function cadTick(now) {
+  if (cad.nA) {
+    const k = Math.min(1, (now - cad.nA.t0) / cad.nA.dur);
+    cad.n = lerp(cad.nA.from, cad.nA.to, k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
+    if (k >= 1) cad.nA = null;
+    cad.dirty = true;
+  }
+  if (cad.vA) {
+    const k = Math.min(1, (now - cad.vA.t0) / cad.vA.dur), e = ease(k), a = cad.vA.from, b = cad.vA.to;
+    cad.view = { s: lerp(a.s, b.s, e), cx: lerp(a.cx, b.cx, e), cy: lerp(a.cy, b.cy, e), ox: lerp(a.ox, b.ox, e), oy: lerp(a.oy, b.oy, e) };
+    if (k >= 1) cad.vA = null;
+    cad.dirty = true;
+  }
+  if (scan.on) cad.dirty = true;
+  if (cad.dirty && $('#L-cad').classList.contains('on')) { cadDraw(); cad.dirty = false; }
+}
+const cadTo = (to, ms) => { cad.nA = { from: cad.n, to, t0: performance.now(), dur: ms / SPEED }; };
+const cadView = (to, ms) => { cad.vA = { from: { ...cad.view }, to, t0: performance.now(), dur: ms / SPEED }; };
+
+// ════════════════════════════════════════════════════════════════ 三维页（iframe）
+const CLEAN_CSS = `
+html.film-clean #app { display: block !important; }
+html.film-clean main#stage { width: 100vw; height: 100vh; }
+html.film-clean header.top, html.film-clean aside.side, html.film-clean #help, html.film-clean #legend, html.film-clean #demoIO,
+html.film-clean #demoFlow, html.film-clean #demoHud, html.film-clean #north, html.film-clean #loading { display: none !important; }
+html.film-big .lab { font-size: 13px; }`;
+const D3 = (() => {
+  const fr = $('#campus');
+  let doc = null, C = null, state = 'loading', go, asleep = false, wake = () => {}, focus0 = null;
+  const held = [];
+  const ready = new Promise((r) => { go = r; });
+  const q = (s) => (doc ? doc.querySelector(s) : null);
+  const pressed = (b) => b && b.getAttribute('aria-pressed') === 'true';
+  async function load() {
+    for (const src of CFG.campus) {
+      const ok = await new Promise((res) => {
+        fr.onload = () => { try { res(!!fr.contentDocument.querySelector('#app')); } catch { res(false); } };
+        fr.src = src;
+      });
+      if (ok) { doc = fr.contentDocument; break; }
+    }
+    if (!doc) { state = 'fail'; gateStatus(); return; }
+    doc.documentElement.dataset.theme = 'light';
+    // 不在画面里的时候让三维页停下来（它的渲染循环每帧都经这里要下一帧），省得拖慢前几幕；隐藏 iframe 本身并不会让它停
+    const w = fr.contentWindow, raf = w.requestAnimationFrame.bind(w);
+    w.requestAnimationFrame = (cb) => { if (asleep) { held.push(cb); return 0; } return raf(cb); };
+    wake = () => held.splice(0).forEach((cb) => raf(cb));
+    const st = doc.createElement('style'); st.textContent = CLEAN_CSS; doc.head.appendChild(st);
+    for (let i = 0; i < 900; i++) {                   // 等模型载完、演示模式起来（页面默认自己进演示）
+      const l = q('#loading');
+      if (l && l.hidden && pressed(q('#demoSeg button'))) break;
+      await sleep(100);
+    }
+    C = fr.contentWindow.__c || null;
+    if (C && C.loadUp) { try { await C.loadUp('28', '2F'); } catch { /* 预载失败不要紧，用到时页面会再载 */ } }
+    // 流程演示时页面每帧会把镜头往它盯的那一箱挪一点，和影片自己摆的镜头叠在一起会抖：让页面拿不到这个点，影片自己跟（storyFocus）
+    if (C && C.story) { focus0 = C.story.focus.bind(C.story); C.story.focus = () => null; }
+    await sleep(400);
+    state = 'ready'; gateStatus(); go();
+  }
+  return {
+    load, ready, q, get C() { return C; }, get state() { return state; }, get fr() { return fr; },
+    pick(grp, v) { const b = q(`#${grp} [data-v="${v}"]`); if (b && !pressed(b)) b.click(); },
+    show(key, want) { const b = q(`#shows [data-v="${key}"]`); if (b && pressed(b) !== want) b.click(); },
+    demo(want) { const b = q('#demoSeg button'); if (b && pressed(b) !== want) b.click(); },
+    order(c, d) { const b = q(`#demoIO button[data-c="${c}"][data-d="${d}"]`); if (b) b.click(); },
+    clean(want) { if (doc) doc.documentElement.classList.toggle('film-clean', want); },
+    /** 把仿真快进到 cond() 成立（最多 max 仿真秒）。只在章节幕布盖着画面时用：机器人会一下子跳到新位置 */
+    ff(cond, max = 300) {
+      if (!C || !C.live) return;
+      try {
+        for (let t = 0; t < max && !cond(); t++) for (let i = 0; i < 10; i++) { C.live.step(0.1); C.vl.step(0.1); C.oh.step(0.1); C.story.step(0.1); }
+        C.live.sync(); C.vl.sync(); C.oh.sync();
+      } catch (e) { console.warn('快进仿真失败', e); }
+      snap = null;
+    },
+    ffSec(n) { let k = 0; this.ff(() => k++ >= n, n + 1); },
+    /** 起一段三维页自带的流程演示（如 moldM = 中排换模）；起不来返回 false */
+    async story(n) {
+      if (!C || !C.story) return false;
+      try { await C.story.start(n); return !!C.story.active; } catch (e) { console.warn('流程演示没起来', e); return false; }
+    },
+    storyStop() { if (C && C.story && C.story.shown) C.story.stop(); },
+    /** 流程演示当前盯着的点（世界坐标）；没在演示时 null */
+    storyFocus() { const p = focus0 && C.story.active ? focus0() : null; return p ? [p.x, p.y, p.z] : null; },
+    /** 流程演示走到第几步（0 起）；全走完 = 步数；没在演示 = −1 */
+    storyIdx() {
+      if (!C || !C.story || !C.story.shown) return -1;
+      const m = [...C.story.html().matchAll(/<li class="([a-z]*)"/g)].map((x) => x[1]), i = m.indexOf('cur');
+      return i >= 0 ? i : m.length || -1;
+    },
+    sleep(want) { asleep = want; fr.style.visibility = want ? 'hidden' : ''; if (!want) wake(); },
+    /** iframe 里某个元素中心在舞台坐标里的位置 */
+    point(sel) {
+      const el = q(sel); if (!el) return null;
+      const f = fr.getBoundingClientRect(), r = el.getBoundingClientRect(), k = f.width / fr.clientWidth;
+      return stageRect({ left: f.left + (r.left + r.width / 2) * k, top: f.top + (r.top + r.height / 2) * k, width: 0, height: 0 });
+    },
+  };
+})();
+
+// ── 镜头：围着一个观察点的球坐标（观察点 tgt、距离 r、从正上方往下倒的角 phi、绕竖轴的角 theta）
+const cur = { tgt: [12, 0, -25], r: 120, phi: 0.8, theta: -0.8 };
+let camJob = null, camLast = 0;
+function camApply() {
+  const C = D3.C; if (!C) return;
+  const [x, y, z] = cur.tgt, sp = Math.sin(cur.phi);
+  C.orbit.dispatchEvent({ type: 'start' });          // 让页面放掉自己的镜头补间
+  C.orbit.target.set(x, y, z);
+  C.cam.position.set(x + cur.r * sp * Math.sin(cur.theta), y + cur.r * Math.cos(cur.phi), z + cur.r * sp * Math.cos(cur.theta));
+}
+function camTick(now) {
+  const dt = Math.min(0.1, (now - camLast) / 1000); camLast = now;
+  const j = camJob; if (!j || !D3.C) return;
+  const k = j.dur ? Math.min(1, (now - j.t0) / j.dur) : 1, e = ease(k);
+  cur.r = lerp(j.from.r, j.to.r, e); cur.phi = lerp(j.from.phi, j.to.phi, e);
+  cur.theta = lerp(j.from.theta, j.to.theta, e) + j.omega * SPEED * (now - j.t0) / 1000;
+  const p = j.follow ? j.follow() : null;
+  if (p) for (let i = 0; i < 3; i++) cur.tgt[i] += (p[i] - cur.tgt[i]) * (1 - Math.exp(-dt * j.stiff));
+  else if (!j.follow) for (let i = 0; i < 3; i++) cur.tgt[i] = lerp(j.from.tgt[i], j.to.tgt[i], e);
+  camApply();
+}
+const camClone = () => ({ tgt: [...cur.tgt], r: cur.r, phi: cur.phi, theta: cur.theta });
+function camSet(p) { Object.assign(cur, { ...p, tgt: [...(p.tgt || cur.tgt)] }); camJob = { from: camClone(), to: camClone(), t0: performance.now(), dur: 0, omega: 0, stiff: 2 }; camApply(); }
+function camTo(p, sec, o = {}) {
+  const from = camClone(), to = { ...from, ...p, tgt: [...(p.tgt || from.tgt)] };
+  camJob = { from, to, t0: performance.now(), dur: sec * 1000 / SPEED, omega: o.omega || 0, follow: o.follow || null, stiff: o.stiff || 2 };
+}
+function camFree() { camJob = null; }
+/** 页面自己摆过镜头之后，读回来接着用 */
+function camSync() {
+  const C = D3.C; if (!C) return;
+  const t = C.orbit.target, p = C.cam.position, dx = p.x - t.x, dy = p.y - t.y, dz = p.z - t.z, r = Math.hypot(dx, dy, dz) || 1;
+  Object.assign(cur, { tgt: [t.x, t.y, t.z], r, phi: Math.acos(Math.max(-1, Math.min(1, dy / r))), theta: Math.atan2(dx, dz) });
+}
+// 跟着仓储仿真里的一台机器人（厂区坐标 x 东、y 北 → 三维里是 (x, 高, −y)）
+let snapT = 0, snap = null;
+function robots() {
+  const C = D3.C; if (!C || !C.live) return [];
+  const now = performance.now();
+  if (!snap || now - snapT > 90) { try { snap = C.live.sim.snapshot(); snapT = now; } catch { snap = null; } }
+  return snap ? snap.robots : [];
+}
+function follower(kind, h = 0.8, pick = 'moving') {
+  let id = null, seen = new Map(), t0 = 0;
+  const f = () => {
+    const rs = robots().filter((r) => String(r.id).startsWith(kind));
+    if (!rs.length) return null;
+    if (!id) t0 = performance.now();
+    if (!id && pick === 'busy') id = (rs.find((r) => r.status === 'busy') || rs[0]).id;   // 只有一两台在忙的（AMR、叉车）：直接认定在忙的那台，不再换
+    else if (!id || (pick === 'moving' && performance.now() - t0 < 500)) {          // 头半秒看谁在动，跟动得最多的那台（都不动就挑在忙的）
+      let best = rs.find((r) => r.status === 'busy') || rs[0], bd = 0.02;
+      for (const r of rs) { const a = seen.get(r.id); if (!a) { seen.set(r.id, [r.x, r.y]); continue; } const d = Math.hypot(r.x - a[0], r.y - a[1]); if (d > bd) { bd = d; best = r; } }
+      id = best.id;
+    }
+    const r = rs.find((x) => x.id === id) || rs[0];
+    f.id = r.id;
+    return [r.x, h, -r.y];
+  };
+  return f;
+}
+const busy = (kind) => robots().some((r) => String(r.id).startsWith(kind) && r.status === 'busy');
+// 标注牌：把跟拍对象的真实位置投到画面上（镜头是平滑跟的，对象不一定正好在画面中心）
+let tagFn = null, tagV = null;
+function tag(fn, text) {
+  tagFn = fn; $('#tag').classList.toggle('on', !!fn);
+  if (fn) $('#tag-tx').textContent = typeof text === 'function' ? text() : text;
+}
+function tagTick() {
+  const C = D3.C; if (!tagFn || !C) return;
+  const p = tagFn(); if (!p) return;
+  tagV = tagV || C.cam.position.clone();
+  tagV.set(p[0], p[1], p[2]).project(C.cam);
+  $('#tag').style.transform = `translate(${((tagV.x + 1) / 2 * 1920).toFixed(1)}px, ${((1 - tagV.y) / 2 * 1080).toFixed(1)}px)`;
+}
+function cartFollower(key) {
+  let v = null;
+  return () => {
+    const C = D3.C, c = C && C.oh && C.oh.carts && C.oh.carts[key];
+    if (!c || !c.mesh) return null;
+    v = v || C.cam.position.clone();
+    c.mesh.getWorldPosition(v);
+    return [v.x, v.y - 1.2, v.z];
+  };
+}
+
+// ── 假鼠标（演示「这是个能点的网页」）
+const cursor = $('#cursor'), ringEl = $('#ring');
+function cursorTo(x, y) { cursor.style.transform = `translate(${x - 6}px, ${y - 4}px)`; }
+async function uiClick(sel, W, hold = 600) {
+  const p = D3.point(sel); if (!p) return;
+  cursorTo(p.x, p.y); await W(680);
+  ringEl.style.left = p.x + 'px'; ringEl.style.top = p.y + 'px';
+  anim(ringEl, [{ opacity: 0.95, transform: 'scale(0.3)' }, { opacity: 0, transform: 'scale(1.25)' }], 480, 'ease-out');
+  const el = D3.q(sel); if (el) el.click();
+  await W(hold);
+}
+/** 三维画面淡出 → 做 fn（换镜头、快进仿真）→ 淡入：跳过一段等待时用 */
+async function cut(W, fn) {
+  D3.fr.style.opacity = 0; await W(340);
+  try { fn(); } catch (e) { console.warn(e); }
+  await W(180); D3.fr.style.opacity = 1; await W(340);
+}
+/** 等到 cond() 成立：至少 minMs、最多 maxMs；每 0.15 s 调一次 each */
+async function until(cond, W, maxMs, minMs = 0, each = null) {
+  const t0 = performance.now();
+  for (;;) {
+    const el = (performance.now() - t0) * SPEED;
+    if (each) each();
+    if (el >= maxMs || (el >= minMs && cond())) return;
+    await W(150);
+  }
+}
+function veil(show, no, nm, ds) {
+  if (show) { $('#v-no').textContent = no; $('#v-nm').textContent = nm; $('#v-ds').textContent = ds; on('veil'); } else off('veil');
+}
+function steps(list, curIdx) {
+  const el = $('#steps');
+  if (!list) { el.classList.remove('on'); return; }
+  if (el.dataset.k !== list.join()) { el.dataset.k = list.join(); el.innerHTML = list.map((s) => `<span>${s}</span>`).join('<i></i>'); }
+  [...el.querySelectorAll('span')].forEach((s, i) => { s.className = i < curIdx ? 'done' : i === curIdx ? 'cur' : ''; });
+  el.classList.add('on');
+}
+
+// ════════════════════════════════════════════════════════════════ 各幕
+const TOP26 = { tgt: [13.525, 0, 4.965], r: 49, phi: 0.012, theta: -Math.PI / 2 };   // 26栋 正上方，北在左、东在上（同图纸）
+const BIRD26 = { tgt: [13.5, 0, 5], r: 62, phi: 0.9, theta: -0.86 };
+const BIRDALL = { tgt: [12, 4, -25], r: 128, phi: 0.82, theta: -0.78 };
+
+async function scTitle(W) {
+  chapter(); cap();
+  $('#t-kick').textContent = CFG.kicker;
+  $('#t-flow').innerHTML = CFG.flow.map((s) => `<span>${s}</span>`).join('<i></i>');
+  on('L-title');
+  const z = $('#zero'), t = $('#ttl');
+  anim(z, [{ opacity: 0, transform: 'scale(0.86)' }, { opacity: 1, transform: 'scale(1)' }], 900);
+  await W(2100);
+  anim(z, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.42) translateY(-60px)' }], 700, 'cubic-bezier(.6,0,.4,1)');
+  anim(t, [{ opacity: 0, transform: 'translateY(30px)' }, { opacity: 1, transform: 'none' }], 900, undefined, 380);
+  [...$('#t-flow').children].forEach((el, i) => anim(el, [{ opacity: 0, transform: 'translateX(-14px)' }, { opacity: 1, transform: 'none' }], 500, undefined, 1200 + i * 150));
+  await W(4700);
+  off('L-title'); await W(650);
+}
+
+async function scChat(W) {
+  chapter('01', '对话'); cap();
+  const msgs = $('#msgs'), inp = $('#inp'), att = $('#att'), send = $('#send');
+  msgs.innerHTML = ''; inp.innerHTML = ''; att.innerHTML = '';
+  on('L-chat'); await W(700);
+  for (const m of CFG.chat) {
+    if (m.who === 'me') {
+      if (m.pics) {
+        att.innerHTML = m.pics.map((p) => `<img src="img/${p}" alt="">`).join('');
+        for (const im of att.children) { im.classList.add('in'); await W(170); }
+        await W(200);
+      }
+      inp.innerHTML = '<span></span><i class="caret"></i>';
+      const sp = inp.firstChild;
+      for (const ch of m.text) { sp.textContent += ch; await W(/[，。、]/.test(ch) ? 130 : 44); }
+      await W(380);
+      send.classList.add('hit'); await W(140); send.classList.remove('hit');
+      inp.innerHTML = ''; att.innerHTML = '';
+      const el = document.createElement('div'); el.className = 'm me';
+      el.innerHTML = (m.pics ? `<div class="pics">${m.pics.map((p, i) => `<img src="img/${p}" alt="">`).join('')}</div>` : '') + '<div></div>';
+      el.lastChild.textContent = m.text; msgs.appendChild(el);
+      await W(30); el.classList.add('in'); await W(520);
+    } else {
+      const el = document.createElement('div'); el.className = 'm ai';
+      el.innerHTML = '<div class="av">C</div><div class="tx wait"></div>'; msgs.appendChild(el);
+      await W(30); el.classList.add('in'); await W(850);
+      const tx = el.lastChild; tx.classList.remove('wait');
+      for (let i = 0; i < m.text.length; i += 2) { tx.textContent = m.text.slice(0, i + 2); await W(36); }
+      await W(700);
+    }
+  }
+  await W(700);
+}
+
+async function scSite(W) {
+  chapter('02', '现场实拍'); cap();
+  const L = $('#L-site'), v = $('#site-v'), cards = $('#site-cards');
+  L.classList.remove('dim');
+  $('#site-dt').textContent = CFG.site.date;
+  cards.innerHTML = CFG.site.cards.map(([img, txt, tm], i) => `<figure style="left:${150 + i * 550}px;top:${[268, 300, 252][i]}px;--r:${[-3, 2, -2][i]}deg"><img src="img/${img}" alt=""><figcaption><span>${txt}</span><span>${tm}</span></figcaption></figure>`).join('');
+  try { v.currentTime = 0; v.play().catch(() => {}); } catch { /* 视频放不了就停在封面那张照片上 */ }
+  on('L-site'); off('L-chat');
+  await W(900);
+  cap('第一步 · 现场实拍', CFG.site.sub);
+  await W(5700);
+  L.classList.add('dim');                              // 视频暗下去，当天拍的照片摆出来
+  for (const f of cards.children) { f.classList.add('in'); await W(280); }
+  await W(1700);
+  // 其中一张是墙上的消防图：放大成整幅
+  chapter('03', '消防图');
+  buildTrace();
+  const ph = $('#ph'), card = cards.lastElementChild, r = stageRect(card.querySelector('img').getBoundingClientRect());
+  $('#ph-img').style.opacity = 1; ph.style.transform = 'none';
+  on('L-photo'); card.style.visibility = 'hidden';
+  anim(ph, [{ transform: `translate(${r.x - PH.left}px, ${r.y - PH.top}px) scale(${r.w / PH.w})` }, { transform: 'translate(0px, 0px) scale(1)' }], 1100, 'cubic-bezier(.7,0,.2,1)');
+  await W(450); off('L-site'); await W(800);
+  try { v.pause(); } catch { /* 无妨 */ }
+  anim($('#L-photo'), [{ transform: 'scale(1)' }, { transform: 'scale(1.03)' }], 8000, 'linear');
+  cap('第二步 · 看厂房的消防图', '墙上的疏散平面图：先把这栋楼的格局看明白');
+  await W(1900);
+  const T = $('#trace');
+  anim(T.querySelector('.wall'), [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], 1400, 'cubic-bezier(.5,0,.3,1)');
+  await W(900);
+  T.querySelectorAll('.col').forEach((el, i) => anim(el, [{ opacity: 0, transform: 'scale(2.6)' }, { opacity: 1, transform: 'scale(1)' }], 320, undefined, i * 22));
+  await W(700);
+  T.querySelectorAll('.co').forEach((el, i) => anim(el, [{ opacity: 0 }, { opacity: 1 }], 380, undefined, i * 260));
+  await W(1900);
+  cap('柱网、楼梯、电梯、出口都在上面', '但它只是示意，没有能用的尺寸');
+  await W(2700);
+}
+
+/** 进 CAD 画布：消防图暗下去，描的外墙挪到图纸上楼的位置 */
+async function photoToCad(W) {
+  if (!$('#L-photo').classList.contains('on')) { off('L-photo'); off('L-site'); off('L-chat'); await W(500); return; }
+  const ph = $('#ph'), k = PH.w / 2212, v = VIEW_A, bw = cad.data.bld[0] * v.s, bh = cad.data.bld[1] * v.s;
+  const X0 = v.ox - bw / 2, Y0 = v.oy - bh / 2;
+  const qx0 = Math.min(QUAD.tl[0], QUAD.bl[0]) * k, qx1 = Math.max(QUAD.tr[0], QUAD.br[0]) * k, qy0 = Math.min(QUAD.tl[1], QUAD.tr[1]) * k, qy1 = Math.max(QUAD.bl[1], QUAD.br[1]) * k;
+  const sx = bw / (qx1 - qx0), sy = bh / (qy1 - qy0), tx = X0 - PH.left - sx * qx0, ty = Y0 - PH.top - sy * qy0;
+  anim($('#ph-img'), [{ opacity: 1 }, { opacity: 0 }], 900, 'ease');
+  $('#trace').querySelectorAll('.co').forEach((el) => anim(el, [{ opacity: 1 }, { opacity: 0 }], 500, 'ease'));
+  const Lp = $('#L-photo'), m0 = getComputedStyle(Lp).transform;      // 照片那层的慢推收回来，不然描线对不上图纸
+  Lp.getAnimations().forEach((a) => a.cancel());
+  anim(Lp, [{ transform: m0 === 'none' ? 'scale(1)' : m0 }, { transform: 'scale(1)' }], 500, 'ease');
+  anim(ph, [{ transform: 'translate(0px, 0px) scale(1, 1)' }, { transform: `translate(${tx}px, ${ty}px) scale(${sx}, ${sy})` }], 1300, 'cubic-bezier(.6,0,.2,1)', 500);
+  await W(1900);
+}
+const cadCount = (n) => cad.data.phases.slice(0, n).reduce((a, p) => a + p.lines.length, 0);
+
+async function scScan(W) {
+  chapter('04', '扫描测绘');
+  if (!cad.data) await cadLoad();
+  if (!scan.pts) scanBuild();
+  cad.n = 0; cad.nA = null; cad.vA = null; cad.view = { ...VIEW_A }; cad.pen = true; cad.dirty = true; scan.on = false; scan.fadeMs = 0;
+  $('#cadhud').style.opacity = 1; $('#cad').style.opacity = 1; $('#sheets').innerHTML = ''; $('#revs').innerHTML = '';
+  $('#cad-file').textContent = '26 栋一层 · 实测';
+  on('L-cad');
+  cap('第三步 · 实地扫描测绘', '尺寸要到现场量：一站一站扫，墙、柱、门窗都测到');
+  await photoToCad(W);
+  scan.t0 = performance.now(); scan.on = true;         // 3 个测站，各转一圈
+  await W(1000); off('L-photo');
+  await W(scan.st.length * scan.dur - 700);
+  cap('测绘成 CAD', '实测原始平面图 V.1 · 2026 年 11 月 13 日');
+  scanFade(2400); cadTo(cadCount(1), 2400); await W(2700);
+  cad.pen = false; cadTo(cadCount(2), 1600); await W(2100);
+  cap('26 栋一层：50.07 × 27.05 m', '层高 5.32 m · 主梁底 4.85 m · 副梁底 4.41 m');
+  await W(3000);
+  cap('实测才知道', '28 栋比按照片估的短 0.93 m：49.07 m，不是 50 m');
+  await W(3000);
+}
+
+async function scDesign(W) {
+  chapter('05', '图纸设计');
+  if (!cad.data) await cadLoad();
+  const n2 = cadCount(2);
+  if (!$('#L-cad').classList.contains('on') || cad.n < n2 - 1) {     // 直接跳到这一幕：把实测底图先摆好
+    cad.nA = null; cad.vA = null; cad.view = { ...VIEW_A }; cad.n = n2; scan.on = false; cad.dirty = true;
+    $('#cad').style.opacity = 1; on('L-cad'); off('L-photo'); off('L-site'); off('L-chat');
+  }
+  $('#cadhud').style.opacity = 1; $('#cad-file').textContent = cad.data.src;
+  const cur0 = (cad.data.src.match(/_\d{4}(\d{2})(\d{2})/) || []).slice(1).join('-') || '现行';
+  const sh = $('#sheets'), rv = $('#revs');
+  sh.innerHTML = CFG.sheets.map(([a, b], i) => `<figure style="left:${204 + (i % 3) * 516}px;top:${92 + Math.floor(i / 3) * 400}px"><img src="img/sheet-${i + 1}.jpg" alt=""><figcaption><b>${a}</b>${b}</figcaption></figure>`).join('');
+  cad.pen = true;
+  cap('第四步 · 在实测底图上做设计', '隔墙、洁净区、注塑机、行车、AMR 路线，一层层加上去');
+  cadTo(cadCount(5), 5200); await W(5400);
+  cad.pen = false; cadTo(cad.total, 900); cadView(VIEW_B, 1500);
+  cap('26 栋一层平面布置图', `现行版 ${cur0} · 1 : 160`);
+  await W(2700);
+  // 一版一版调整：几个历史版本排开，最后一张是刚画完的现行版
+  rv.innerHTML = CFG.revs.map(([dt, img], i) => `<figure style="left:${80 + i * 450}px;top:300px"><img src="img/${img}" alt=""><figcaption>${dt}</figcaption></figure>`).join('')
+    + `<figure class="now" style="left:${80 + CFG.revs.length * 450}px;top:300px"><img src="${cad.cv.toDataURL('image/jpeg', 0.82)}" alt=""><figcaption>${cur0} 现行</figcaption></figure>`;
+  $('#cadhud').style.opacity = 0;
+  anim($('#cad'), [{ opacity: 1 }, { opacity: 0.08 }], 700, 'ease');
+  cap('一版一版调整', '机台重排、洁净区、行车、通道宽度，改了又改');
+  await W(400);
+  for (const f of rv.children) { f.classList.add('in'); await W(480); }
+  await W(2600);
+  [...rv.children].forEach((f) => f.classList.remove('in'));
+  await W(350);
+  [...sh.children].forEach((f, i) => setTimeout(() => f.classList.add('in'), (i * 120) / SPEED));
+  cap('两栋 · 六层，成套出图', 'DXF 交给装修公司和报建');
+  await W(3500);
+  [...sh.children].forEach((f) => f.classList.remove('in'));
+  cadView(VIEW_A, 1100);
+  anim($('#cad'), [{ opacity: 0.08 }, { opacity: 1 }], 800, 'ease');
+  cap();
+  await W(1300);
+}
+
+async function need3d(W) {
+  if (D3.state !== 'ready') { cap('三维场景载入中…'); await D3.ready; cap(); }
+  D3.sleep(false);
+}
+
+async function sc3d(W) {
+  chapter('06', '三维工厂');
+  await need3d(W);
+  $('#win').classList.remove('framed'); D3.clean(true); steps(null); veil(false); cursor.style.opacity = 0;
+  D3.demo(true); D3.pick('modes', 'bird'); D3.pick('blds', '26'); D3.pick('floors', '1F'); D3.show('labels', false);
+  camSet(TOP26);
+  await W(700);
+  cap('第五步 · 生成三维工厂', '同一张图，立起来');
+  on('L-3d'); await W(1500); off('L-cad');
+  await W(500);
+  camTo(BIRD26, 3.6); await W(3700);
+  D3.show('labels', true);
+  cap('26 栋一层', '柱网、隔墙、机台，按图纸放进三维');
+  camTo({ theta: BIRD26.theta + 0.3, r: 56 }, 3.4); await W(3300);
+  camTo(BIRDALL, 3.4, { omega: 0.02 });
+  await W(1500);
+  D3.pick('floors', 'all'); D3.pick('blds', 'both');
+  cap('两栋厂房 · 六层 · 一条连廊');
+  await W(4200);
+  // 缩进一个浏览器窗口：露出页面自己的界面，假鼠标点几下
+  cap('做成网页：浏览器打开就能看、能点、能进去走');
+  off('chap'); D3.fr.style.opacity = 0; await W(320);
+  camFree(); D3.clean(false); $('#win').classList.add('framed');
+  await W(380); D3.fr.style.opacity = 1;
+  await W(1300);
+  const p0 = D3.point('#modes [data-v="bird"]') || { x: 600, y: 300 };
+  cursorTo(p0.x + 260, p0.y + 330); cursor.style.opacity = 1; await W(400);
+  await uiClick('#modes [data-v="layers"]', W, 2700);
+  await uiClick('#modes [data-v="bird"]', W, 500);
+  await uiClick('#floors [data-v="1F"]', W, 1300);
+  await uiClick('#blds [data-v="28"]', W, 1500);
+  cursor.style.opacity = 0; cap();
+  await W(300);
+  on('chap');
+}
+
+async function scWh(W) {
+  chapter('07', '智能仓储'); cap(); steps(null);
+  await need3d(W);
+  veil(true, '07', '智能仓储', '28 栋一层 · 料箱机器人 · 叉车机器人');
+  on('L-3d'); off('L-cad'); await W(750);
+  $('#win').classList.remove('framed'); D3.clean(true); cursor.style.opacity = 0;
+  D3.demo(true); D3.pick('modes', 'bird'); D3.pick('floors', '1F'); D3.pick('blds', '28'); D3.show('labels', true);
+  D3.order('mat', 'out'); D3.order('pack', 'out'); D3.order('mat', 'in'); D3.order('fg', 'in');
+  await W(250);
+  D3.ff(() => busy('AGV') && busy('ACR'), 240);          // 快进到货车到门口、叉车机器人开始干活
+  D3.order('mat', 'out'); D3.order('pack', 'in');
+  camSet({ tgt: [13.3, 0, -54.5], r: 74, phi: 0.78, theta: -0.95 });
+  await W(1300); veil(false);
+  camTo({ r: 47, phi: 0.9, theta: -0.62 }, 5.2, { omega: 0.02 });
+  cap('28 栋一层 · 智能仓储', '3,924 个料箱箱位，成品、包材、电子料分区存放');
+  await W(5400);
+  D3.show('labels', false);
+  const fa = follower('ACR');
+  camTo({ r: 14, phi: 0.5 }, 3, { follow: fa, omega: 0.07, stiff: 1.6 });
+  cap('6 台料箱机器人', '接到出入库任务，自己取箱、上架、送到备料工作站');
+  await W(1500); tag(fa, () => '料箱机器人 ' + (fa.id || ''));
+  await W(5300); tag(null);
+  const fg = follower('AGV', 0.8, 'busy');
+  camTo({ r: 20, phi: 0.7 }, 2.6, { follow: fg, omega: 0.05, stiff: 1.4 });
+  cap('整托成品交给叉车机器人', '货车到门口，卸货、搬运、上托盘货架');
+  await W(1500); tag(fg, '叉车机器人');
+  await W(4300); tag(null);
+}
+
+async function scInj(W) {
+  chapter('08', '注塑自动化'); cap(); steps(null);
+  await need3d(W);
+  veil(true, '08', '注塑车间自动化', '26 栋一层 · 16 台注塑机');
+  on('L-3d'); off('L-cad'); await W(750);
+  $('#win').classList.remove('framed'); D3.clean(true);
+  D3.demo(true); D3.pick('modes', 'bird'); D3.pick('floors', '1F'); D3.pick('blds', '26'); D3.show('labels', true);
+  await W(250);
+  // 中排换模（三维页自带的流程演示 moldM：行车 2 给 B01 换模）。全程约 316 仿真秒，这里只拍两段，其余在幕布和淡出底下快进过去
+  const mold = await D3.story('moldM');
+  if (mold) D3.ffSec(46);                                // 快进到模具车在去机台的路上
+  else D3.ff(() => busy('AMR'), 400);
+  camSet({ tgt: [13.5, 0, 5], r: 66, phi: 0.8, theta: -0.95 });
+  await W(1300); veil(false);
+  camTo({ r: 45, phi: 0.92, theta: -0.6 }, 5, { omega: 0.02 });
+  cap('26 栋一层 · 注塑车间', '16 台注塑机，机械手取件、自动装箱');
+  await W(5200);
+  D3.show('labels', false);
+  const fm = follower('AMR', 0.8, 'busy');
+  if (mold) {
+    const sf = () => D3.storyFocus(), idx = () => D3.storyIdx();
+    const MS = ['停机开模', '吊出旧模具', '放上模具车', '吊进新模具', '合模开机'];
+    const chip = () => { const i = idx(); if (i >= 3) steps(MS, i < 4 ? 0 : i < 7 ? 1 : i < 8 ? 2 : i < 10 ? 3 : 4); };
+    camTo({ r: 21, phi: 0.95, theta: -0.75 }, 3.4, { follow: sf, omega: 0.03, stiff: 1.4 });
+    cap('集中供料 · 百万级无尘车间', '3 台行车负责换模：模具车把新模具送到机台旁');
+    await until(() => idx() >= 3 || idx() < 0, W, 9000, 3600);
+    // 第一段：停机开模 → 吊钩落下 → 旧模具从拉杆中间吊出来 → 往操作侧挪出机台
+    camTo({ r: 11.5, phi: 1.0 }, 3, { follow: sf, omega: 0.05, stiff: 1.8 });
+    cap('行车换模', '停机开模，旧模具从两根拉杆中间吊出来');
+    tag(sf, '行车 2 · 3 t');
+    await until(() => idx() >= 6 || idx() < 0, W, 11000, 0, chip);
+    await until(() => false, W, 2200, 0, chip);
+    // 跳过「旧模具放上车、挂新模具」，接到新模具吊进机台
+    tag(null);
+    await cut(W, () => {
+      D3.ff(() => D3.storyIdx() >= 9 || D3.storyIdx() < 0, 220); D3.ffSec(13);
+      camSet({ tgt: sf() || cur.tgt, r: 10.5, phi: 1.02, theta: -0.25 });
+      camTo({}, 8, { follow: sf, omega: 0.05, stiff: 1.8 });
+      chip();
+    });
+    cap('新模具吊进机台', '落到定模板上，装夹、合模，机械手回位，开机');
+    tag(sf, '新模具');
+    await until(() => idx() >= 11 || idx() < 0, W, 9500, 3000, chip);
+    tag(null); steps(null);
+    // 换模讲完：收掉演示，快进到 AMR 出来收箱
+    await cut(W, () => {
+      D3.storyStop(); D3.ff(() => busy('AMR'), 400);
+      camSet({ tgt: fm() || [13.5, 0.8, 5], r: 13, phi: 0.62, theta: -0.9 });
+      camTo({}, 6, { follow: fm, omega: 0.06, stiff: 3 });
+    });
+  } else {                                                // 没有调试入口（用的是发布页）：不演换模，拍机台和行车近景
+    camTo({ tgt: [10.5, 0.8, 14], r: 17, phi: 1.0, theta: -1.2 }, 3.2);
+    await W(3000);
+    cap('3 台行车换模 · 集中供料', '洁净隔墙里面是百万级无尘车间');
+    camTo({ tgt: [10.5, 0.8, -4] }, 5.2, { omega: 0.035 });
+    await W(5000);
+    camTo({ r: 13, phi: 0.62 }, 2.6, { follow: fm, omega: 0.06, stiff: 1.6 });
+  }
+  cap('4 台 AMR 沿环线收满箱、送空箱', '满箱经一层连廊直接进 28 栋仓库');
+  await W(1300); tag(fm, () => fm.id || 'AMR');
+  await W(4200); tag(null);
+}
+
+async function scFlow(W) {
+  chapter('09', '产线配送'); cap();
+  await need3d(W);
+  const S = ['线头叫料', '机器人取箱', '工作站备料', '垂直输送机上楼', '天车送到线头'];
+  veil(true, '09', '产线配送', '仓库 → 垂直输送机 → 天车 → 线头');
+  on('L-3d'); off('L-cad'); await W(750);
+  $('#win').classList.remove('framed'); D3.clean(true);
+  D3.demo(true); D3.pick('modes', 'bird'); D3.pick('blds', '28'); D3.pick('floors', '2F'); D3.show('labels', false);
+  const cf = cartFollower('28-2F');
+  await W(250);
+  D3.ff(() => { const c = D3.C.oh.carts['28-2F']; return !!c && c.phase !== 'back' && c.phase !== 'wait' && c.phase !== 'idle'; }, 300);
+  camSet({ tgt: cf() || [9.7, 6.5, -60], r: 40, phi: 0.72, theta: -0.9 });
+  await W(1350); veil(false);
+  steps(S, 0);
+  cap('28 栋二层 · 产线配送', '线头缺料，按一下就叫料');
+  camTo({ r: 30, phi: 0.8 }, 3.5, { follow: cf, omega: 0.03, stiff: 1.5 });
+  await W(2200); steps(S, 1); await W(1500); steps(S, 2); await W(1500);
+  steps(S, 3);
+  cap('料箱在一层备好，垂直输送机送上二楼');
+  camTo({ r: 17, phi: 0.86 }, 3.2, { follow: cf, omega: 0.06, stiff: 1.5 });
+  await W(4200);
+  steps(S, 4);
+  cap('天车沿轨道把料箱送到线头', '走在工位之间的通道上方，不占地面');
+  tag(cf, '天车');
+  await W(5200);
+  steps(S, 5); tag(null);
+  D3.show('labels', true);
+  camTo({ tgt: [13.3, 5.4, -54.5], r: 50, phi: 0.8, theta: cur.theta - 0.25 }, 3.6, { omega: 0.02 });
+  cap('从货架到线头，全程自动');
+  await W(4200);
+}
+
+async function scEnd(W) {
+  chapter(); cap(); steps(null);
+  const d0 = new Date(CFG.start + 'T00:00:00'), d1 = new Date(); d1.setHours(0, 0, 0, 0);              // 按整天算：实拍那天到今天隔了几天
+  const days = Math.max(1, Math.round((d1.getTime() - d0.getTime()) / 864e5));
+  $('#stats').innerHTML = CFG.stats.map(([n, u, t]) => `<div><b><em style="font-style:normal" data-n="${n === 'DAYS' ? days : n}">${n === 'DAYS' ? 0 : n}</em><small>${u}</small></b><span>${t}</span></div>`).join('');
+  $('#end-sub').innerHTML = '<span class="k">K</span>' + CFG.endSub;
+  on('L-end'); off('L-3d'); off('L-cad'); off('prog');
+  await W(900); D3.sleep(true);
+  [...$('#stats').children].forEach((el, i) => anim(el, [{ opacity: 0, transform: 'translateY(26px)' }, { opacity: 1, transform: 'none' }], 700, undefined, i * 170));
+  const em = $('#stats em'), t0 = performance.now();
+  (function up() { const k = Math.min(1, (performance.now() - t0) / (1400 / SPEED)); em.textContent = Math.round(days * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(up); })();
+  await W(3600);
+  anim($('#endttl'), [{ opacity: 0, transform: 'translateY(24px)' }, { opacity: 1, transform: 'none' }], 1000);
+  await W(6000);
+}
+
+// 幕：[名字, 函数, 大致秒数（只用来画底部进度条）]
+const SCENES = [['片头', scTitle, 7.5], ['对话', scChat, 13.5], ['现场实拍 · 消防图', scSite, 18.6], ['扫描测绘', scScan, 17.6], ['图纸设计', scDesign, 18.4], ['三维工厂', sc3d, 27], ['智能仓储', scWh, 20.5], ['注塑自动化', scInj, 34.5], ['产线配送', scFlow, 21.2], ['片尾', scEnd, 10.5]];   // 秒数是 12-11 实测的
+const FIRST_3D = SCENES.findIndex((q) => q[1] === sc3d);
+const TOTAL = SCENES.reduce((a, s) => a + s[2], 0);
+
+// ════════════════════════════════════════════════════════════════ 播放
+let run = 0, scIdx = -1, scT0 = 0, playing = false;
+class Cancel extends Error {}
+function resetAll() {
+  document.getAnimations().forEach((a) => { if (!(a instanceof CSSAnimation) && !(a instanceof CSSTransition)) a.cancel(); });   // 只收脚本起的动画，光标闪烁那些留着
+  document.querySelectorAll('.L').forEach((l) => l.classList.remove('on'));
+  ['chap', 'cap', 'veil', 'prog'].forEach(off);
+  $('#steps').classList.remove('on'); $('#win').classList.remove('framed'); cursor.style.opacity = 0; tag(null); D3.fr.style.opacity = 1; D3.storyStop();
+  $('#msgs').innerHTML = ''; $('#inp').innerHTML = ''; $('#att').innerHTML = ''; $('#ph').style.transform = 'none';
+  $('#L-site').classList.remove('dim'); $('#site-cards').innerHTML = ''; $('#revs').innerHTML = ''; $('#sheets').innerHTML = ''; scan.on = false;
+  try { $('#site-v').pause(); } catch { /* 无妨 */ }
+  camFree();
+}
+async function play(from = 0) {
+  const id = ++run;
+  const W = (ms) => new Promise((res, rej) => setTimeout(() => (id === run ? res() : rej(new Cancel())), ms / SPEED));
+  resetAll(); playing = true; $('#gate').hidden = true;
+  try {
+    await W(1500);
+    on('prog');
+    for (let i = from; i < SCENES.length; i++) { scIdx = i; scT0 = performance.now(); await SCENES[i][1](W); }
+  } catch (e) { if (!(e instanceof Cancel)) throw e; }
+}
+function loop(now) {
+  cadTick(now); camTick(now); tagTick();
+  if (playing && scIdx >= 0) {
+    const before = SCENES.slice(0, scIdx).reduce((a, s) => a + s[2], 0), el = Math.min(SCENES[scIdx][2], (now - scT0) / 1000 * SPEED);
+    $('#prog-i').style.width = ((before + el) / TOTAL * 100).toFixed(2) + '%';
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+function gateStatus() {
+  const el = $('#gate-st');
+  el.classList.toggle('ok', D3.state === 'ready');
+  el.textContent = D3.state === 'ready' ? `三维场景：已就绪${D3.C ? '' : '（没找到 _test_campus.html，三维部分用页面自带的镜头）'}`
+    : D3.state === 'fail' ? '三维场景：没载入成功。先运行 node 网页/serve_preview.mjs，再从 http://localhost:8775/film/ 打开本页' : '三维场景：载入中…（载入完再开始，三维部分才不会卡）';
+}
+addEventListener('keydown', (e) => {
+  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!$('#gate').hidden) play(0); }
+  else if (e.key === 'r' || e.key === 'R') play(0);
+  else if (/^[0-9]$/.test(e.key)) play(Math.min(SCENES.length - 1, (+e.key || 10) - 1));
+  else if (e.key === 'Escape') { run++; playing = false; resetAll(); $('#gate').hidden = false; }
+});
+$('#gate-go').addEventListener('click', () => play(0));
+
+// 预载：图片、CAD 数据、三维页
+for (const n of ['photo-plan', 'photo-b2', 'photo-dorm', 'sheet-1', 'sheet-2', 'sheet-3', 'sheet-4', 'sheet-5', 'sheet-6', 'rev-1128', 'rev-1203', 'render-both']) new Image().src = `img/${n}.jpg`;
+buildTrace();
+cadLoad().catch((e) => console.error('cad26.json 没读到', e));
+D3.load().then(() => { if (!playing || scIdx < FIRST_3D) D3.sleep(true); });
+if (QS.get('auto')) play(Math.max(0, (+QS.get('from') || 1) - 1));
+</script>
+</body>
+</html>
