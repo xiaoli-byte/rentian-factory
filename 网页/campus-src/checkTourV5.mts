@@ -51,6 +51,29 @@ with ThreadingHTTPServer(('127.0.0.1',0),Route) as server, sync_playwright() as 
     def go(name):
         key='shot' if name in 'site gate press warehouse sewing production packing office'.split() else 'jump'
         click('[data-'+key+'="'+name+'"]');view(name)
+    study='三维漫游 V6.1'.encode() in html
+    if study:
+        view('observation')
+        def count_panes(expected):
+            click(f'[data-panes="{expected}"]')
+            assert p.evaluate("""() => {
+              const root=__c.scene.getObjectByName('26栋1F_东侧观察窗方案');
+              let total=0;
+              root.traverseVisible(o=>{if(o.name==='观察窗玻璃')total+=o.count});
+              return total;
+            }""")==expected
+        assert p.locator('[data-panes="7"]').get_attribute('aria-pressed')=='true'
+        for n in [0,2,7]:count_panes(n)
+        go('windowFeed');go('windowStore');go('windowDetail')
+        click('#doc-interface')
+        p.wait_for_function("!document.body.classList.contains('doc')")
+        count_panes(2)
+        click('#doc-back');view('windowDetail')
+        assert p.locator('[data-panes="2"]').get_attribute('aria-pressed')=='true'
+        count_panes(7)
+        go('site')
+        assert p.locator('#compare61').is_hidden()
+        print('OK: 0 / 2 / 7 new windows in the same wall, tour and floor views')
     view('site')
     click('[data-zone=press]');view('press')
     go('dual')
@@ -63,11 +86,11 @@ with ThreadingHTTPServer(('127.0.0.1',0),Route) as server, sync_playwright() as 
     click('#return5')
     assert p.evaluate('__c.cam.position.toArray().every((a,i)=>Math.abs(a-'+str(before)+'[i])<.001)')
     for k in 'bridge warehouse dock racks agv sewing thread rail26 oht rail28 production trial test office packing belt line site gate south'.split():go(k)
-    count=22
+    count=26 if study else 22
     if '三维漫游 V6'.encode() in html:
-        assert p.locator('#doc-level').inner_text()=='V6'
+        assert p.locator('#doc-level').inner_text()==('V6.1' if study else 'V6')
         menu=p.locator('#details6')
-        assert menu.locator('option').count()==9
+        assert menu.locator('option').count()==(13 if study else 9)
         for name in 'entrance fenestration inside cassette linear hardware conveyor lift'.split():
             menu.select_option(value=name);view(name)
             assert p.locator('#heading5').inner_text().strip()
@@ -82,6 +105,9 @@ with ThreadingHTTPServer(('127.0.0.1',0),Route) as server, sync_playwright() as 
           e=>e.getBoundingClientRect().left>=0 && e.getBoundingClientRect().right<=innerWidth+1)""")
         menu.select_option(value='cassette');view('cassette')
         assert p.locator('#tools5').evaluate('el=>el.getBoundingClientRect().bottom<innerHeight*.30')
+        if study:
+            menu.select_option(value='observation');view('observation')
+            assert p.locator('#compare61').evaluate('el=>el.getBoundingClientRect().right<=innerWidth')
         print('OK: V6 details / layer return / portrait')
     assert not errors,errors
     browser.close();server.shutdown()

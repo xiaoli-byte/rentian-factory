@@ -1,5 +1,5 @@
 /**
- * node 网页/campus-src/buildTourV5.mts [--v6]  加 --v6 启用建筑细节和摄影布光
+ * node 网页/campus-src/buildTourV5.mts [--v6 | --v61]  加 --v61 预览注塑东墙观察窗方案。  加 --v6 启用建筑细节和摄影布光
  * Read the project's checked-in floor plans, dynamic modules and template.
  * 运行环境：Node 24、Python 3.11。首次运行先在 无人仓储系统/web 中执行 npm ci。
  * 可用 --assets <V5离线包路径> 复用本人本地的图像与模型。此路径无需 Blender 和 Pillow。
@@ -219,10 +219,13 @@ if(splitDir){
  const shell=get(base+'tourShellV5.tsx').toString('utf8');
  if(shell.includes("extract('pic'")||shell.includes('=>extract(k)'))throw Error('split: tourShellV5 anchors');
 }
-const v6=process.argv.includes('--v6');
+const v61=process.argv.includes('--v61');
+const v6=v61||process.argv.includes('--v6');
+const version=v61?'V6.1':v6?'V6':'V5';
 if (v6) {
-  const {upgrade}=await import('./tourUpgradeV6.mts');
+  const {upgrade,addObservationStudy}=await import('./tourUpgradeV6.mts');
   upgrade({base,doc,content,patch,inject});
+  if(v61)addObservationStudy({base,doc,content,patch,inject});
 }
 content.set(base+'campus.ts',Buffer.from(main));
 
@@ -325,7 +328,7 @@ if(splitDir){
   console.log('SPLIT',count,'files',(bytes/1048576).toFixed(1),'MB');
   embed='';
 }
-const title='<title>稔田厂区 · 三维漫游 '+(v6?'V6':'V5')+' | Rentian</title>';
+const title='<title>稔田厂区 · 三维漫游 '+version+' | Rentian</title>';
 const tpl=get(base+'campus.template.html').toString('utf8').replace(/<title>.*?<\/title>/,title).replace(/<link [^>]*>/g,'')
   .replace(/<script type="importmap">[\s\S]*?<\/script>/,'')
   .replace(/(<button data-v="s1"[^]*?<\/button>)/,'$1'+['2','3'].map((n,i)=>'<button data-v="s'+n+'" aria-pressed="false"><span lang="zh">方案'+'二三'[i]+'</span><span lang="en">Option '+n+'</span></button>').join(''))
@@ -353,7 +356,7 @@ with zipfile.ZipFile(sys.argv[2]) as z: assert z.testzip() is None and len(z.nam
   }
   process.exit(0);
 }
-const out=process.env.CAMPUS_OUTPUT || fromRoot('网页/稔田厂区_整厂三维漫游'+(v6?'V6':'V5')+'.zip');
+const out=process.env.CAMPUS_OUTPUT || fromRoot('网页/稔田厂区_整厂三维漫游'+version+'.zip');
 if(assetInput && path.resolve(out)===assetInput)throw Error('请用 CAMPUS_OUTPUT 指定与本地素材包不同的输出路径');
 const zip=`import sys,zipfile,io,os
 html=sys.stdin.buffer.read()

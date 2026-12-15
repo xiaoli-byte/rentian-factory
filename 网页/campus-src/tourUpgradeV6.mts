@@ -77,3 +77,38 @@ export function upgrade({base,doc,content,patch,inject}:Context){
     .replace("['rail28','trial']", "['rail28','trial','cassette']")
     .replace("['trial','test']", "['trial','test','hardware']"));
 }
+
+// A visual option only. Engineering quantities and collision geometry still
+// use the original layout. The screenshot is viewed from west to east.
+export function addObservationStudy({base,doc,content,patch,inject}:Context){
+  const src='observationV61.tsx';
+  content.set(base+src,readFileSync(path.join(import.meta.dirname,src)));
+  inject('const mats1 = materials();',
+    "import { observationStudy,compareWall } from './observationV61';\n"+
+    "const mats1 = materials();const study61=observationStudy(L,mats1);");
+  inject('buildStatic(f1 as unknown as THREE.Scene, L, mats1,',
+    'buildStatic(f1 as unknown as THREE.Scene, study61.staticLayout, mats1,');
+  inject('detailBuilding(f1,"1F");',
+    'detailBuilding(f1,"1F"); f1.add(study61.root);const wallPanel=compareWall(stage,study61,tr,markShadow);');
+  inject('studioControls({tour,fit,','studioControls({tour,fit,wallPanel,');
+  inject("f1.visible = lvs.includes('1F');",
+    "f1.visible = lvs.includes('1F'); wallPanel(!document.body.classList.contains('doc') && bld!=='28' && floor==='1F' && mode!=='plan');");
+  patch(base+'closeupsV6.tsx',s=>s.replace('export const closeups=[',[
+    'export const closeups=[',
+    "  {id:'observation',zh:'观察窗',en:'Windows',title:'注塑车间东侧观察窗',full:'East wall · viewing windows',b:'26',floor:'1F',eye:[-7,9.55,10.4],aim:[20.4,1.65,9.75],lens:37,parent:'press',links:['windowDetail','windowFeed','windowStore','site']},",
+    "  {id:'windowDetail',zh:'模仓侧',en:'Moulds',title:'模仓侧观察窗',full:'Windows by the mould store',b:'26',floor:'1F',eye:[18.58,1.73,-2.31],aim:[20.4,1.51,0.4],lens:59,parent:'press',links:['observation','windowFeed','windowStore']},",
+    "  {id:'windowFeed',zh:'供料间',en:'Feed',title:'中央供料间观察窗',full:'Central feed room windows',b:'26',floor:'1F',eye:[17.7,1.78,6.1],aim:[20.39,1.6,8.6],lens:54,parent:'press',links:['observation','windowDetail','windowStore']},",
+    "  {id:'windowStore',zh:'原料仓',en:'Materials',title:'原材料仓观察窗',full:'Raw materials store windows',b:'26',floor:'1F',eye:[18.38,1.72,16.31],aim:[20.36,1.53,19.04],lens:56,parent:'press',links:['observation','windowDetail','windowFeed']},"
+  ].join('\n')));
+  patch(base+'tourShellV5.tsx',s=>s.replace("textContent='V6';","textContent='V6.1';")
+    .replace("['dual','bridge']","['dual','bridge','observation']")
+    .replace("['gate','south','lift']","['gate','south','observation','lift']")
+    .replace("    action(pic?tr(", "    if(s.id!=='observation'&&!s.id.startsWith('window'))action(pic?tr("));
+  patch(doc,s=>s
+    .replace("s.id===q.get('shot')","s.id===(q.get('shot')||'observation')")
+    .replace("s.floor!=='1F'||s.id==='agv'","s.floor!=='1F'||s.id==='agv'||s.id==='observation'||s.id.startsWith('window')")
+    .replace("s.id!=='agv'&&!noDemo","s.id!=='agv'&&s.id!=='observation'&&!s.id.startsWith('window')&&!noDemo")
+    .replace('interior(s);resize();ui();',"interior(s.id==='observation'?undefined:s);resize();ui();api.wallPanel(s.id==='observation'||s.id.startsWith('window'));")
+    .replace("api.tour.leave();","api.tour.leave();api.wallPanel(false);")
+    .replace('cam.updateProjectionMatrix();', "if(s.id==='observation'){const dist=s.eye.distanceTo(s.aim);const height=15.68/cam.aspect;const scale=Math.max(1,height/(dist*.81));cam.fov=Math.max(24,114.59156*Math.atan(height/(dist*scale)));cam.position.copy(s.aim).lerp(s.eye,scale);orbit.update();}cam.updateProjectionMatrix();"));
+}
