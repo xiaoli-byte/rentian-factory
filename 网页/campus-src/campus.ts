@@ -822,7 +822,12 @@ function updateAndons() {
 function viewBird(focus: 'both' | Bld, lvH: number) {
   const tgt = focus === '26' ? new THREE.Vector3(13.5, lvH, 5) : focus === '28' ? new THREE.Vector3(11.5, lvH, -55) : new THREE.Vector3(12, lvH, -25);
   const off = focus === 'both' ? new THREE.Vector3(-78, 82, 72) : new THREE.Vector3(-46, 48, 40);
-  flyTo(tgt.clone().add(off), tgt);
+  flyTo(tgt.clone().add(off.multiplyScalar(narrowK())), tgt);
+}
+// 12-15 竖屏（手机）：竖向视角固定，画面窄了左右就看不全——按宽高比把镜头拉远，横屏 / 电脑不变
+function narrowK() {
+  const r = stage.getBoundingClientRect();
+  return Math.min(1.45, Math.max(1, 1.2 * Math.max(1, r.height) / Math.max(1, r.width)));
 }
 let tween: { p0: THREE.Vector3; p1: THREE.Vector3; t0: THREE.Vector3; t1: THREE.Vector3; k: number } | null = null;
 function flyTo(pos: THREE.Vector3, tgt: THREE.Vector3) {
@@ -836,7 +841,7 @@ function frame() {
   const top = lvs.length ? lift(lvs[lvs.length - 1]) : 0;
   if (mode === 'layers') {
     const tgt = new THREE.Vector3(bld === '28' ? 11.5 : bld === '26' ? 13.5 : 12, floor === 'all' ? 12 : lift(floor), bld === '28' ? -55 : bld === '26' ? 5 : -25);
-    flyTo(tgt.clone().add(bld === 'both' ? new THREE.Vector3(-92, 70, 62) : new THREE.Vector3(-58, 44, 40)), tgt);
+    flyTo(tgt.clone().add((bld === 'both' ? new THREE.Vector3(-92, 70, 62) : new THREE.Vector3(-58, 44, 40)).multiplyScalar(narrowK())), tgt);
   } else viewBird(bld, top);
 }
 
@@ -1612,7 +1617,7 @@ renderer.setAnimationLoop(() => {
   placeLabels(c, W, H);
 });
 orbit.addEventListener('start', () => { tween = null; });
-cam.position.set(-66, 70, 47); orbit.target.set(12, 0, -25); orbit.update();
+cam.position.set(12, 0, -25).add(new THREE.Vector3(-78, 70, 72).multiplyScalar(narrowK())); orbit.target.set(12, 0, -25); orbit.update();
 void apply().then(() => { frame(); ui(); if (!/nodemo/.test(location.hash)) void setDemo(true); });   // 默认进演示模式；#nodemo 可关
 
 // 本地测试页（build.mjs 另打一份 __DEBUG__ = true 的 _test_campus.html）用：直接摆漫游位置、按住键、单步走

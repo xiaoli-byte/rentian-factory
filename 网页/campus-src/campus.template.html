@@ -147,15 +147,71 @@ main#stage { position: relative; min-width: 0; min-height: 0; background: var(--
 #lb img { max-width: 100%; max-height: 88vh; border-radius: 4px; }
 #lb p { color: #eee; margin: 8px 0 0; text-align: center; font-size: var(--t-2); }
 
+.opts { display: contents; }            /* 宽屏：顶栏第二组选项直接排在顶栏里；手机上是一条可横向滑动的选项条 */
+#mTools { display: none; }
+
+/* 手机 / 窄屏（12-15）：顶栏两行（第二行横向滑动），图例 / 流程演示 / 出入库默认收起、由左下角按钮点开成底部面板，
+   流程演示运行时只留当前步骤一条小卡片——不让浮层盖住三维画面 */
 @media (max-width: 860px) {
   #app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
-  aside.side { position: fixed; left: 0; top: 0; bottom: 0; width: min(320px, 88vw); z-index: 8; box-shadow: 0 0 24px var(--shade);
-    padding-top: env(safe-area-inset-top, 0px); transform: translateX(-102%); transition: transform 0.2s; }
-  aside.side.open { transform: none; }
+  header.top { gap: 6px 8px; padding-block: 6px; padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px)); }
+  .seg button { padding: 6px 9px; }
+  .brand { margin-right: 0; }
+  .brand > div:last-child > span, .brand:has(~ #doc-back) > div:last-child { display: none; }
+  .brand { min-width: 0; } .brand h1 { white-space: nowrap; }
+  #doc-back, #expert5 { min-height: 34px; padding: 5px 11px !important; }
   #sideBtn { display: inline-flex; }
-  .brand span { display: none; }
+  .opts { display: flex; flex: 0 0 100%; min-width: 0; align-items: center; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-right: 28px;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+  .opts::-webkit-scrollbar { display: none; }
+  .opts > * { flex: none; }
+  .opts .grow { display: none; }
+  .opts .lbl { margin-right: 0; }
+  .schemebox { gap: 6px; }
+  .schemebox:has(#schemes[hidden]) { display: none; }
+
+  aside.side { position: fixed; left: 0; top: var(--hdr, 0px); bottom: 0; width: min(320px, 88vw); z-index: 4; box-shadow: 0 0 24px var(--shade);
+    padding-bottom: env(safe-area-inset-bottom, 0px); transform: translateX(-102%); transition: transform 0.2s; }
+  aside.side.open { transform: none; }
   #help { display: none; }
+
+  .lab { font-size: 10.5px; line-height: 17px; padding: 0 5px; border-radius: 3px; }
+  .lab small { font-size: 9.5px; margin-left: 3px; }
+
+  #mTools { display: flex; gap: 6px; position: absolute; left: max(8px, env(safe-area-inset-left, 0px)); bottom: max(8px, env(safe-area-inset-bottom, 0px)); }
+  #mTools button { font: inherit; font-size: var(--t-1); min-height: 34px; padding: 0 13px; border-radius: 17px; border: 1px solid var(--line); cursor: pointer;
+    background: color-mix(in srgb, var(--surface) 94%, transparent); color: var(--ink); box-shadow: 0 2px 8px var(--shade); }
+  #mTools button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  #legend[hidden] ~ #mTools [data-m="legend"], #demoIO[hidden] ~ #mTools [data-m="io"], #demoFlow[hidden] ~ #mTools [data-m="flow"] { display: none; }
+
+  #legend, #demoIO, #demoFlow { display: none; left: 8px; right: 8px; top: auto; bottom: calc(max(8px, env(safe-area-inset-bottom, 0px)) + 42px);
+    max-width: none; max-height: min(48%, 340px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+    background: color-mix(in srgb, var(--surface) 96%, transparent); }
+  #stage.m-legend #legend { display: flex; }
+  #stage.m-io #demoIO { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr); }
+  #stage.m-flow #demoFlow { display: block; }
+  #demoIO .c { min-width: 0; max-width: none; }
+  #demoIO button, #demoFlow button { padding: 6px 11px; }
+
+  /* 流程演示运行中：顶上一条小卡片（流程名 + 当前一步 + 停止），其余按钮和步骤收起 */
+  #demoFlow:has(button[data-s][aria-pressed="true"]) { display: block; top: 8px; bottom: auto; max-height: none; padding: 6px 8px; }
+  #demoFlow:has(button[data-s][aria-pressed="true"]) .t,
+  #demoFlow:has(button[data-s][aria-pressed="true"]) button[data-s][aria-pressed="false"],
+  #demoFlow:has(button[data-s][aria-pressed="true"]) li:not(.cur) { display: none; }
+  #demoFlow:has(button[data-s][aria-pressed="true"]) ol { margin: 5px 0 0; padding: 0; list-style: none; }
+  #demoFlow:has(button[data-s][aria-pressed="true"]) .tm { margin-top: 2px; }
+  #demoFlow:has(button[data-s][aria-pressed="true"]) ~ #mTools [data-m="flow"] { display: none; }
+  #stage:has(#demoFlow button[data-s][aria-pressed="true"]) #demoHud { display: none; }
+
+  #demoHud { left: 8px; right: auto; top: 8px; bottom: auto; max-width: calc(100% - 16px); padding: 4px 9px; font-size: 0.72rem; line-height: 1.5; }
+  #stage.m-legend #demoHud, #stage.m-io #demoHud, #stage.m-flow #demoHud { opacity: 0.0; pointer-events: none; }
+  #north { right: 10px; bottom: max(8px, env(safe-area-inset-bottom, 0px)); width: 44px; height: 44px; }
+  #north svg { width: 32px; height: 32px; }
+  #joy { right: 14px; bottom: calc(max(8px, env(safe-area-inset-bottom, 0px)) + 56px); }
 }
+@media (max-width: 359px) { .brand .k { display: none; } }
+body.doc #mTools { display: none !important; }      /* V5 镜头模式下不显示 */
 @media (prefers-reduced-motion: reduce) { aside.side { transition: none; } }
 /* 中英文：静态文字写两份（lang="zh" / lang="en"），按 <html data-lang> 只显示一份 */
 :root[data-lang="en"] body [lang="zh"], :root:not([data-lang="en"]) body [lang="en"] { display: none !important; }
@@ -165,6 +221,7 @@ main#stage { position: relative; min-width: 0; min-height: 0; background: var(--
   <header class="top">
     <div class="seg" id="sideBtn"><button aria-pressed="false" id="sideToggle"><span lang="zh">楼层</span><span lang="en">Floors</span></button></div>
     <div class="brand"><div class="k">K</div><div><h1><span lang="zh">稔田厂区</span><span lang="en">Rentian site</span></h1><span><span lang="zh">26栋 · 28栋 三维查看</span><span lang="en">Bldg 26 · 28 in 3D</span></span></div></div>
+    <div class="opts" id="opts">
     <div class="seg" id="modes" role="group" aria-label="查看模式 / View">
       <button data-v="bird" aria-pressed="true"><span lang="zh">鸟瞰</span><span lang="en">Aerial</span></button><button data-v="plan" aria-pressed="false"><span lang="zh">平面</span><span lang="en">Plan</span></button>
       <button data-v="walk" aria-pressed="false"><span lang="zh">漫游</span><span lang="en">Walk</span></button><button data-v="layers" aria-pressed="false"><span lang="zh">分层</span><span lang="en">Layers</span></button>
@@ -191,6 +248,7 @@ main#stage { position: relative; min-width: 0; min-height: 0; background: var(--
     </div>
     <div class="seg" id="langs" role="group" aria-label="语言 / Language">
       <button data-v="zh" aria-pressed="false">中文</button><button data-v="en" aria-pressed="true">EN</button>
+    </div>
     </div>
   </header>
 
@@ -230,6 +288,11 @@ main#stage { position: relative; min-width: 0; min-height: 0; background: var(--
       <div id="flowSteps"></div>
     </div>
     <div class="card" id="legend"></div>
+    <div id="mTools" role="group" aria-label="面板 / Panels">
+      <button data-m="legend" aria-pressed="false"><span lang="zh">图例</span><span lang="en">Legend</span></button>
+      <button data-m="flow" aria-pressed="false"><span lang="zh">流程演示</span><span lang="en">Flows</span></button>
+      <button data-m="io" aria-pressed="false"><span lang="zh">出入库</span><span lang="en">Orders</span></button>
+    </div>
     <div class="card" id="north" hidden title="北"><svg viewBox="-20 -20 40 40"><circle r="18" fill="none" stroke="currentColor" stroke-width="1.2"/>
       <path d="M0 -15 L5 6 L0 2 L-5 6 Z" fill="currentColor"/><text y="-6" x="0" font-size="0" fill="none"></text></svg></div>
     <div id="joy" hidden><div id="knob"></div></div>
@@ -237,6 +300,33 @@ main#stage { position: relative; min-width: 0; min-height: 0; background: var(--
 </div>
 <div id="lb" hidden><div><img id="lbImg" alt=""><p id="lbCap"></p></div></div>
 
+<script>
+// 手机 / 窄屏：左下角按钮开关底部面板（同时只开一个）；楼层抽屉从顶栏下方滑出，点画面或选了楼层就收起
+(() => {
+  const stage = document.getElementById('stage'), tools = document.getElementById('mTools'), side = document.getElementById('side');
+  const head = document.querySelector('header.top'), KEYS = ['m-legend', 'm-io', 'm-flow'];
+  const narrow = () => window.matchMedia('(max-width: 860px)').matches;
+  const panel = (key) => {
+    stage.classList.remove(...KEYS);
+    if (key) stage.classList.add(key);
+    tools.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String('m-' + b.dataset.m === key)));
+  };
+  tools.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b) panel(stage.classList.contains('m-' + b.dataset.m) ? '' : 'm-' + b.dataset.m);
+  });
+  document.getElementById('demoFlow').addEventListener('click', (e) => { if (e.target.closest('button[data-s]')) panel(''); });   // 选了流程就收起面板，看镜头
+  stage.addEventListener('pointerdown', (e) => {
+    side.classList.remove('open');
+    if (e.target.tagName === 'CANVAS') panel('');
+  });
+  side.addEventListener('click', (e) => { if (narrow() && e.target.closest('.row')) side.classList.remove('open'); });
+  const fit = () => document.documentElement.style.setProperty('--hdr', head.getBoundingClientRect().bottom + 'px');
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(head);
+  window.addEventListener('resize', fit);
+  fit();
+})();
+</script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
