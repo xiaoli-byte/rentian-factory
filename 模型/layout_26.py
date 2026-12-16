@@ -463,7 +463,8 @@ def fire():
     A.append(dict(wall="W", s0=46.32, s1=49.63, h=3.0, name="西北楼梯口", kind="open"))
     A.append(dict(wall="S", s0=0.60, s1=1.95, h=2.1, name="西南楼梯外门", kind="door"))
     A.append(dict(wall="E", s0=47.33, s1=48.83, h=3.0, name="东北出口", kind="roller"))
-    A.append(dict(wall="N", s0=LINK_N[0], s1=LINK_N[1], h=3.6, name="AGV 门洞（新开）", kind="link"))
+    # 12-15 施工协调会后用户定连廊门洞高「按照3200」（会上说 3.0 m）、输送线底下净高「调到 2.2 米」（layout.ts LINK_CONV.hi）：洞口高 3.6 → 3.2 m，箱顶约 3.05 m 过得去。此前 h=3.6
+    A.append(dict(wall="N", s0=LINK_N[0], s1=LINK_N[1], h=3.2, name="AGV 门洞（新开）", kind="link"))
     rows = {  # 每排自动化单元：缓存架 v、输送方向（沿 v）、AMR 通道、输送线离机身
         # 12-02 夜 东排掉头：缓存架在锁模端东边、贴东车道西沿（压在 18 号柱列线上，插在柱子之间），出货往东，AMR 在东车道（lane east）停靠。此前 standV=9.6 + SH, flow=1, lane="visit"
         "上排": dict(standV=v_east_stand, flow=-1, lane="east", off=0.55),

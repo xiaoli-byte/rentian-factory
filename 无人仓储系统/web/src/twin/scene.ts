@@ -357,6 +357,18 @@ export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { s
   };
   building(b28.ox, b28.oy, 'floor1', b28.open, b28.w, b28.d, b28.cols);
   building(b26.ox, b26.oy, 'floor2', b26.open, b26.w, b26.d, b26.cols);   // 11-18 26栋 也按实测外壳、柱子
+  // 12-16 两栋连廊门洞改 3.2 m 高（12-15 用户「按照3200」，layout.ts OPEN28 / layout_26.py；输送线底下净高同日调到 2.2 m，箱顶约 3.05 m）。
+  // 厂区三维页（shell: false）的楼外壳是厂区模型（build_campus.py 11-19 导出的 网页/model/*.glb），连廊门洞还开到 3.6 m、墙厚 0.2 m →
+  // 在洞口上面补一截墙（同 SEAL26 补墙）。自己画外壳的页面按 open 的高度开洞，不用补。厂区模型重新导出、门洞改到 3.2 以后删掉这段
+  if (opts.shell === false) {
+    const SHELL_LINK_H = 3.6, WT = 0.2;
+    const heads: Array<[typeof b28, 'N' | 'S', [number, number]]> = [[b26, 'N', L.LINK_X], [b28, 'S', L.LINK28_X]];
+    for (const [bd, side, lx] of heads) for (const [a, c, h] of bd.open[side] || []) {
+      if (Math.abs(bd.ox + a - lx[0]) > 0.3 || Math.abs(bd.ox + c - lx[1]) > 0.3 || h >= SHELL_LINK_H - 0.01) continue;
+      const f = side === 'N' ? bd.oy + bd.d : bd.oy, [y0, y1] = side === 'N' ? [f - WT - 0.01, f + 0.01] : [f - 0.01, f + WT + 0.01];
+      B(bd.ox + a + 0.005, y0, h, bd.ox + c - 0.005, y1, SHELL_LINK_H + 0.01, 'wall');
+    }
+  }
   const inner = (bd: typeof b28) => [bd.ox + 0.24, bd.oy + 0.24, bd.ox + 26.76, bd.oy + 49.76];
 
   // 隔间：楼梯电梯是实心块，隔墙房间画 3 m 隔墙，其他画地面颜色

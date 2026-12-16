@@ -688,7 +688,7 @@ export const PLANT26: {
    "wall": "N",
    "s0": 12.87,
    "s1": 17.12,
-   "h": 3.6,
+   "h": 3.2,
    "name": "AGV 门洞（新开）",
    "kind": "link"
   }

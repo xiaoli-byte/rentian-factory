@@ -29,6 +29,7 @@ sys.path.insert(0, HERE)
 import make_cad_dxf as M  # noqa: E402
 M.DRAW_XDOORS = False   # 12-03 晚 外墙新开门由本脚本 wms_doors 画（门型 / 开洞标注不同），draw_floor 里那段不画
 import floors_upper as FU  # noqa: E402
+import door_codes as DC  # noqa: E402   12-15 门的编号、洞口宽×高（和门窗表同一份数据）
 
 KIND = os.environ.get("RT_PW_KIND", "new")
 assert KIND in ("new", "demo")
@@ -72,7 +73,7 @@ FLOOR_NOTES = {
             "26栋1F": ["西北卷帘门洞收成 2.4 m，北端补墙 260，再往北新开 1.2 m 平开疏散门（卷帘门不计入疏散）。"]},
 }
 PW_LAYERS = [("报建-新建墙填充", 5, "Continuous", 13), ("报建-拆除墙", 1, "DASHED", 35), ("报建-拆除填充", 1, "Continuous", 13),
-             ("报建-开洞", 1, "Continuous", 35), ("报建-门标注", 30, "Continuous", 13), ("报建-图例", 7, "Continuous", 18), ("报建-窗", 4, "Continuous", 25)]
+             ("报建-开洞", 1, "Continuous", 35), ("报建-门标注", 7, "Continuous", 13), ("报建-图例", 7, "Continuous", 18), ("报建-窗", 4, "Continuous", 25)]
 
 
 def say(*a):
@@ -149,6 +150,95 @@ def door_notes(key, seg):
         if s and all(abs(a - b) < 0.05 for a, b in zip(s, seg)):
             out += [d.get("note") or "", d.get("type") or "", d.get("id") or ""]
     return out
+
+
+def _tag_lines(it, mid, u, n, base=0.0, shift=0.0, sfx=""):
+    """门旁两行字各放哪：[(字, 字高, lx, ly, 旋转, 占的框)]，局部坐标（m）。"""
+    rot = 90 if abs(u[1]) < abs(u[0]) else 0               # 图上 X = −ly：沿 lx 的墙在图上是竖的
+    up = (0.0, 1.0) if rot == 90 else (1.0, 0.0)           # 字的「上」在局部坐标里的方向
+    near, far = 0.37 + base, 0.71 + base                   # 两行字中心离墙轴线（m）
+    above = n[0] * up[0] + n[1] * up[1] > 0                # 字在墙的「上」侧：编号在外、尺寸靠墙；否则编号靠墙
+    out = []
+    for txt, h, d in ((it["code"] + sfx, 250, far if above else near), (it["size"], 200, near if above else far)):
+        x, y = mid[0] + n[0] * d + u[0] * shift, mid[1] + n[1] * d + u[1] * shift
+        hl, hh = M.text_w(txt, h) / 2000.0 + 0.04, h / 2000.0 + 0.04
+        bx = sbox(x - hl, y - hh, x + hl, y + hh) if rot == 90 else sbox(x - hh, y - hl, x + hh, y + hl)
+        out.append((txt, h, x, y, rot, bx))
+    return out
+
+
+def door_tag(sh, it, mid, u, n, base=0.0, sfx="", obst=None, alt=None):
+    """门旁两行字：编号、洞口宽×高（mm）。mid = 门中点，u = 沿墙方向，n = 写字那一侧的法线（局部坐标）。字沿墙写。
+    base = 再往外让开多少（外墙新开门让开门扇弧线），sfx = 编号后面加的字。
+    obst = dict(text=[已有字的框], solid=墙和柱, cores=[核心筒], inside=楼内范围)：给了就在门的两侧、沿墙错开共 6 个位置里挑不压字、不压墙的；
+    alt = 写到另一侧（门扇那侧）时要让开的距离。"""
+    cands = [(n, base, 0.0)]
+    if obst is not None:
+        Lt = max(M.text_w(it["code"] + sfx, 250), M.text_w(it["size"], 200)) / 1000.0
+        s = it["w"] / 2000.0 + Lt / 2 + 0.12
+        cands += [(n, base, s), (n, base, -s)]
+        if alt is not None:
+            m = (-n[0], -n[1])
+            cands += [(m, alt, 0.0), (m, alt, s), (m, alt, -s)]
+    best = None
+    for i, (nn, bb, sft) in enumerate(cands):
+        lines = _tag_lines(it, mid, u, nn, bb, sft, sfx)
+        sc = 0.002 * i
+        if obst is not None:
+            for *_r, bx in lines:
+                sc += sum(bx.intersection(t).area for t in obst["text"] if bx.intersects(t)) * 10
+                sc += bx.intersection(obst["solid"]).area * 10
+                if any(c.contains(bx.centroid) for c in obst["cores"]):
+                    sc += 0.05
+                if not obst["inside"].contains(bx):
+                    sc += 1.0
+        if best is None or sc < best[0] - 1e-9:
+            best = (sc, lines, i)
+    for txt, h, x, y, rot, bx in best[1]:
+        cx, cy = sh.P(x, y)
+        sh.text(txt, cx, cy, h, "报建-门标注", rot=rot)
+        if obst is not None:
+            obst["text"].append(bx)
+    return best[0], best[2]
+
+
+def text_boxes(sh, ents):
+    """本方案写的字（稔田- / 报建- 图层，居中对齐）占的框，局部坐标。底图（实测图）的字不算。"""
+    out = []
+    for e in ents:
+        if not e.is_alive or e.dxftype() != "TEXT":
+            continue
+        lay = e.dxf.layer
+        if not (lay.startswith("稔田-") or lay.startswith("报建-")):
+            continue
+        p = e.dxf.align_point if e.dxf.hasattr("align_point") else e.dxf.insert
+        lx, ly = to_local(sh, p[0], p[1])
+        h = e.dxf.height
+        hl, hh = M.text_w(e.dxf.text, h) / 2000.0, h / 2000.0
+        vert = abs((e.dxf.rotation or 0) % 180 - 90) < 1      # 图上竖着写 = 沿局部 lx
+        out.append(sbox(lx - hl, ly - hh, lx + hl, ly + hh) if vert else sbox(lx - hh, ly - hl, lx + hh, ly + hl))
+    return out
+
+
+def xdoor_item(key, d):
+    q = d["rect"]
+    return DC.find(key, [q[0], q[1], q[2], q[3]], tol=0.5)
+
+
+def xdoor_h(key, d):
+    it = xdoor_item(key, d)
+    return "×%d" % it["h"] if it and it["h"] else ""
+
+
+def xdoor_tag(sh, key, d, mid, u, n, L):
+    """外墙新开门：编号（新开）、洞口宽×高，写在楼外、门扇弧线外面。门窗表里找不到这樘（不该发生）就照旧写门型和宽度。"""
+    it = xdoor_item(key, d)
+    if it:
+        door_tag(sh, it, mid, u, n, base=L + 0.1, sfx="（新开）")
+    else:
+        cx, cy = sh.P(mid[0] + n[0] * (L + 0.5), mid[1] + n[1] * (L + 0.5))
+        sh.text("%s %d（新开）" % ("平开外门" if "楼梯" in d["name"] else "平开疏散门", round(L * 1000)), cx, cy, 160, "报建-门标注",
+                rot=90 if abs(u[1]) < abs(u[0]) else 0)
 
 
 def windows(key, sh, ents, by_layer):
@@ -324,6 +414,18 @@ def process_floor(doc, msp, key, picked, base):
     for e in drop:
         msp.delete_entity(e)
     stat = {}
+    # 12-15 连廊门洞：draw_floor 写的「连廊门洞 4250」只有宽度，换成两行（编号 + 洞口宽×高），写在楼外
+    for it in DC.floor_items(key):
+        if not it["link"]:
+            continue
+        rem = ""
+        for e in ents:
+            if e.is_alive and e.dxftype() == "TEXT" and e.dxf.layer == "稔田-新开门洞" and e.dxf.text.startswith("连廊门洞"):
+                rem = e.dxf.text.split(str(it["w"]), 1)[-1].strip()
+                msp.delete_entity(e)
+        x0, y0, x1, y1 = it["seg"]
+        north = y0 > Dp / 2
+        door_tag(sh, it, ((x0 + x1) / 2, y0), (1.0, 0.0), (0.0, 1.0 if north else -1.0), base=0.35, sfx=" 连廊门洞" + rem)
     if KIND == "new":
         # 12-04 晚 底图（实测图照搬）里要拆的原有墙、门窗、整块拆的卫生间去掉：这张画的是改完以后（用户「这个区域里面的东西不是都要拆除吗」）
         oz = [sbox(a, w["wall"][0], b, w["wall"][1]).buffer(0.3) for _, k_, a, b, w, _i in open_edits(key)]
@@ -344,29 +446,40 @@ def process_floor(doc, msp, key, picked, base):
             part = unary_union([g for g in getattr(part, "geoms", [part]) if not g.is_empty and g.area >= 0.01] or [Polygon()])
             hatch_poly(sh, msp, part, "报建-新建墙填充", pat, scl, col)
             stat[lay] = round(part.area, 1)
-        # 门型、门宽
+        # 门的编号、洞口宽×高（12-15 施工协调会「将所有门的位置与参数在图纸上明确标出」）：编号同门窗表（door_codes.py）。
+        # 此前只写门型和宽度、字高 150（A3 上不到 1 mm），洞口（无门扇）和 1F 楼梯间的门没标。两行字写在门扇的另一边，不压门扇弧线。
         nl = 0
-        for d in fd["doors"]:
-            lab = door_label(d, door_notes(key, d["seg"]))
-            if not lab:
-                continue
-            x0, y0, x1, y1 = d["seg"]
+        obst = dict(text=text_boxes(sh, list(msp)[n0:]), cores=[sbox(*q) for q in M.core_rects(key, fd)], inside=sbox(0.15, 0.15, Wd - 0.15, Dp - 0.15),
+                    solid=unary_union([final, existing.difference(G["demo"].buffer(0.1)), G["cols"]]))
+        moved = 0
+        for it in DC.floor_items(key):
+            if it["ext"]:
+                continue                                   # 外墙新开门、连廊门洞单独标
+            x0, y0, x1, y1 = it["seg"]
             w = math.hypot(x1 - x0, y1 - y0)
             ux, uy = (x1 - x0) / w, (y1 - y0) / w
             nx, ny = -uy, ux
-            r = next((r for r in fd["rooms"] if r["name"] == d.get("room")), None)
-            if r:
-                c = unary_union([sbox(*q) for q in r["rects"]]).centroid
-                if (c.x - (x0 + x1) / 2) * nx + (c.y - (y0 + y1) / 2) * ny < 0:
+            mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+            if it.get("away"):                             # 楼梯间的门：字写在楼梯间外面
+                ax, ay = it["away"]
+                if (ax - mx) * nx + (ay - my) * ny > 0:
                     nx, ny = -nx, -ny
-            if d.get("lab_out"):                           # 12-07 晚 门扇那边挤（更衣风淋室门）：标注写到墙另一边
-                nx, ny = -nx, -ny
-            off = min(1.2, max(0.55, w * 0.55))
-            cx, cy = sh.P((x0 + x1) / 2 + nx * off, (y0 + y1) / 2 + ny * off)
-            rot = 90 if abs(uy) < abs(ux) else 0          # 沿墙方向写（图上 X = −ly）
-            sh.text(lab, cx, cy, 150, "报建-门标注", rot=rot)
+            else:                                          # draw_door：门扇往房间里开（房间找不到的往左手法线开）→ 字写另一边
+                r = next((r for r in fd["rooms"] if r["name"] == it["room"]), None)
+                swing = 1
+                if r:
+                    c = unary_union([sbox(*q) for q in r["rects"]]).centroid
+                    if (c.x - mx) * nx + (c.y - my) * ny < 0:
+                        swing = -1
+                nx, ny = -nx * swing, -ny * swing
+            leaf = 0.0 if it["kind"] == "门洞" else w if it["kind"] == "单扇平开门" else w / 2 if it["kind"] == "双扇平开门" else 0.0
+            sc, ci = door_tag(sh, it, (mx, my), (ux, uy), (nx, ny), obst=obst, alt=leaf + 0.05)
             nl += 1
+            moved += ci > 0
+            if sc > 0.05:
+                say("    ! %s %s（%s）门标注还压着别的字 / 墙：%.2f" % (key, it["code"], it["room"], sc))
         stat["门标注"] = nl
+        stat["门标注挪位"] = moved
         # 外墙新开门、补墙
         for d in xdoors:
             q = d["rect"]
@@ -388,8 +501,7 @@ def process_floor(doc, msp, key, picked, base):
                 a_u, a_n = 90.0, (180.0 if north else 0.0)   # 图上角度 = 局部角度 + 90°：沿墙 (1,0) → 90°，朝外 (0,±1) → 180° / 0°
                 s_, e_ = (a_u, a_n) if (a_n - a_u) % 360 < 180 else (a_n, a_u)
                 sh.msp.add_arc(sh.P(x0, at), L * 1000, s_, e_, dxfattribs=dict(layer="稔田-门"))
-                cx, cy = sh.P((x0 + x1) / 2, at + 1.3 if north else at - 1.3)   # 标注写在楼外，不压房间名
-                sh.text("%s %d（新开）" % ("平开外门" if "楼梯" in d["name"] else "平开疏散门", round(L * 1000)), cx, cy, 160, "报建-门标注", rot=0)
+                xdoor_tag(sh, key, d, ((x0 + x1) / 2, at), (1.0, 0.0), (0.0, 1.0 if north else -1.0), L)   # 标注写在楼外，不压房间名
             else:                                          # 外墙新开平开门：门轴在外墙外皮，单扇往外开（疏散方向）
                 y0, y1 = q[1], q[3]
                 L = y1 - y0
@@ -398,18 +510,20 @@ def process_floor(doc, msp, key, picked, base):
                 inner = 0.2 if west else Wd - 0.2
                 for yy in (y0, y1):                        # 门洞两边墙头
                     sh.poly([sh.P(at, yy), sh.P(inner, yy)], "稔田-门", closed=False)
-                tip = (at - L, y0) if west else (at + L, y0)
-                sh.poly([sh.P(at, y0), sh.P(*tip)], "稔田-门", closed=False)
-                a_u, a_n = 180.0, (270.0 if west else 90.0)   # 图上角度 = 局部角度 + 90°：沿墙 (0,1) → 180°，朝外 (∓1,0) → 270° / 90°
-                s_, e_ = (a_u, a_n) if (a_n - a_u) % 360 < 180 else (a_n, a_u)
-                sh.msp.add_arc(sh.P(at, y0), L * 1000, s_, e_, dxfattribs=dict(layer="稔田-门"))
-                cx, cy = sh.P(1.6 if west else Wd - 1.6, (y0 + y1) / 2)
-                sh.text("%s %d（新开）" % ("平开外门" if "楼梯" in d["name"] else "平开疏散门", round(L * 1000)), cx, cy, 160, "报建-门标注", rot=90)
+                # 12-15 ≥ 1.5 m 的画双扇（同平面布置图和门窗表；此前这张一律画一扇）：门轴在两边门垛，各开半宽
+                for yy, a_u, rr in ([(y0, 180.0, L)] if L < 1.5 else [(y0, 180.0, L / 2), (y1, 0.0, L / 2)]):
+                    tip = (at - rr, yy) if west else (at + rr, yy)
+                    sh.poly([sh.P(at, yy), sh.P(*tip)], "稔田-门", closed=False)
+                    a_n = 270.0 if west else 90.0          # 图上角度 = 局部角度 + 90°：沿墙 (0,±1) → 180° / 0°，朝外 (∓1,0) → 270° / 90°
+                    s_, e_ = (a_u, a_n) if (a_n - a_u) % 360 < 180 else (a_n, a_u)
+                    sh.msp.add_arc(sh.P(at, yy), rr * 1000, s_, e_, dxfattribs=dict(layer="稔田-门"))
+                xdoor_tag(sh, key, d, (at, (y0 + y1) / 2), (0.0, 1.0), (-1.0 if west else 1.0, 0.0), L if L < 1.5 else L / 2)   # 12-15 写到楼外、门扇弧线外面（此前写在楼里 1.6 m 处）
     else:
         # 要拆的原有墙
         # 墙带往里收 0.09 m（两条墙线之间的实体留下，单线和墙面外的余量去掉），再减去定版的墙（放宽 0.15 m），剩下够墙厚的才算拆
         demo = G["demo"]
-        dsegs = [(LineString([(d["seg"][0], d["seg"][1]), (d["seg"][2], d["seg"][3])]), math.hypot(d["seg"][2] - d["seg"][0], d["seg"][3] - d["seg"][1]))
+        dsegs = [(LineString([(d["seg"][0], d["seg"][1]), (d["seg"][2], d["seg"][3])]), math.hypot(d["seg"][2] - d["seg"][0], d["seg"][3] - d["seg"][1]),
+                  (DC.find(key, d["seg"]) or {}).get("h"))
                  for d in fd["doors"]]
         manual = MANUAL_DEMO.get(key, [])
         mzone = unary_union([sbox(*m["rect"]).buffer(0.3) for m in manual if m.get("replace")] +
@@ -429,16 +543,16 @@ def process_floor(doc, msp, key, picked, base):
             L = M.demo_piece_ok(g)
             if L is None or mzone.contains(g):
                 continue
-            dw = next((w for ls, w in dsegs if ls.buffer(0.3).intersects(g) and L <= w + 0.6), None)
-            keep.append((g, L, dw))
-        for g, L, dw in keep:
+            dw, dh = next(((w, h) for ls, w, h in dsegs if ls.buffer(0.3).intersects(g) and L <= w + 0.6), (None, None))
+            keep.append((g, L, dw, dh))
+        for g, L, dw, dh in keep:
             outline(sh, g, "报建-拆除墙")
             hatch_poly(sh, msp, g, "报建-拆除填充", "ANSI31", 8, 1)
             c = g.representative_point()
             cx, cy = sh.P(c.x, c.y)
-            sh.text(("开门洞 %d" % (round(dw * 1000 / 50.0) * 50)) if dw else ("拆墙 %.1f m" % L), cx, cy + 260, 150, "报建-拆除墙")
+            sh.text(("开门洞 %d%s" % (round(dw * 1000 / 50.0) * 50, "×%d" % dh if dh else "")) if dw else ("拆墙 %.1f m" % L), cx, cy + 260, 150, "报建-拆除墙")   # 12-15 带洞口高
         stat["拆墙段"] = sum(1 for k_ in keep if not k_[2])
-        stat["拆墙长度"] = round(sum(L for _, L, dw in keep if not dw), 1)
+        stat["拆墙长度"] = round(sum(L for _, L, dw, _h in keep if not dw), 1)
         stat["原有墙开门洞"] = sum(1 for k_ in keep if k_[2])
         # 外墙新开门洞（布局数据里的新开外门；连廊门洞已由 draw_floor 画在「稔田-新开门洞」）
         for d in xdoors:
@@ -457,10 +571,10 @@ def process_floor(doc, msp, key, picked, base):
             sh.poly([sh.P(pp[0], pp[3]), sh.P(pp[2], pp[1])], "报建-开洞", closed=False)
             if ns:
                 cx, cy = sh.P((q[0] + q[2]) / 2, Dp + 1.3 if d["wall"] == "N" else -1.3)
-                sh.text("外墙开门洞 %d" % round((q[2] - q[0]) * 1000), cx, cy, 160, "报建-开洞")
+                sh.text("外墙开门洞 %d%s" % (round((q[2] - q[0]) * 1000), xdoor_h(key, d)), cx, cy, 160, "报建-开洞")
             else:
                 cx, cy = sh.P(1.4 if d["wall"] == "W" else Wd - 1.4, (q[1] + q[3]) / 2)
-                sh.text("外墙开门洞 %d" % round((q[3] - q[1]) * 1000), cx, cy, 160, "报建-开洞")
+                sh.text("外墙开门洞 %d%s" % (round((q[3] - q[1]) * 1000), xdoor_h(key, d)), cx, cy, 160, "报建-开洞")
         stat["外墙开洞"] = sum(1 for d in xdoors if d["kind"] == "door") + len(fd.get("newdoors", []))
         stat["楼板开洞"] = len(fd.get("slabholes", []))   # 12-04 垂直输送机井道（make_cad_dxf._vlift_shaft 画）
     say("  %s %s：%s" % (key, NAME, stat))
@@ -517,7 +631,7 @@ def retitle(ents, key):
 
 
 NOTES = {
-    "new": ["本图只画墙、门、洞口：实测原始平面图上没有的墙段为新建，按材料填图案（见左上图例）；没填的是保留的原有墙。门旁注门型、宽度（mm），门高未注明的按 2100。",
+    "new": ["本图只画墙、门、洞口：实测原始平面图上没有的墙段为新建，按材料填图案（见左上图例）；没填的是保留的原有墙。门旁注门的编号和洞口宽×高（mm），编号同门窗表（建施-03）；门洞预留高 2100、完成面净高 2050（2026-12-15 施工协调会），疏散门完成后净高不小于 2100、洞口高由消防设计核定。",
             "依据：2026-12-03 甲方报建差异确认定版及 12-04 茶水间调整（同套《稔田厂区平面布置图_%s》）；与装修公司 11-30 施工图不同之处见《施工图更新清单（发匠芯）_%s》。" % (M.DATE.replace("-", ""), M.DATE.replace("-", "")),
             "防火墙、防火门、封闭楼梯间等消防做法以消防报建底图和消防设计为准。"],
     "demo": ["本图只画要拆的原有墙和外墙新开洞：实测原始平面图上有、定版里没有的墙段（红色虚框 + 斜线）；外墙、柱子、楼梯 / 货梯 / 洗手间 / 电房不动。",

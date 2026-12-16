@@ -8,7 +8,8 @@
   拆除墙体图  make_permit_walls.py RT_PW_KIND=demo  建施-04～09
   新建墙体图  make_permit_walls.py RT_PW_KIND=new   建施-10～15
   平面布置图  make_cad_dxf.py                        建施-16～21
-本脚本再出 建施-00 目录、01 / 02 设计说明、03 门窗表（DXF），全部按图框用 PyMuPDF 渲成 A3，合成一个 PDF。
+本脚本再出 建施-00 目录、01 / 02 设计说明、03 门窗表、22 各层高度控制表（DXF），全部按图框用 PyMuPDF 渲成 A3，合成一个 PDF。
+2026-12-15 施工协调会（飞书纪要）：门的编号和洞口宽×高标到墙体图上（door_codes.py，和门窗表同一份数据）；加 建施-22 各层高度控制表（height_table.py）。
 出：布局规划/报建施工图/ 下四个 DXF + 《稔田厂区装修工程建筑施工图（报建）_<日期>.pdf》。PDF 由 Python 写出会被 DLP 加密，另行明文写回。
 RT_CD_OUT 改输出目录（试跑）。
 """
@@ -64,6 +65,33 @@ def wrap(s, h, maxw):
     return out
 
 
+def wrap_tok(s, h, maxw):
+    """同 wrap，但不在一串数字 / 字母 / 符号中间断行（4250、2540 / 2940、600×600 这种不拆成两行）。"""
+    toks, cur = [], ""
+    for ch in s:
+        glue = ord(ch) < 0x2E80 and ch != " " or ch in "×–—～"
+        if cur and ch in "，。；、：）》」！？":                  # 标点不放在行首：跟着前一个字
+            cur += ch
+        elif glue and cur and (ord(cur[-1]) < 0x2E80 and cur[-1] != " " or cur[-1] in "×–—～"):
+            cur += ch
+        else:
+            if cur:
+                toks.append(cur)
+            cur = ch
+    if cur:
+        toks.append(cur)
+    out, line = [], ""
+    for t in toks:
+        if line and text_w(line + t, h) * 1.12 > maxw:
+            out.append(line.rstrip())
+            line = t.lstrip() if t != " " else ""
+        else:
+            line += t
+    if line.strip():
+        out.append(line.rstrip())
+    return out or [""]
+
+
 # ============================================================================ 1. 三类图（子进程，施工图模式）
 def run_sets(tmp):
     os.makedirs(OUTDIR, exist_ok=True)
@@ -96,80 +124,9 @@ def run_sets(tmp):
 
 # ============================================================================ 2. 门窗表
 def door_schedule():
-    import make_cad_dxf as M
-    import make_fire_dxf as F
-    W = M._wms()
-    rows = OrderedDict()
-
-    def add(code, kind, w, h, fire, key, where, note):
-        r = rows.setdefault(code, dict(code=code, kind=kind, w=w, h=h, fire=fire, n=0, at=defaultdict(int), where=set(), note=note))
-        r["n"] += 1
-        r["at"][key] += 1
-        if where:
-            r["where"].add(where)
-
-    def code_of(kind, w, fire):
-        ww = int(round(w / 100.0))
-        if kind == "门洞":
-            return "DK%02d21" % ww
-        if kind == "卷帘门":
-            return "JLM%02d" % ww
-        if kind == "快速卷帘门":
-            return "KSM%02d" % ww
-        if kind == "推拉门":
-            return "TLM%02d21" % ww
-        return "%s%02d21" % ({"甲级": "FM甲", "乙级": "FM乙"}.get(fire, "M"), ww)
-
-    for key in ORDER:
-        fd = M.floor_data(key)
-        ex, cores, _ = F.exits_1f(key) if key.endswith("1F") else F.exits_upper(key)
-        stairs = [sbox(*c["rects"][0]).buffer(0.35) for c in cores if "楼梯" in c["name"]]
-        fire_rooms = {"原材料仓", "原料暂存间", "中央供料区"}
-        if key == "26栋1F" and W.get("FIRE26"):
-            fire_rooms.add(W["FIRE26"]["name"])
-        off_rooms = {"会议室防火隔墙", "办公室（南）防火隔墙", "会议室", "办公室（南）", "注塑车间办公室"}
-        seen = []
-        doors = list(fd["doors"])
-        for c in cores:                                    # 楼梯间进楼层的门（1F 的核心筒门不在 fd 里）
-            if "楼梯" not in c["name"]:
-                continue
-            for d in c["doors"]:
-                if "货梯" in c["name"] and d[0] > 8.5:
-                    continue
-                doors.append(dict(seg=list(d), type="单开" if math.hypot(d[2] - d[0], d[3] - d[1]) < 1.2 else "双开", room="楼梯间"))
-        for d in doors:
-            s = d["seg"]
-            m = ((s[0] + s[2]) / 2, (s[1] + s[3]) / 2)
-            if any(math.dist(m, q) < 0.3 for q in seen):
-                continue
-            seen.append(m)
-            w = math.hypot(s[2] - s[0], s[3] - s[1])
-            if w < 0.5:
-                continue
-            w = round(w * 1000 / 50.0) * 50
-            t = str(d.get("type") or "")
-            kind = ("门洞" if ("洞" in t or "敞开" in t) else "卷帘门" if "卷" in t else "快速卷帘门" if "快速" in t else "推拉门" if "推拉" in t
-                    else "双扇平开门" if ("双" in t or w >= 1200) else "单扇平开门")
-            seg = LineString([(s[0], s[1]), (s[2], s[3])])
-            room = d.get("room") or ""
-            fire = ("甲级" if "甲级" in t or room in fire_rooms else "乙级" if "乙级" in t or room == "楼梯间" or any(p.intersects(seg) for p in stairs)
-                    or room in off_rooms else "")
-            if kind in ("门洞", "卷帘门", "快速卷帘门", "推拉门") and fire:
-                fire = ""                                  # 洞口 / 卷帘不按防火门计（楼梯间敞开、推拉门已在消防底图按封闭楼梯间改）
-            add(code_of(kind, w, fire), kind, w, 2100 if kind not in ("卷帘门", "快速卷帘门") else None, fire, key, room,
-                "常闭，带闭门器、顺序器（双扇），向疏散方向开启" if fire else ("疏散门向疏散方向开启" if "疏散" in room or not room else ""))
-        xd = W.get("XDOOR26" if key == "26栋1F" else "XDOOR28" if key == "28栋1F" else "") or []
-        for d in xd:                                       # 外墙新开门
-            q = d["rect"]
-            w = round(max(q[2] - q[0], q[3] - q[1]) * 1000 / 50.0) * 50
-            add(code_of("单扇平开门" if w < 1200 else "双扇平开门", w, ""), "外墙新开平开门", w, round(d.get("h", 2.1) * 1000), "", key, d["name"],
-                "外墙开洞，做过梁，结构复核；向室外开启")
-    out = []
-    for r in rows.values():
-        at = "、".join("%s×%d" % (k, n) for k, n in r["at"].items())
-        out.append([r["code"], r["kind"], "%d×%s" % (r["w"], r["h"] or "现场定"), r["fire"] or "—", str(r["n"]), at, r["note"]])
-    out.sort(key=lambda x: ({"FM甲": 0, "FM乙": 1}.get(x[0][:3], 2), x[0]))
-    return out
+    """12-15 挪到 door_codes.py（墙体图门旁的编号、尺寸和本表用同一份数据）；修了同号并行、货梯门算成平开门、连廊门洞不在表里三处。"""
+    import door_codes
+    return door_codes.schedule_rows()
 
 
 # ============================================================================ 3. 设计说明文字
@@ -195,7 +152,7 @@ def design_notes(sets):
         "GB 50210-2018《建筑装饰装修工程质量验收标准》；GB 50325-2020《民用建筑工程室内环境污染控制标准》；GB 50354-2005《建筑内部装修防火施工及验收规范》；GB 12955-2008《防火门》；GB 16809-2008《防火窗》；"
         "医疗器械生产质量管理规范（2025 年修订）及洁净室（区）检查要点。"]))
     G.append(("三、设计范围和图纸组成", [
-        "本套为建筑（装修）专业：拆除墙体图（建施-04～09）、新建墙体图（建施-10～15）、平面布置图（建施-16～21）、门窗表（建施-03）。",
+        "本套为建筑（装修）专业：拆除墙体图（建施-04～09）、新建墙体图（建施-10～15）、平面布置图（建施-16～21）、门窗表（建施-03）、各层高度控制表（建施-22）。",
         "地面铺装、天花、灯具、开关插座、空调、弱电见装修公司施工图；给排水、电气、暖通（含洁净空调）、消防（喷淋、消火栓、防排烟、火灾报警、应急照明）由相应专业设计出图。消防专篇底图见《稔田厂区消防报建底图》XF-00～14（另册）。",
         "尺寸单位为 mm，标高单位为 m；图中坐标、尺寸以实测图为准，施工前现场复核，有出入时及时通知设计单位。图左为北。"]))
     G.append(("四、拆除工程", [
@@ -209,7 +166,9 @@ def design_notes(sets):
         "装配式隔墙：岩棉夹芯板（A 级），可拆装；洁净隔墙：彩钢板岩棉芯（A 级）做到吊顶，不得用聚苯、聚氨酯等可燃芯材，板缝密封；观察窗窗台 1.0 m、窗顶 2.2 m。",
         "墙体材料、做法与装修公司施工图不一致时，以本图墙体位置和本说明做法为准，面层做法按装修公司施工图。"]))
     G.append(("六、门窗工程", [
-        "门窗编号、尺寸、数量见门窗表（建施-03）；门高未注明的为 2100。门窗洞口尺寸以现场为准，制作前复核。",
+        "门窗编号、尺寸、数量见门窗表（建施-03）；每樘门的编号和洞口宽×高标在新建墙体图（建施-10～15）门旁，原有墙上开的门洞、外墙开的洞标在拆除墙体图（建施-04～09）。门窗洞口尺寸以现场为准，制作前复核。",
+        "门洞高度（2026-12-15 施工协调会）：普通门洞预留高 2100，完成面净高 2050；外墙新开的原材料仓进料门 2500；连廊输送线门洞高度见门窗表（DK 行及备注）；卷帘门、快速卷帘门按现场洞口和厂家图。"
+        "疏散门（楼梯间的门、外墙疏散门、房间通向疏散走道的门）完成后净高不应小于 2100（GB 55037-2022），这些门的洞口预留高度由消防设计核定后再砌过梁。",
         "防火门符合 GB 12955-2008，防火窗符合 GB 16809-2008；疏散楼梯间门为乙级防火门，原料暂存间（丙类中间仓库）门为甲级防火门。防火门常闭，带闭门器，双扇的加顺序器；需常开的应与火灾报警联动关闭并反馈信号。",
         "疏散门一律平开、向疏散方向开启，不得用推拉门、卷帘门、转门；人员密集处的疏散门装推杠锁、在火灾时不用钥匙从内侧开启。",
         "玻璃隔断、观察窗用安全玻璃（钢化或夹胶）；洁净区门窗密封，门与地面缝隙按洁净要求处理。"]))
@@ -304,6 +263,8 @@ def front_dxf(sets, sched, notes, path):
     for name, _o, recs in sets:
         for r in recs:
             rows.append((r["no"], r["title"], "A3", "1:160"))
+    import height_table as HT
+    rows.append(("建施-22", HT.TITLE, "A3", "—"))          # 12-15 各层高度控制表，排在最后，前面的图号不动
     cw = [26, 120, 18, 22]
     y = y1 - 28
     xs = [x0 + 30]
@@ -371,7 +332,7 @@ def front_dxf(sets, sched, notes, path):
     xs = [x0]
     for c in cw:
         xs.append(xs[-1] + c)
-    rh = min(6.0, (y1 - 12 - y0) / (len(sched) + 3))
+    rh = min(6.0, (y1 - 12 - y0) / (len(sched) + 5))
     fs = min(2.4, rh * 0.42)
     y = y1 - 10
     for i, row in enumerate([head] + sched):
@@ -384,8 +345,56 @@ def front_dxf(sets, sched, notes, path):
                 hh -= 0.1
             T(v, xs[j] + 1.2, y - rh / 2, hh, TA.MIDDLE_LEFT)
         y -= rh
-    T("注：1. 编号 M = 普通门，FM甲 / FM乙 = 甲级 / 乙级防火门，TLM = 推拉门，JLM = 卷帘门，KSM = 快速卷帘门，DK = 门洞（无门扇）；后四位 = 宽、高（dm）。", x0, y - 5, 2.2)
-    T("    2. 数量按本套平面布置图统计，制作前按现场洞口复核；窗（防火窗、洁净区观察窗）见新建墙体图标注。门的开启方向见平面图。", x0, y - 9, 2.2)
+    T("注：1. 编号 M = 普通门，FM甲 / FM乙 = 甲级 / 乙级防火门，WM = 外墙新开的平开门，TLM = 推拉门，JLM = 卷帘门，KSM = 快速卷帘门，DK = 门洞（无门扇）；后四位 = 宽、高（dm），同号不同宽的加 a / b。", x0, y - 5, 2.2)
+    T("    2. 每樘门的编号和洞口宽×高标在新建墙体图（建施-10～15）门旁。数量按本套平面布置图统计，不含现有货梯门；制作前按现场洞口复核。窗（防火窗、洁净区观察窗）见新建墙体图标注。门的开启方向见平面图。", x0, y - 9, 2.2)
+    T("    3. 门洞高度（2026-12-15 施工协调会）：普通门洞预留高 2100，完成面净高 2050。疏散门（楼梯间的门、外墙疏散门、房间通向疏散走道的门）完成后净高不应小于 2100（GB 55037-2022），", x0, y - 13, 2.2)
+    T("       这些门的洞口预留高度由消防设计核定后再砌过梁。卷帘门、快速卷帘门的高度按现场洞口和厂家图定。", x0, y - 17, 2.2)
+    # 建施-22 各层高度控制表（12-15 施工协调会待办「标注图纸高度」；内容见 height_table.py）
+    doc.layers.add("稔田-待定", color=1, lineweight=18)
+    head, hrows = HT.table()
+    x0, y0, x1, y1 = sheet(4, "建施-22", HT.TITLE)
+    T(HT.TITLE, (x0 + x1) / 2, y1 - 3, 5.0, TA.MIDDLE_CENTER)
+    cw = [27] + [47] * 6 + [66]
+    sc_ = (x1 - x0) / sum(cw)
+    xs = [x0]
+    for c in cw:
+        xs.append(xs[-1] + c * sc_)
+    top, bot, pad = y1 - 10, y0 + 11, 1.0
+
+    def hlayout(fh):
+        out = []
+        for nm, cells, src in [(head[0], head[1:7], head[7])] + hrows:
+            cs, i = [(0, 0, nm)], 0
+            while i < 6:                                   # 相邻几层内容一样的并成一格
+                j = i
+                while j + 1 < 6 and cells[j + 1] == cells[i]:
+                    j += 1
+                cs.append((1 + i, 1 + j, cells[i]))
+                i = j + 1
+            cs.append((7, 7, src))
+            wr = [(a, b, wrap_tok(t, fh, xs[b + 1] - xs[a] - 2 * pad)) for a, b, t in cs]
+            out.append((wr, max(len(w) for _a, _b, w in wr) * fh * 1.5 + 2 * pad))
+        return out
+    fh = 2.3
+    while True:
+        lay = hlayout(fh)
+        if sum(rh for _w, rh in lay) <= top - bot or fh <= 1.5:
+            break
+        fh -= 0.05
+    if sum(rh for _w, rh in lay) > top - bot:
+        say("  ！高度控制表一张放不下（字号已到 %.2f mm）" % fh)
+    y = top
+    for ri, (wr, rh) in enumerate(lay):
+        for a, b, lines in wr:
+            R(xs[a], y - rh, xs[b + 1], y)
+            red = ri > 0 and 0 < a < 7 and HT.TBD in "".join(lines)      # 待定的格子用红字
+            for k, ln in enumerate(lines):
+                t = msp.add_text(ln, height=fh * (1.08 if ri == 0 or a == 0 else 1.0), dxfattribs=dict(layer="稔田-待定" if red else "稔田-说明", style="RT_HEI", width=0.8))
+                t.set_placement((xs[a] + pad, y - pad - fh * 1.25 - k * fh * 1.5), align=TA.BOTTOM_LEFT)
+        y -= rh
+    for k, ln in enumerate(HT.NOTES):
+        T(ln, x0, y - 4.5 - k * 3.6, 2.1)
+    say("  高度控制表：%d 行，字高 %.2f mm，%s %d 格" % (len(hrows), fh, HT.TBD, sum(HT.TBD in c for _n, cells, _s in hrows for c in cells)))
     import dxf_view
     dxf_view.fit_view(doc)                                 # 12-08 打开即显示全图
     doc.saveas(path + ".tmp")
