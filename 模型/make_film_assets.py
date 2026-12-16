@@ -2,7 +2,8 @@
 """影片页（网页/film/index.html）的素材：实拍照片、图纸预览、渲染图压成网页用的 jpg，实拍视频剪一小段，26栋1F 的 DXF 拆成线段 json。
 
 运行：python -X utf8 模型/make_film_assets.py
-输出：网页/film/img/*.jpg、网页/film/img/site.mp4（要装 ffmpeg；没有就跳过，影片页那一幕改放照片）、网页/film/cad26.json
+输出：网页/film/img/*.jpg、网页/film/img/site.mp4（要装 ffmpeg；没有就跳过，影片页那一幕改放照片）、网页/film/cad26.json、
+      网页/film/3d/index.html + tour.json（从 网页/ 下版本号最大的 稔田厂区_整厂三维漫游V*.zip 取出；没有这个包时影片退回 ../_test_campus.html）
 换了图纸或照片后重跑一次即可；影片页不用改。
 
 cad26.json 的坐标：以原建筑墙柱的外包矩形左下角为原点，x 向右、y 向上，单位 mm（取整）。
@@ -11,8 +12,11 @@ cad26.json 的坐标：以原建筑墙柱的外包矩形左下角为原点，x �
 """
 import json
 import math
+import json
 import os
+import re
 import shutil
+import zipfile
 import subprocess
 import sys
 
@@ -87,6 +91,38 @@ def make_video():
     args += ['-filter_complex', fc, '-map', '[v]', '-an', '-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-movflags', '+faststart', out]
     subprocess.run(args, check=True)
     print(f'  site.mp4           {os.path.getsize(out) / 1e6:.1f} MB，{sum(d for _, d in CLIPS):.1f} s')
+
+
+# ---------------------------------------------------------------- 三维漫游
+# 12-16 整厂三维漫游升级到 V6（node 网页/campus-src/buildTourV5.mts --v6 出的单文件包）：影片的三维各幕改用它。
+# 包里只有一个 index.html（模型、图片都嵌在里面），带 window.__c 调试入口；地址加 ?film=1 时不进镜头模式，和 稔田厂区三维.html 一样跑演示。
+def make_tour():
+    web = os.path.join(ROOT, '网页')
+    found = []
+    for n in os.listdir(web):
+        m = re.fullmatch(r'稔田厂区_整厂三维漫游(?:V(\d+))?\.zip', n)   # 12-16 起不带版本号的那份算最新
+        if m:
+            found.append((int(m.group(1) or 10**6), n))
+    if not found:
+        # 12-16 三维网页只留一份，单文件包不再常备：要更新影片的三维，先 node 网页/campus-src/buildTourV5.mts --zip 网页/稔田厂区_整厂三维漫游.zip
+        print('  网页/ 下没有 稔田厂区_整厂三维漫游V*.zip，跳过（影片沿用 film/3d/ 里现有的一份，没有时用 ../稔田厂区三维.html）')
+        return
+    ver, name = max(found)
+    out = os.path.join(OUT, '3d')
+    os.makedirs(out, exist_ok=True)
+    with zipfile.ZipFile(os.path.join(web, name)) as z:
+        data = z.read('index.html')
+    if b'.__c={' not in data:
+        print(f'  {name} 里的页面没有 window.__c 调试入口，影片摆不了镜头：跳过')
+        return
+    with open(os.path.join(out, 'index.html'), 'wb') as f:
+        f.write(data)
+    st = os.stat(os.path.join(web, name))
+    import datetime
+    info = dict(version=f'V{ver}' if ver < 10**6 else '', src=name, mtime=datetime.datetime.fromtimestamp(st.st_mtime).strftime('%Y-%m-%d %H:%M'), bytes=len(data))
+    with open(os.path.join(out, 'tour.json'), 'w', encoding='utf-8') as f:
+        json.dump(info, f, ensure_ascii=False)
+    print(f"  3d/index.html      {name}（{info['mtime']}），{len(data) / 1e6:.0f} MB")
 
 
 # ---------------------------------------------------------------- DXF → 线段
@@ -225,6 +261,8 @@ if __name__ == '__main__':
     make_pics()
     print('视频：')
     make_video()
+    print('三维漫游：')
+    make_tour()
     print('CAD：')
     make_cad()
     sys.exit(0)

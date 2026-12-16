@@ -18,13 +18,13 @@
 
 | 页面 | 内容 | 源码 |
 |---|---|---|
-| `网页/稔田厂区三维.html` | 厂区三维总览（首页） | `网页/campus-src/` |
+| `网页/稔田厂区三维.html` | 厂区三维（首页）。只有这一份，不再分 V5 / V6 和总览版：外景、各层室内、漫游镜头、设备图鉴都在里面；模型和渲染图在 `网页/data/`，要经 HTTP 打开（见下），不能双击。生成物，只留在本地 | `网页/campus-src/` |
 | `网页/楼上各层/index.html` | 26 栋、28 栋楼上各层 | `模型/build_floors_upper.py`、`模型/export_floors_upper_web.py` |
 | `网页/26栋注塑车间/index.html` | 26 栋首层注塑车间 | `模型/build_injection_26.py`、`模型/export_injection_26_web.py` |
 | `网页/无人仓储演示.html` | 无人仓储运行演示 | `网页/demo-src/` |
 | `网页/稔田厂区翻新.html` | 外墙翻新方案对比（与 `index.html` 相同） | `模型/build_campus.py`、`模型/export_web.py` |
 | `网页/稔田生产布局.html` | 生产布局（与 `生产布局v2.html` 相同） | `模型/factory_layout_v2.py`、`模型/export_layout_page_v2.py` |
-| `网页/film/index.html` | 录屏用的自动播放影片（约 3 分 10 秒）：对话 → 现场实拍 → 消防图 → 实地扫描测绘成 CAD → 图纸设计调整 → 三维工厂 → 仓储 / 注塑（含中排行车换模）/ 配送 | 页面本身；素材由 `模型/make_film_assets.py` 生成 |
+| `网页/film/index.html` | 录屏用的自动播放影片（约 3 分 10 秒）：对话 → 现场实拍 → 消防图 → 实地扫描测绘成 CAD → 图纸设计调整 → 三维工厂 → 仓储 / 注塑（含中排行车换模）/ 配送 | 页面本身；素材由 `模型/make_film_assets.py` 生成，三维部分嵌的是 `网页/film/3d/` 里的一份单文件三维页（摆镜头用；要更新，先 `node 网页/campus-src/buildTourV5.mts --zip 网页/稔田厂区_整厂三维漫游.zip`，再运行 `make_film_assets.py`） |
 
 本地预览：
 
@@ -36,11 +36,11 @@ node 网页/serve_preview.mjs
 
 ## 重新生成
 
-- 厂区三维页：`python 模型/make_campus_data.py && node 网页/campus-src/build.mjs`。打包用 `无人仓储系统/web/node_modules` 里的 esbuild 和 three，第一次先在 `无人仓储系统/web` 里执行 `npm install`。
+- 厂区三维页：`python 模型/make_campus_data.py && node 网页/campus-src/build.mjs`，写出 `网页/稔田厂区三维.html` 和 `网页/data/`。读工作区里的源码，楼上 2F / 3F 用 `网页/楼上各层/model/` 的现行模型，所以楼上改完要先在 Blender 里重新导出。外景和设备模型、渲染图取自本地素材包 `网页/campus-src/三维素材.zip`（不提交，别删）。打包用 `无人仓储系统/web/node_modules` 里的 esbuild 和 three，第一次先在 `无人仓储系统/web` 里执行 `npm install`。12-16 以前的 V5 / V6 和旧总览页在 `网页/_旧版本/`。
 - 无人仓储演示页：`node 网页/demo-src/build.mjs`。
 - 建模脚本在 Blender 里运行，生成的 `.blend` 不提交。
 - 图纸脚本用 `python -X utf8 模型/<脚本>.py` 运行，用法写在每个脚本开头。
-- `_preview*.html` 是构建脚本写出的本地预览页，不提交；`campus-src/make_static_site.mjs` 以它们为输入，运行前先构建一次。
+- `_preview*.html` 是构建脚本写出的本地预览页，不提交。`campus-src/make_static_site.mjs` 打静态站：首页取 `稔田厂区三维.html` 和 `data/`，楼上各层取 `楼上各层/_preview.html`，运行前先构建一次。
 
 ## 本机 DLP 透明加密
 

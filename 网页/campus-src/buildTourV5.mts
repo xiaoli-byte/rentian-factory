@@ -1,14 +1,16 @@
 /**
  * node 网页/campus-src/buildTourV5.mts
- * Read the project's checked-in floor plans, dynamic modules and template.
- * 运行环境：Node 24、Python 3.11。首次运行先在 无人仓储系统/web 中执行 npm ci。
- * 可用 --assets <V5离线包路径> 复用本人本地的图像与模型。此路径无需 Blender 和 Pillow。
- * 例如 node 网页/campus-src/buildTourV5.mts --assets ~/Downloads/稔田厂区_整厂三维漫游V5.zip
- * 也可从原工程构建：准备 V4 的两份 ZIP、纪录片版 9 个 GLB 及 Pillow。
+ * 12-16 用户定：三维网页只留一份，不再分 V5 / V6。默认直接写出 网页/稔田厂区三维.html（最新漫游，含原 V6 的建筑细节和摄影布光），
+ * 模型和渲染图写到 网页/data/，经 HTTP 打开（node 网页/serve_preview.mjs），不能双击。
+ * 默认读工作区里的源码（改了不用先提交）；加 --head 改读当前 Git 提交。
+ * 模型和渲染图默认取 网页/campus-src/三维素材.zip（原 V5 离线包），也可用 --assets <离线包> 指定。此路径无需 Blender 和 Pillow。
+ * 也可从原工程构建：准备 V4 的两份 ZIP、纪录片版 9 个 GLB 及 Pillow（没有素材包时自动走这条路）。
  * 楼层明细由 exportTourV5.mts 从本地 V4 Blender 工程提取。
- * CAMPUS_OUTPUT 可以覆盖输出路径。按仓库约定，实拍、效果图及含这些素材的成品仅在本地使用。
- * 校验：node 网页/campus-src/checkTourV5.mts <输出文件>
- * The deliverable is a single-page ZIP. It needs no HTTP or CDN to run.
+ * 其他输出：--zip <文件> 出单文件离线包（影片页、发给别人用）；--split <新目录> 出到别的目录（页面叫 index.html）。
+ * --v61 另加注塑东墙观察窗方案，只用于方案比较，别覆盖首页：配 --split 或 --zip 用。
+ * 运行环境：Node 24、Python 3.11。首次运行先在 无人仓储系统/web 中执行 npm ci。
+ * 按仓库约定，实拍、效果图及含这些素材的成品仅在本地使用。
+ * 校验：node 网页/campus-src/checkTourV5.mts <单文件包>
  */
 import { readFileSync, existsSync, statSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -19,14 +21,23 @@ import { createHash } from 'node:crypto';
 import { patchWarehouse } from '../../无人仓储系统/web/src/twin/warehousePatch.mts';
 
 const root = path.resolve(import.meta.dirname, '../..');
-const argIndex=process.argv.indexOf('--assets');
-if(argIndex!==-1&&!process.argv[argIndex+1]) throw Error('--assets 需要 V5 离线包路径');
-const assetInput=argIndex===-1?'':path.resolve(process.argv[argIndex+1]);
-// 12-15 --split <目录>：不出单文件 ZIP，改出可放到网站的目录——index.html 只含页面和程序（约 1.3 MB），
-// 模型、渲染图写到 data/、img/，用到哪个再下载（首屏只取一套外立面模型）。要经 HTTP 打开，不能双击。
-const splitIndex=process.argv.indexOf('--split');
-if(splitIndex!==-1&&!process.argv[splitIndex+1]) throw Error('--split 需要输出目录');
-const splitDir=splitIndex===-1?'':path.resolve(process.argv[splitIndex+1]);
+const argPath=(name:string)=>{
+  const i=process.argv.indexOf(name);
+  if(i===-1)return '';
+  if(!process.argv[i+1]||process.argv[i+1].startsWith('--'))throw Error(name+' 需要路径');
+  return path.resolve(process.argv[i+1]);
+};
+const ASSETS_DEFAULT=path.join(root,'网页/campus-src/三维素材.zip');
+const assetInput=argPath('--assets')||(existsSync(ASSETS_DEFAULT)?ASSETS_DEFAULT:'');
+const fromHead=process.argv.includes('--head');
+// --zip（或环境变量 CAMPUS_OUTPUT）：单文件离线包。否则拆分：页面只含程序（约 1.4 MB），模型、渲染图写到 data/，用到哪个再下载。
+// 设置 CAMPUS_SITE_ZIP 时拆分结果直接写进部署压缩包，--split 给出临时资源目录。
+const zipOut=argPath('--zip')||(process.env.CAMPUS_OUTPUT?path.resolve(process.env.CAMPUS_OUTPUT):'');
+const PAGE_DIR=path.join(root,'网页');
+const splitDir=zipOut?'':(argPath('--split')||PAGE_DIR);
+const inPlace=splitDir===PAGE_DIR;
+const PAGE_NAME=inPlace?'稔田厂区三维.html':'index.html';
+if(inPlace&&process.argv.includes('--v61'))throw Error('--v61 是方案比较，请配 --split <新目录> 或 --zip <文件>，别覆盖首页');
 const assetFile=(id:string)=>'data/'+id.replace(/[^\w.-]/g,'-')+(/^v5-pic/.test(id)?'.jpg':'.bin');
 const fromRoot = (...parts: string[]) => path.join(root,...parts);
 const require = createRequire(fromRoot('无人仓储系统/web/package.json'));
@@ -71,16 +82,23 @@ function three(name:string) {
 const git=(args:string[],input?:string)=>execFileSync('git',args,{cwd:root,input,maxBuffer:140*1024*1024});
 const relDirs=['网页/campus-src','网页/demo-src','无人仓储系统/server/src','无人仓储系统/web/src/twin','网页/img','网页/layout2'];
 
-const files=git(['ls-tree','-r','--name-only','-z','HEAD','--',...relDirs]).toString('utf8').split('\0')
-  .filter(f=>/\.(tsx?|json|jpg|html)$/.test(f) && (!f.startsWith('网页/layout2/') || f.endsWith('aerial-both.jpg')));
-const stream=git(['cat-file','--batch'],files.map(f=>'HEAD:'+f+'\n').join(''));
+const wanted=(f:string)=>/\.(tsx?|json|jpg|html)$/.test(f) && (!f.startsWith('网页/layout2/') || f.endsWith('aerial-both.jpg'));
 const content=new Map<string,Buffer>();
-let offset=0;
-for(const file of files){
-  const i=stream.indexOf(10,offset),size=Number(stream.toString('utf8',offset,i).split(' ')[2]);
-  if(!Number.isSafeInteger(size)) throw new Error(file);
-  content.set(file,stream.subarray(i+1,i+1+size));
-  offset=i+size+2;
+if(fromHead){
+  const files=git(['ls-tree','-r','--name-only','-z','HEAD','--',...relDirs]).toString('utf8').split('\0').filter(wanted);
+  const stream=git(['cat-file','--batch'],files.map(f=>'HEAD:'+f+'\n').join(''));
+  let offset=0;
+  for(const file of files){
+    const i=stream.indexOf(10,offset),size=Number(stream.toString('utf8',offset,i).split(' ')[2]);
+    if(!Number.isSafeInteger(size)) throw new Error(file);
+    content.set(file,stream.subarray(i+1,i+1+size));
+    offset=i+size+2;
+  }
+}else{
+  // 12-16 默认读工作区（已跟踪的和新加未忽略的文件），改了布局不用先提交就能看到。node 在 DLP 白名单里，读到的是明文。
+  const files=git(['ls-files','-z','--cached','--others','--exclude-standard','--',...relDirs]).toString('utf8').split('\0')
+    .filter(f=>f&&wanted(f)&&existsSync(fromRoot(f)));
+  for(const file of files)content.set(file,readFileSync(fromRoot(file)));
 }
 for(const file of ['网页/campus-src/industrialDetails.tsx','网页/campus-src/exteriorDetails.tsx',
   '网页/campus-src/documentary.tsx','无人仓储系统/web/src/twin/warehouseDetails.tsx']) {
@@ -218,6 +236,13 @@ if(splitDir){
  const shell=get(base+'tourShellV5.tsx').toString('utf8');
  if(shell.includes("extract('pic'")||shell.includes('=>extract(k)'))throw Error('split: tourShellV5 anchors');
 }
+// 12-16 不再分版本：原 V6 的建筑细节和摄影布光总是打进去（--v6 不用再加）。--v61 另加观察窗方案。
+const v61=process.argv.includes('--v61');
+{
+  const {upgrade,addObservationStudy}=await import('./tourUpgradeV6.mts');
+  upgrade({base,doc,content,patch,inject});
+  if(v61)addObservationStudy({base,doc,content,patch,inject});
+}
 content.set(base+'campus.ts',Buffer.from(main));
 
 const {outputFiles}=await esbuild.build({
@@ -305,31 +330,63 @@ compact('caps',json.dumps(caps).encode())
 embed+=execFileSync('python',['-X','utf8','-c',pack],{cwd:root,maxBuffer:150000000}).toString('utf8');
 
 }
+// 12-16 楼上 2F / 3F 换成 楼上各层 的现行模型（布局一改 build_floors_upper 就重导），不用素材包里 12-14 的纪录片版 PBR 快照，
+// 否则三维页会落后于楼上各层的修改（同 buildDocumentary.mts --draft 的做法）。加 --pbr-floors 保留素材包里的快照。
+if(!process.argv.includes('--pbr-floors'))for(const k of ['26-2F','26-3F','28-2F','28-3F']){
+  const raw=readFileSync(fromRoot('网页/楼上各层/model/'+k+'.glb'));
+  if(raw.toString('ascii',0,4)!=='glTF'||raw.readUInt32LE(8)!==raw.length)throw Error('Bad GLB 楼上各层 '+k);
+  const id='floors/'+k+'.json';
+  const block=new RegExp('<script type="application/octet-stream" id="'+id.replace(/[./-]/g,'\\$&')+'">[^<]*</script>\\n');
+  if(!block.test(embed))throw Error('素材里没有 '+id);
+  embed=embed.replace(block,()=>bin(id,gzipSync(raw,{level:6}).toString('base64')));
+}
 if(splitDir){
-  rmSync(splitDir,{recursive:true,force:true});
+  // 默认写进 网页/ 本身：data/ 每次清掉重写；外景图 img/、layout2/ 本来就在 网页/ 里，内容相同的不重写。
+  // 指定 --split 时要求全新目录，保留既有部署文件。
+  if(inPlace)rmSync(path.join(splitDir,'data'),{recursive:true,force:true});
+  else if(existsSync(splitDir))throw Error('--split 请指定全新目录，保留既有部署文件');
   let count=0,bytes=0;
   for(const m of embed.matchAll(/<script type="application\/octet-stream" id="([^"]+)">([^<]*)<\/script>/g)){
     const isPicture=m[2].startsWith('data:image/jpeg;base64,');
     const file=path.join(splitDir,isPicture?m[1]:assetFile(m[1]));      // 外景图保持 img/xx.jpg 原路径
     const data=Buffer.from(isPicture?m[2].slice(23):m[2],'base64');
-    mkdirSync(path.dirname(file),{recursive:true});writeFileSync(file,data);count++;bytes+=data.length;
+    count++;
+    if(existsSync(file)&&readFileSync(file).equals(data))continue;
+    mkdirSync(path.dirname(file),{recursive:true});writeFileSync(file,data);bytes+=data.length;
   }
   if(count<60)throw Error('split: 只拆出 '+count+' 个资源');
   console.log('SPLIT',count,'files',(bytes/1048576).toFixed(1),'MB');
   embed='';
 }
-const title='<title>稔田厂区 · 三维漫游 V5 | Rentian</title>';
+const title='<title>稔田厂区三维'+(v61?' · 观察窗方案':'')+'</title>';
 const tpl=get(base+'campus.template.html').toString('utf8').replace(/<title>.*?<\/title>/,title).replace(/<link [^>]*>/g,'')
   .replace(/<script type="importmap">[\s\S]*?<\/script>/,'')
   .replace(/(<button data-v="s1"[^]*?<\/button>)/,'$1'+['2','3'].map((n,i)=>'<button data-v="s'+n+'" aria-pressed="false"><span lang="zh">方案'+'二三'[i]+'</span><span lang="en">Option '+n+'</span></button>').join(''))
   .replace('<script type="module">/*__BUNDLE__*/</script>',()=>embed+'<script>'+script+'</script>');
 const html='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'+tpl.replace('</style>','</style></head><body>')+'<!--\n'+three('LICENSE')+'\n--></body></html>';
 if(splitDir){
-  writeFileSync(path.join(splitDir,'index.html'),html);
-  console.log('HTML',Buffer.byteLength(html),path.join(splitDir,'index.html'));
+  if(process.env.CAMPUS_SITE_ZIP){
+    const archive=path.resolve(process.env.CAMPUS_SITE_ZIP);
+    if(existsSync(archive))throw Error('部署包已存在，请另选文件名');
+    const packSite=`from pathlib import Path
+import sys,zipfile
+site=Path(sys.argv[1])
+with zipfile.ZipFile(sys.argv[2],'x',compression=zipfile.ZIP_DEFLATED,compresslevel=4) as z:
+ z.writestr('index.html',sys.stdin.buffer.read())
+ for folder in ['data','img','layout2']:
+  for item in sorted((site/folder).glob('*')):
+   if item.is_file(): z.write(item,item.relative_to(site).as_posix())
+with zipfile.ZipFile(sys.argv[2]) as z: assert z.testzip() is None and len(z.namelist())>60
+`;
+    execFileSync('python',['-c',packSite,splitDir,archive],{input:Buffer.from(html)});
+    console.log('ZIP',archive);
+  }else{
+    writeFileSync(path.join(splitDir,PAGE_NAME),html);
+    console.log('HTML',Buffer.byteLength(html),path.join(splitDir,PAGE_NAME));
+  }
   process.exit(0);
 }
-const out=process.env.CAMPUS_OUTPUT || fromRoot('网页/稔田厂区_整厂三维漫游V5.zip');
+const out=zipOut;
 if(assetInput && path.resolve(out)===assetInput)throw Error('请用 CAMPUS_OUTPUT 指定与本地素材包不同的输出路径');
 const zip=`import sys,zipfile,io,os
 html=sys.stdin.buffer.read()

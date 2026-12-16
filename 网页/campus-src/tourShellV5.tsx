@@ -238,6 +238,7 @@ const css=`
 #cinema .doc-head{left:2.6vw;gap:10px;top:25px}
 #cinema .doc-head strong{font-size:20px;letter-spacing:.06em}
 #cinema #doc-level{border:1px solid #fff5;background:#11293185;border-radius:6px;padding:3px 6px;font:600 11px ui-monospace,monospace;letter-spacing:.1em}
+#cinema #doc-level:empty{display:none}
 .badge5{display:flex;align-items:center;justify-content:center;color:var(--five-accent)}
 .badge5 svg{width:26px;height:26px}
 #cinema .doc-tools{top:19px;right:2.6vw;align-items:stretch}

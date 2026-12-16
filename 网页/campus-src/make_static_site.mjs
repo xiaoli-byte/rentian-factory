@@ -24,11 +24,13 @@ function page(file, vendor, title) {
   return s;
 }
 
-// 首页：厂区三维（用本地预览版，它带 doctype 外壳）
-put('index.html', page(path.join(WEB, '_preview_campus.html'), './vendor/three/', 'Rentian site · 3D'));
-for (const f of fs.readdirSync(path.join(WEB, 'floors'))) if (f.endsWith('.json')) cp(path.join(WEB, 'floors', f), 'floors/' + f);
-for (const f of ['asis.json', 'eco.json', 's1.json']) cp(path.join(WEB, 'model', f), 'model/' + f);
-const html = fs.readFileSync(path.join(OUT, 'index.html'), 'utf8');
+// 首页：厂区三维。12-16 起只有一份：稔田厂区三维.html（三维漫游，three 已打进页面）+ data/（模型、渲染图，按需下载）。
+// 先运行 node 网页/campus-src/build.mjs。注意 data/ 里有渲染图，按仓库约定只放在自己的服务器上。
+const home = fs.readFileSync(path.join(WEB, '稔田厂区三维.html'), 'utf8');
+if (/googleapis|gstatic|jsdelivr/.test(home)) throw new Error('稔田厂区三维.html 还有外部地址');
+put('index.html', home);
+for (const f of fs.readdirSync(path.join(WEB, 'data'))) cp(path.join(WEB, 'data', f), 'data/' + f);
+const html = home;
 for (const m of new Set(html.match(/img\/[a-z0-9-]+\.jpg/g))) cp(path.join(WEB, m), m);
 for (const f of ['aerial-both.jpg']) cp(path.join(WEB, 'layout2', f), 'layout2/' + f);
 

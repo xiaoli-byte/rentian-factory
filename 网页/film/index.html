@@ -8,10 +8,11 @@
   录屏用的自动播放影片页。打开方式：node 网页/serve_preview.mjs，然后浏览器开 http://localhost:8775/film/
   画面固定按 1920 × 1080 排版，整体缩放到窗口大小；全屏（F11）后按空格开始，录屏软件录整个屏幕即可。
   顺序（12-11 按实际经过改）：片头 → 对话 → 现场实拍 → 消防图 → 实地扫描测绘成 CAD → 图纸设计调整 → 生成三维工厂 → 智能仓储 → 注塑自动化（含中排行车换模）→ 产线配送 → 片尾。
-  三维部分是嵌进来的 ../_test_campus.html（构建脚本写出的本地测试页，带 window.__c，影片用它摆镜头）；没有它时退回 ../稔田厂区三维.html，镜头用页面自己的。
+  三维部分是嵌进来的整厂三维漫游 V6（3d/index.html，由 模型/make_film_assets.py 从 网页/稔田厂区_整厂三维漫游V*.zip 取出，带 window.__c，影片用它摆镜头）；
+  没有它时退回 ../_test_campus.html（三维页构建脚本写出的本地测试页），再没有就用 ../稔田厂区三维.html，镜头用页面自己的。
   素材（img/*.jpg、cad26.json）由 模型/make_film_assets.py 生成。
   文案、对话内容、时长都在下面脚本开头的 CFG 里改。
-  地址参数：?auto=1 不等空格直接播；?from=3 从第 3 幕（现场实拍）开始；?speed=2 两倍速（调试用）。
+  地址参数：?auto=1 不等空格直接播；?from=3 从第 3 幕（现场实拍）开始；?speed=2 两倍速（调试用）；?tour=0 不用 V6，改用三维页测试版（机器带不动 V6 时用）。
 -->
 <style>
 :root {
@@ -238,7 +239,7 @@ body { font-family: var(--f-zh); color: var(--ink); -webkit-font-smoothing: anti
 
   <section class="L" id="L-3d">
     <div id="win">
-      <div class="bar"><i></i><i></i><i></i><div class="url">localhost:8775 /&nbsp;<b>稔田厂区三维.html</b></div></div>
+      <div class="bar"><i></i><i></i><i></i><div class="url" id="url">localhost:8775 /&nbsp;<b>稔田厂区三维.html</b></div></div>
       <div class="view"><iframe id="campus" title="稔田厂区三维" tabindex="-1"></iframe></div>
     </div>
     <div id="tag"><div class="dot"></div><div class="tx" id="tag-tx"></div></div>
@@ -303,11 +304,11 @@ const CFG = {
     ['16', '台', '注塑机（26 栋一层）'],              // 三维页左栏 26栋 1F
     ['3,924', '个', '料箱箱位（28 栋一层）'],          // 三维页左栏 28栋 1F
     ['11', '台', '机器人：AMR 4 · 料箱 6 · 叉车 1'],   // 仓储仿真 snapshot().robots
-    ['79', '个', '建模、出图、导出脚本（模型/）'],      // 模型/ 下的 .py .mjs .cjs
+    ['97', '个', '建模、出图、导出脚本（模型/）'],      // 模型/ 下的 .py .mjs .cjs .mts（12-16 数的）
   ],
   endSub: '稔田厂区 · 和 Claude 一起搭出来',
-  // 三维页：先试带调试入口的本地测试页，没有就用发布页
-  campus: ['../_test_campus.html#zh', '../稔田厂区三维.html#zh'],
+  // 三维页：先用整厂三维漫游 V6（?film=1：不进镜头模式，跑演示），没有就用三维页的本地测试页，再没有用发布页
+  campus: ['3d/index.html?film=1', '../_test_campus.html#zh', '../稔田厂区三维.html#zh'],
 };
 
 // ════════════════════════════════════════════════════════════════ 小工具
@@ -519,18 +520,23 @@ html.film-clean #demoFlow, html.film-clean #demoHud, html.film-clean #north, htm
 html.film-big .lab { font-size: 13px; }`;
 const D3 = (() => {
   const fr = $('#campus');
-  let doc = null, C = null, state = 'loading', go, asleep = false, wake = () => {}, focus0 = null;
+  let doc = null, C = null, state = 'loading', go, asleep = false, wake = () => {}, focus0 = null, used = '', tour = null;
   const held = [];
   const ready = new Promise((r) => { go = r; });
   const q = (s) => (doc ? doc.querySelector(s) : null);
   const pressed = (b) => b && b.getAttribute('aria-pressed') === 'true';
   async function load() {
     for (const src of CFG.campus) {
+      if (src.startsWith('3d/') && QS.get('tour') === '0') continue;
+      if (src.startsWith('3d/')) {                     // V6 包没取出来（3d/ 不在）就不试：404 页也会触发 onload
+        try { const r = await fetch('3d/tour.json', { cache: 'no-store' }); if (!r.ok) continue; tour = await r.json(); } catch { continue; }
+      }
       const ok = await new Promise((res) => {
         fr.onload = () => { try { res(!!fr.contentDocument.querySelector('#app')); } catch { res(false); } };
         fr.src = src;
       });
-      if (ok) { doc = fr.contentDocument; break; }
+      if (ok) { doc = fr.contentDocument; used = src; break; }
+      tour = null;
     }
     if (!doc) { state = 'fail'; gateStatus(); return; }
     doc.documentElement.dataset.theme = 'light';
@@ -539,7 +545,8 @@ const D3 = (() => {
     w.requestAnimationFrame = (cb) => { if (asleep) { held.push(cb); return 0; } return raf(cb); };
     wake = () => held.splice(0).forEach((cb) => raf(cb));
     const st = doc.createElement('style'); st.textContent = CLEAN_CSS; doc.head.appendChild(st);
-    for (let i = 0; i < 900; i++) {                   // 等模型载完、演示模式起来（页面默认自己进演示）
+    $('#url').innerHTML = tour ? `稔田厂区 /&nbsp;<b>整厂三维漫游 ${tour.version}</b>` : `localhost:8775 /&nbsp;<b>${used.includes('_test') ? '稔田厂区三维.html' : used.replace(/^\.\.\//, '').replace(/[#?].*$/, '')}</b>`;
+    for (let i = 0; i < 1800; i++) {                  // 等模型载完、演示模式起来（页面默认自己进演示；V6 约 15 s）
       const l = q('#loading');
       if (l && l.hidden && pressed(q('#demoSeg button'))) break;
       await sleep(100);
@@ -552,7 +559,7 @@ const D3 = (() => {
     state = 'ready'; gateStatus(); go();
   }
   return {
-    load, ready, q, get C() { return C; }, get state() { return state; }, get fr() { return fr; },
+    load, ready, q, get C() { return C; }, get state() { return state; }, get fr() { return fr; }, get tour() { return tour; }, get used() { return used; },
     pick(grp, v) { const b = q(`#${grp} [data-v="${v}"]`); if (b && !pressed(b)) b.click(); },
     show(key, want) { const b = q(`#shows [data-v="${key}"]`); if (b && pressed(b) !== want) b.click(); },
     demo(want) { const b = q('#demoSeg button'); if (b && pressed(b) !== want) b.click(); },
@@ -906,7 +913,7 @@ async function sc3d(W) {
   camTo(BIRDALL, 3.4, { omega: 0.02 });
   await W(1500);
   D3.pick('floors', 'all'); D3.pick('blds', 'both');
-  cap('两栋厂房 · 六层 · 一条连廊');
+  cap('两栋厂房 · 六层 · 一条连廊', D3.tour ? `整厂三维漫游 ${D3.tour.version}：设备、建筑细节、布光逐项细化` : '');
   await W(4200);
   // 缩进一个浏览器窗口：露出页面自己的界面，假鼠标点几下
   cap('做成网页：浏览器打开就能看、能点、能进去走');
@@ -1106,7 +1113,7 @@ requestAnimationFrame(loop);
 function gateStatus() {
   const el = $('#gate-st');
   el.classList.toggle('ok', D3.state === 'ready');
-  el.textContent = D3.state === 'ready' ? `三维场景：已就绪${D3.C ? '' : '（没找到 _test_campus.html，三维部分用页面自带的镜头）'}`
+  el.textContent = D3.state === 'ready' ? `三维场景：已就绪 · ${D3.tour ? '整厂三维漫游 ' + D3.tour.version + '（' + D3.tour.mtime + '）' : D3.used.includes('_test') ? '三维页测试版（没找到 V6 包，先运行 python -X utf8 模型/make_film_assets.py）' : '三维页发布版（三维部分用页面自带的镜头）'}`
     : D3.state === 'fail' ? '三维场景：没载入成功。先运行 node 网页/serve_preview.mjs，再从 http://localhost:8775/film/ 打开本页' : '三维场景：载入中…（载入完再开始，三维部分才不会卡）';
 }
 addEventListener('keydown', (e) => {
