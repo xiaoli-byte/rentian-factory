@@ -654,7 +654,8 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
     洗手间 / 楼梯 / 电梯这些核心筒里的隔板不标。尺寸放在墙两侧压字、压墙、压别的尺寸少的地方（离墙 0.45 m，挤就挪到 1.25 / 1.95 m）。"""
     s_ = fd["shell"]
     Wd, Dp, ts = s_["W"], s_["D"], s_.get("t", 0.2)
-    battery = next((r["rects"][0] for r in fd["rooms"] if key == "28栋1F" and r["name"] == "电池仓"), None)
+    bay = next((r["rects"] for r in fd["rooms"] if key == "28栋1F" and r["name"] == "电池仓"), [])
+    battery = bay[0] if len(bay) == 2 else None
     cores = unary_union([sbox(*q).buffer(-0.03) for q in M.core_rects(key, fd)] or [Polygon()])
     lines = {}                                             # (方向, 坐标 / 5 cm) → 坐标；方向 "ly" = 墙沿 ly 走（lx 不变，图上水平）
     for g in getattr(newp, "geoms", [newp]):
@@ -724,6 +725,9 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
     for ax_, cl in groups:
         per = [(c, pieces(ax_, c)) for c in cl]
         c = max(per, key=lambda t: sum(b - a for a, b in t[1]))[0]       # 尺寸线量在最长的那条中心线上
+        # 新门凹的短墙会与两侧墙头搭接，自动识别可能落在墙皮。按设计轴线定位。
+        if battery and ax_ == "lx" and abs(c - battery[1]) < 0.08:
+            c = battery[1]
         raw = sorted(q for _c, ps in per for q in ps)
         pcs = []
         for a, b in raw:                                   # 几条中心线上的段并起来
@@ -744,6 +748,10 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
             if a1 - a0 < 0.6:
                 continue
             vs = [v for p0, p1 in ch for v in (p0, p1)]
+            # 沿防静电房西墙，转折处拆为门垛和内退两段，直接量至墙轴。
+            if battery and ax_ == "ly" and abs(c - bay[1][0]) < 0.01 and abs(a1 - battery[1]) < 0.08:
+                a1 = battery[1]
+                vs = [min(v, a1) for v in vs] + [bay[1][1], a1]
             # 变压房门东侧的短墙垛扣掉原墙后可能不足 80 mm，pieces 会漏掉
             # 最后一樘门。用门段补齐两端，短墙垛有剩余时仍量到外墙内面。
             south = [seg for seg in paired if ax_ == "lx" and abs(seg[1] - c) < 0.05
@@ -781,17 +789,25 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
             west = battery and ax_ == "ly" and abs(c - battery[0]) < 0.01 and abs(a0 - battery[1]) < 0.10
             if west:
                 side, off = 1, 3.28
+            if battery and ax_ == "lx":
+                if abs(c - battery[1]) < 0.01:
+                    side, off = 1, 1.37  # 门洞和总长越过短墙定位线，标在仓内
+                elif abs(c - bay[1][1]) < 0.01:
+                    side, off = -1, 2.70  # 共墙尺寸让开人员门和转角
             ang = 0 if ax_ == "ly" else 90
             P = [sh.P(*L(ax_, c, v)) for v in pts]
             # 末端窄墙垛的数字放到外墙外侧，避免压在窗线上。
-            short_end = bool(south) and pts[-1] - pts[-2] < 0.4
+            jamb = battery and ax_ == "lx" and abs(c - battery[1]) < 0.01
+            short_end = (south or jamb) and pts[-1] - pts[-2] < 0.4
             if short_end:
-                msp.add_linear_dim(base=sh.P(a1, c - off), p1=P[-2], p2=P[-1], angle=ang, dimstyle="RT_WDIM",
-                                   location=sh.P(Wd + 0.55, c - off + 0.22), override={"dimrnd": 0},
+                base_y = c + side * off
+                label = sh.P(a1 + 0.27, base_y + 0.15) if jamb else sh.P(Wd + 0.55, base_y + 0.22)
+                msp.add_linear_dim(base=sh.P(a1, base_y), p1=P[-2], p2=P[-1], angle=ang, dimstyle="RT_WDIM",
+                                   location=label, override={"dimrnd": 0},
                                    dxfattribs=dict(layer="报建-墙体尺寸")).render()
             if west:
                 # 两条垂直尺寸线经过这段墙中部，长段数字和总长靠柱侧对齐。
-                label_y = a0 + 0.75 * (pts[1] - a0)
+                label_y = (a0 + pts[1]) / 2
                 for j, (u, v) in enumerate(zip(P, P[1:])):
                     pos = sh.P(c + off + 0.18, label_y if j == 0 else (pts[j] + pts[j + 1]) / 2)
                     if pts[j + 1] - pts[j] < 0.25:
@@ -828,8 +844,11 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
             if abs(rf - c) > 8:
                 continue
             at = min(max(at if at is not None else a0 + 0.3, a0 + 0.15), a1 - 0.15)
-            if battery and ax_ == "lx" and abs(c - battery[1]) < 0.01:
-                at = battery[0] + (battery[2] - battery[0]) * 0.66  # 避开门垛和房名
+            if battery and ax_ == "lx":
+                if abs(c - battery[1]) < 0.01:
+                    at = battery[2] - 1.85
+                elif abs(c - bay[1][1]) < 0.01:
+                    at = battery[2] - 2.87  # 两道进深定位尺寸排到房名以东
             # 两道隔墙的定位尺寸分层移至北侧，不穿过门洞共用引线。
             location = None
             for room in paired.values():
@@ -838,7 +857,8 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
                     at = y1 + (1.25 if room["name"] == "带电池半成品间" else 0.72)
                     if room["name"] == "老化房变压房":
                         location = sh.P(c + (rf - c) / 3, at - 0.15)  # 避柱边定位线
-            d = msp.add_linear_dim(base=sh.P(*L(ax_, (rf + c) / 2, at)), p1=sh.P(*L(ax_, rf, at)), p2=sh.P(*L(ax_, c, at)),
+            d = msp.add_linear_dim(base=sh.P(*L(ax_, (rf + c) / 2, at)), p1=sh.P(*L(ax_, rf, at)),
+                                   p2=sh.P(*L(ax_, c, bay[1][0] if jamb else at)),
                                    angle=90 if ax_ == "ly" else 0, location=location, dimstyle="RT_WDIM", dxfattribs=dict(layer="报建-墙体尺寸"))
             d.render()
             n += 1

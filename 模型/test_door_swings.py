@@ -3,7 +3,7 @@ import unittest
 from itertools import combinations
 
 import ezdxf
-from shapely.geometry import Polygon, box
+from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
 
 import door_codes as DC
@@ -64,20 +64,50 @@ class DoorSwingTest(unittest.TestCase):
         self.assertAlmostEqual(pair.bounds[1], other["seg"][1] - 0.75)
         self.assertAlmostEqual(pair.bounds[3], other["seg"][1])
         self.assertTrue(g.disjoint(pair))
-        self.assertAlmostEqual(g.distance(pair), 0.171, places=3)
+        self.assertGreater(g.distance(pair), 1.25)
+
+    def test_battery_recess(self):
+        fd = M.floor_data("28栋1F")
+        rooms = {r["name"]: r for r in fd["rooms"]}
+        battery, aisle = rooms["电池仓"], rooms["电池仓通道"]
+        x0, y, x1, _ = battery["doors"][0]
+        self.assertAlmostEqual(y - rooms["电子仓防静电房"]["rects"][0][3], 1.10)
+        self.assertEqual((x0, x1), (18.35, 19.85))
+        store, path = [unary_union([box(*q) for q in room["rects"]]) for room in (battery, aisle)]
+        bay = box(17.77, 42.90, 20.09, y)
+        self.assertTrue(path.covers(bay))
+        self.assertAlmostEqual(store.intersection(path).area, 0)
+        self.assertTrue(store.union(bay).equals(box(17.77, 42.90, 26.49, 48.87)))
+        walls = unary_union([LineString(w["seg"]) for w in M.walls_from_rooms(fd)])
+        self.assertTrue(walls.covers(LineString([(20.09, 42.9), (20.09, y)])))
+        self.assertTrue(walls.disjoint(LineString([(x0 + 0.01, y), (x1 - 0.01, y)])))
+        self.assertTrue(walls.disjoint(LineString([(17.9, 42.9), (20, 42.9)])))
 
     def test_battery_passage(self):
         key = "28栋1F"
         fd = M.floor_data(key)
-        aisle = next(r for r in fd["rooms"] if r["name"] == "电池仓通道")
         (bx, by), (ex, ey) = M.battery_gap(DC.floor_items(key))
-        # 全开时电池仓东扇端点和人员门外缘在同一断面。线距未扣扇厚和五金。
         self.assertAlmostEqual(bx - ex, 0.96)
-        self.assertAlmostEqual(by - ey, 1.35)
-        strip = box(min(q[0] for q in aisle["rects"]), ey, bx, by)
-        self.assertTrue(unary_union([box(*q) for q in aisle["rects"]]).covers(strip))
+        self.assertAlmostEqual(by - ey, 2.45)
+        # 90° 全开。人员门板占 45 mm，电池仓门板平行于测宽方向，两侧另各预留 150 mm。
+        lo, hi = M.battery_clear_band(ey)
+        self.assertAlmostEqual(hi - lo, 2)
+        self.assertGreaterEqual(lo - ey - 0.045, 0.15)
+        self.assertGreaterEqual(by - hi, 0.15)
+        # 备料区 2 m 主通道与门前净空错位 450 mm，沿折线两侧各量 1 m，检查整段。
+        axis = M.battery_passage_axis(ey)
+        strip = axis.buffer(1, cap_style="flat", join_style="mitre")
+        floor = unary_union([box(*q) for r in fd["rooms"] if r["name"] in ("电池仓通道", "备料区")
+                             for q in r["rects"]])
+        self.assertTrue(floor.buffer(1e-7).covers(strip))
+        for w in M.walls_from_rooms(fd):
+            self.assertAlmostEqual(strip.intersection(LineString(w["seg"]).buffer(w["t"] / 2)).area, 0)
         for q in [o["rect"] for o in fd["objs"]] + M._wms()["COLS28"]:
             self.assertAlmostEqual(strip.intersection(box(*q)).area, 0)
+        leaves = [box(x, by, x + 0.045, by + 0.75) for x in (bx - 1.5, bx - 0.045)]
+        leaves.append(box(ex, ey, ex + 1.2, ey + 0.045))
+        for leaf in leaves:
+            self.assertTrue(strip.disjoint(leaf.buffer(0.15, join_style="mitre")))
 
     def test_packaging_doors(self):
         for key in ("26栋3F", "28栋2F"):

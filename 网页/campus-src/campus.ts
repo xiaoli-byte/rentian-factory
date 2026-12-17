@@ -389,6 +389,31 @@ function loadExt(k: string) {
 
 // 1F：仓储系统的场景（两栋首层 + AGV 连廊），地面和院墙用厂区模型的
 const L = layoutJson() as unknown as Layout;
+// 首层墙体和门用实时仓储布局，电池仓门凹的面积、选区与通道标注也须取同一版。
+{
+  const [ox, oy] = ORG('28');
+  const rooms = D.floors['28-1F'].rooms;
+  const personnel = L.ROOMS28.find(r => r.name === '电子仓防静电房')?.doors?.find(d => d[0] === d[2]);
+  for (const source of L.ROOMS28) {
+    if (source.name !== '电池仓' && source.name !== '电池仓通道') continue;
+    const room = rooms.find(r => r.name === source.name);
+    if (!room) continue;
+    room.rects = source.rects.map(([x0, y0, x1, y1]) => [x0 + ox, y0 + oy, x1 + ox, y1 + oy]);
+    room.area = source.area ?? room.area;
+    if (room.name === '电池仓') {
+      room.note = source.note ?? room.note;
+      room.note_en = 'Recessed double-leaf Class A fire door opening into the aisle. Keep 2 m clear with both doors fully open, including hardware. Fire separation requires design review.';
+    } else if (personnel) {
+      const [, y0, x1, y1] = room.rects[0];
+      const low = oy + personnel[1] + 0.25; // 与建施图一致，从人员门轴退 250 mm 留出门板、五金和安装余量
+      room.width = +(y1 - y0).toFixed(3);
+      room.clear = 2;
+      room.wd = { ns: false, a: [y0, y1], c: [low, low + 2], p: x1 - 0.6, w: room.width, cw: room.clear };
+      room.note = '两门全开后保留 2 m 净通道，门框及五金安装后复测。';
+      room.note_en = 'Keep a 2 m clear aisle with both doors fully open. Verify after installing the frames and hardware.';
+    }
+  }
+}
 const f1 = new THREE.Group();
 const mats1 = materials();
 const { cells: cells1, fgStatic, cranes: cranes1 } = buildStatic(f1 as unknown as THREE.Scene, L, mats1, { site: false, shell: false });   // 12-02 cranes1：26栋 行车桥架（换模演示会动）

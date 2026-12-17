@@ -94,13 +94,25 @@ def _wms():
     seg = (wms.get("ESD28") or {}).get("pdoor")
     if seg and seg[0] == seg[2] and not os.environ.get("RT_WMS_DATA") and os.path.exists(sizes):
         with open(sizes, encoding="utf-8") as src:
-            width = json.load(src)["esdPersonnelWidth"]
+            config = json.load(src)
+        width = config["esdPersonnelWidth"]
         for r in wms["ROOMS28"]:
             if r["name"] == "电子仓防静电房":
                 for door in r["doors"]:
                     if door == seg:
                         door[3] = door[1] + width
         seg[3] = seg[1] + width
+        # 旧快照中电池仓是矩形。将西段门凹从仓内划给通道，保留东段共墙。
+        rooms = {r["name"]: r for r in wms["ROOMS28"]}
+        battery, aisle = rooms.get("电池仓"), rooms.get("电池仓通道")
+        if battery and aisle and len(battery["rects"]) == 1 and config.get("batteryRecess"):
+            x0, y0, x1, y1 = battery["rects"][0]
+            jamb = round(y0 + config["batteryRecess"], 4)
+            battery["rects"] = [[x0, jamb, x1, y1], [seg[0], y0, x1, jamb]]
+            battery["doors"][0][1] = battery["doors"][0][3] = jamb
+            aisle["rects"][0][3] = aisle["rects"][1][1] = jamb
+            for room in (battery, aisle):
+                room["area"] = round(unary_union([sbox(*q) for q in room["rects"]]).area, 1)
     return wms
 
 
@@ -1359,6 +1371,18 @@ def aging_pair_tag(sh, rooms, items, layer):
     return set(openings)
 
 
+def battery_clear_band(hinge_y):
+    """两门外开处的 2 m 控制带。人员门轴外留 250 mm，含门厚和五金。"""
+    return hinge_y + 0.25, hinge_y + 2.25
+
+
+def battery_passage_axis(hinge_y):
+    """净通道中线从备料区接到防静电房墙面，在两樘门前完成转折。"""
+    lo, hi = battery_clear_band(hinge_y)
+    mid = (lo + hi) / 2
+    return LineString([(12.90, 41.60), (15.90, 41.60), (17.20, mid), (20.03, mid)])
+
+
 def battery_gap(items):
     """C 方案 90° 全开时，电池仓东扇端点到防静电房门扇线的横断面。未扣门厚和五金。"""
     battery = next((i for i in items if i["room"] == "电池仓" and i.get("out") and i["kind"] == "双扇平开门"), None)
@@ -1384,7 +1408,7 @@ def corner_door_tags(sh, rooms, items, layer):
         elif seg in pack and seg in openings.get("治具房", ()):
             dx, dy = 0, 1.75
         elif seg in openings.get("电池仓", ()):
-            dx, dy = 1.02, 3.55
+            dx, dy = 1.65, 2.75
         elif seg in openings.get("电子仓防静电房", ()) and abs(seg[0] - seg[2]) < 0.01:
             dx, dy = -0.58, -2.05
         else:
@@ -1425,7 +1449,25 @@ def corner_door_tags(sh, rooms, items, layer):
             sh.poly([sh.P(x, y), sh.P(at - 0.06, y)], layer, closed=False)
             sh.poly([sh.P(at - 0.05, y + 0.05), sh.P(at + 0.05, y - 0.05)], layer, closed=False)
         sh.poly([sh.P(at, by), sh.P(at, ey)], layer, closed=False)
-        sh.text("扇间%d" % round((by - ey) * 1000), *sh.P(at - 0.16, (by + ey) / 2), 142, layer)
+        sh.text("扇间%d" % round((by - ey) * 1000), *sh.P(at - 0.16, (by + ey) / 2), 150, layer)
+        aisle = next(r["rects"][0] for r in rooms if r["name"] == "电池仓通道")
+        esd = next(r["rects"][0] for r in rooms if r["name"] == "电子仓防静电房")
+        recess = round((aisle[3] - esd[3]) * 1000)
+        if recess > 0:
+            # 轴线退距与全开通行带分开标注。虚线为净空控制边，不是新墙。
+            sh.text("内退%d" % recess, *sh.P(esd[0] + 0.38, (esd[3] + aisle[3]) / 2), 145, layer)
+            low, high = battery_clear_band(ey)
+            axis = battery_passage_axis(ey)
+            for side in ("left", "right"):
+                edge = axis.parallel_offset((high - low) / 2, side, join_style="mitre")
+                # 图纸的线型比例各不相同，统一按 120 mm 线段和 100 mm 间隔画控制线。
+                for j in range(math.ceil(edge.length / 0.22)):
+                    sh.poly([sh.P(*edge.interpolate(j * 0.22 + t).coords[0]) for t in (0, 0.12)], layer, closed=False)
+            pos = aisle[0] + 1.58
+            for y in (low, high):
+                sh.poly([sh.P(pos - 0.06, y + 0.06), sh.P(pos + 0.06, y - 0.06)], layer, closed=False)
+            sh.poly([sh.P(pos, low), sh.P(pos, high)], layer, closed=False)
+            sh.text("全开净宽≥2000", *sh.P(pos - 0.18, (low + high) / 2), 168, layer)
     return tagged
 
 
@@ -1847,6 +1889,8 @@ def draw_floor(doc, msp, key, src_ents):
             big = [big[0], big[1] + min(0.85, (big[3] - big[1]) * 0.25), big[2] - min(0.75, (big[2] - big[0]) * 0.25), big[3]]
         cx, cy, w, h = sh.srect(big)
         if r.get("aisle"):
+            if r["name"] == "电池仓通道":
+                cx, cy = sh.P(big[0] + 0.55, big[1] + 1.19)
             fit_label(sh, [r["name"]], cx, cy, w, h, "稔田-房间名称", 260, hmin=120)
             continue
         lines = r.get("lines") or [r["name"], "S:%.1f㎡" % u.area]
@@ -1873,7 +1917,7 @@ def draw_floor(doc, msp, key, src_ents):
                     add_dim(sh, q[0], q[2], q[1] + h * 0.3, False)
                 else:
                     # 电池仓通道的墙轴至分区线尺寸避开两门，另在门旁量全开扇间距。
-                    at = q[0] + w * (0.38 if r["name"] == "电池仓通道" else 0.7)
+                    at = q[0] + w * (0.51 if r["name"] == "电池仓通道" else 0.7)
                     add_dim(sh, q[1], q[3], at, True)
                 nd += 1
     for a, b2, at, along in fd.get("dims", []):                    # 11-21 26栋1F：机台间隔、人行净宽、横断面、输送线、充电位
