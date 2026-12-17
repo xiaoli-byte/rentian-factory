@@ -86,6 +86,39 @@ class ProjectTest(unittest.TestCase):
                 for t in ["duct_bot","spr","tray_bot","small_top"]:
                     self.assertIn(str(z["elev"][t]), heights)
 
+    def test_fire_clearances(self):
+        import make_fire_system as fire
+        from shapely.geometry import MultiPoint
+        params = fire.STD["P"]
+        for key, floor in fire.get_design()["floors"].items():
+            fixed = cl.obstacles(self.h, key)
+            track = cl.track(key)
+            supply = unary_union([box(x-w, y-w, x+w, y+w)
+                                  for typ, x, y, w, _ in cl.terminals(self.h, key)
+                                  if typ in ("hepa", "ac", "fresh")])
+            pitch = params["spr_s_wh" if floor["wh"] else "spr_s"]
+            for r in floor["regs"]:
+                for pt in map(Point, r["det"]):
+                    self.assertGreaterEqual(pt.distance(fixed), .5)
+                    self.assertGreaterEqual(pt.distance(supply), 1.5)
+                    if not track.is_empty:
+                        self.assertGreaterEqual(pt.distance(track), .5)
+                if r["det"]:
+                    big = r["area"] > params["det_s_small"]
+                    radius = params["det_r_big" if big else "det_r_small"]
+                    protected = MultiPoint(r["det"]).buffer(radius, quad_segs=48)
+                    self.assertLess(r["poly"].difference(protected).area, .0001)
+                    self.assertGreaterEqual(len(r["det"]), r["det_need"])
+                src = {b: a for a, b in r.get("spr_taps", [])}
+                for i, a in enumerate(r["spr"]):
+                    self.assertGreaterEqual(Point(a).distance(fixed), .1)
+                    if not track.is_empty:
+                        self.assertGreaterEqual(Point(a).distance(track), .35)
+                    for b in r["spr"][i+1:]:
+                        self.assertGreaterEqual(math.dist(a, b), 1.8)
+                        if math.dist(src.get(a, a), src.get(b, b)) <= pitch+.001:
+                            self.assertLessEqual(math.dist(a, b), pitch+.001)
+
     def test_water_routes(self):
         import make_water_system as ws
         for k, result in self.m["res"].items():

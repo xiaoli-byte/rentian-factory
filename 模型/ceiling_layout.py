@@ -77,6 +77,99 @@ def obstacles(design, key):
     return unary_union(parts)
 
 
+def coordinate_fire(regs, key, params):
+    """消防平面第一遍避让，使用与暖施相同的送风边界。保护圆检查不含梁和气流影响。"""
+    from shapely.geometry import Point, box, MultiPoint
+    from shapely.ops import unary_union, nearest_points
+    import make_hvac_system as hv
+
+    design = hv.get_design()
+    obstacles_ = unary_union([obstacles(design, key)] + [box(*q) for _, q in returns(design, key)])
+    rails = track(key)
+    air = [(typ, box(x-w, y-w, x+w, y+w)) for typ, x, y, w, _ in terminals(design, key) if w]
+    out = unary_union([q for kind, q in air if kind in ("ac", "hepa", "fresh")])
+    units = unary_union([q for _, q in air])
+    spr_avoid = unary_union([obstacles_.buffer(.16), rails.buffer(.38), units.buffer(.152, join_style=2)])
+    det_avoid = unary_union([obstacles_.buffer(.515), rails.buffer(.515), units.buffer(.515),
+                             out.buffer(1.52)])
+    for r in regs:
+        area = r["poly"]
+        valid = area.buffer(-.12).difference(spr_avoid)
+        if not r["spr"] or valid.is_empty:
+            continue
+        moved = {}
+        for a in r["spr"]:
+            old = Point(a)
+            if valid.covers(old):
+                continue
+            pos = nearest_points(old, valid)[1]
+            moved[a] = (pos.x, pos.y)
+        # 直投影被墙角或轨道节点夹住时，沿侧边搜索另一可用点。
+        pitch = params["spr_s_wh" if key == "28栋1F" else "spr_s"]
+        for a in list(moved):
+            for b in r["spr"]:
+                if a == b or math.dist(a, b) > pitch:
+                    continue
+                pb = moved.get(b, b)
+                if math.dist(moved[a], pb) > pitch and b in moved:
+                    zone = valid.intersection(Point(pb).buffer(pitch-.005))
+                    if not zone.is_empty:
+                        pt = nearest_points(Point(a), zone)[1]
+                        if pt.distance(Point(a)) < .85:
+                            moved[a] = (pt.x, pt.y)
+        # 消除让位后新增的超距，按同区原相邻点联动，干管及支管基线不变。
+        heads = r["spr"]
+        pairs = [(a,b) for i,a in enumerate(heads) for b in heads[i+1:]
+                 if math.dist(a,b) <= pitch+.001]
+        for _ in range(12):
+            changed = False
+            for a, b in pairs:
+                pa, pb = moved.get(a,a), moved.get(b,b)
+                dist = math.dist(pa,pb)
+                if 1.8 <= dist <= pitch:
+                    continue
+                limit = pitch-.005 if dist > pitch else 1.805
+                choices = [(pa, pb, a), (pb, pa, b)]
+                choices.sort(key=lambda q: math.dist(q[0], q[2]))
+                for near, far, orig in choices:
+                    candidate = Point(*(v+(u-v)*limit/dist for u,v in zip(near,far)))
+                    if valid.covers(candidate):
+                        moved[orig] = (candidate.x,candidate.y)
+                        changed = True
+                        break
+            if not changed:
+                break
+        # 保留原配水支管轴线，下垂管偏移处增画短接管。
+        r["spr_taps"] = list(moved.items())
+        r["spr"] = [moved.get(pt, pt) for pt in r["spr"]]
+
+    heads = [pt for r in regs for pt in r["spr"]]
+    d_forbid = det_avoid.union(MultiPoint(heads).buffer(.32))
+    for r in regs:
+        if not r["det"]:
+            continue
+        poly = r["poly"]
+        usable = poly.buffer(-.505).difference(d_forbid)
+        if usable.is_empty:
+            continue
+        radius = params["det_r_big" if r["area"] > params["det_s_small"] else "det_r_small"]
+        pts = []
+        for a in r["det"]:
+            pt = nearest_points(Point(a), usable)[1]
+            pts.append((pt.x, pt.y))
+        # 对位置改变后最远的未覆盖区域补点，不跨分区合并保护面积。
+        for _ in range(len(pts) + 4):
+            missing = poly.difference(MultiPoint(pts).buffer(radius, quad_segs=48))
+            if missing.is_empty or missing.area < .0001:
+                break
+            region = max(getattr(missing, "geoms", [missing]), key=lambda g: g.area)
+            pt = nearest_points(region.representative_point(), usable)[1]
+            if pt.distance(MultiPoint(pts)) < .5:
+                break
+            pts.append((pt.x, pt.y))
+        r["det"] = pts
+
+
 def align_lamps(design, key, lamps):
     """只在原房间内就近试移，保留原编号、功率。水平投影检查不代替安装净高复核。"""
     from shapely.geometry import box

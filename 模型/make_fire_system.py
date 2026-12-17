@@ -85,8 +85,11 @@ def design():
             if r["name"] in clean or (key == "28栋3F" and r["name"] in CEIL_ROOMS_3F):
                 return H_CEIL
             return H_OPEN[key]
-        n_det = FL.detectors(regs, P)
+        FL.detectors(regs, P)
         n_spr = FL.sprinklers(regs, P, warehouse=wh)
+        import ceiling_layout as cl
+        cl.coordinate_fire(regs, key, P)
+        n_det = sum(len(r["det"]) for r in regs)
         floor_poly = sbox(0.2, 0.2, s["W"] - 0.2, s["D"] - 0.2)
         hyd, hcov, hworst, hgap = FL.hydrants(s, cores, floor_poly, P)
         btn, (bcov, bworst) = FL.buttons(ff["ok"], floor_poly, P)
@@ -98,13 +101,15 @@ def design():
             r["clean"] = r["name"] in clean
         # 喷淋：立管在北侧楼梯 / 货梯旁，配水干管沿楼中间往南；各分区的配水管接到干管上
         riser = (min(13.0, s["W"] / 2), s["D"] - 4.6)
-        # 挪干管及接入点，不移动喷头。26栋一层避让净化干管，二层避开天车主轨。
+        # 支管轴线按原网格，偏移的喷头以短管接入。26栋一层避让净化干管，二层避开天车主轨。
         spine_x = {"26栋1F": 22.05, "26栋2F": 9.50, "28栋1F": 13.30}.get(key, 10.2)
         for r in regs:
             r["spr_main"] = None
             if r["spr"]:
-                ys = sorted(set(round(p[1], 1) for p in r["spr"]))
-                xs = [p[0] for p in r["spr"]]
+                original = {b: a for a, b in r.get("spr_taps", [])}
+                grid = [original.get(p, p) for p in r["spr"]]
+                ys = sorted(set(round(p[1], 1) for p in grid))
+                xs = [p[0] for p in grid]
                 cx = min(xs, key=lambda x: abs(x - sum(xs) / len(xs)))                 # 配水管压着离中间最近的那一列喷头
                 r["spr_main"] = [(cx, ys[0]), (cx, ys[-1])]
                 cy = min(ys, key=lambda y: abs(y - (ys[0] + ys[-1]) / 2))
@@ -276,7 +281,7 @@ def plan_alarm(sh, msp, key, fd, ctx):
                          ("机械排烟：%d 个防烟分区，每区 %d %s" % (sk["n_zone"], sk["q"], M3)))
         if r["area"] >= 8:
             _label(sh, r, lines, 300 if r["area"] > 60 else 220, lay, dy=-950 if r["det"] else 0)
-    rows = [(("circle", "消-探测器"), "S 点型感烟探测器 %d 只（按保护面积均布，梁的影响待核）" % f["n_det"]),
+    rows = [(("circle", "消-探测器"), "S 点型感烟探测器 %d 只（已避送风，按实测梁格复核）" % f["n_det"]),
             (("box", "消-手报", 3.0, 3.0), "Y 手动报警按钮 %d 只；三角 = 声光警报器 %d 只" % (f["n_btn"], f["n_snd"])),
             (("x", "消-消火栓"), "X 室内消火栓 %d 个（建议位置；现有的核查后利用）" % f["n_hyd"])]
     if any(r["gas"] for r in f["regs"]):
@@ -287,7 +292,7 @@ def plan_alarm(sh, msp, key, fd, ctx):
         rows.append((("line", "消-排烟"), "橙虚线框 = 要排烟的房间；自然排烟 %d 处（开外窗）" % n_nat))
     rows.append((None, "本层火灾报警约 %d 点；%s，%s" % (f["n_pts"], f["place"], f["cls"].split("（")[0])))
     notes = ["火灾报警、消火栓及防排烟平面图：点位按全部新装排的，原有的探测器、按钮、消火栓现场核查后能利用的利用。"
-             "S = 点型感烟探测器，按保护面积和保护半径均布，没有核梁的影响（梁突出顶棚 200～600 mm 要按规范附录复核，超过 600 mm 每个梁间至少一只）；探测器离墙、梁边不小于 0.5 m，离空调送风口不小于 1.5 m。",
+             "S = 点型感烟探测器，按保护面积和保护半径布点并避开送风，未计梁的影响（梁突出顶棚 200～600 mm 要按规范附录复核，超过 600 mm 每个梁间至少一只）；探测器离墙、梁边不小于 0.5 m，离空调送风口不小于 1.5 m。",
              "Y = 手动火灾报警按钮（底边距地 1.3～1.5 m），设在安全出口旁，三角 = 声光警报器（底边距地 2.2 m 以上）；X = 室内消火栓（栓口距地 1.1 m），按每个地方都有 2 个栓够得着排的，位置是建议。",
              "橙色虚线框 = 要设排烟的房间；带叉方框 = 机械排烟的排烟口（每个防烟分区一个），虚线 = 排烟管引到最近外墙的走向，排烟风机、风管尺寸和补风由消防设计定；防烟分区之间要设挡烟垂壁。"]
     return notes, rows, dict(感烟=f["n_det"], 手报=f["n_btn"], 消火栓=f["n_hyd"], 机械排烟=n_mech, 自然排烟=n_nat, 报警点=f["n_pts"])
@@ -300,6 +305,8 @@ def plan_spr(sh, msp, key, fd, ctx):
     f = D["floors"][key]
     far = None
     for r in f["regs"]:
+        for a, b in r.get("spr_taps", []):
+            sh.poly([sh.P(*a), sh.P(*b)], "消-支管", closed=False)
         for row in r["spr_rows"]:
             sh.poly([sh.P(p[0], p[1]) for p in row], "消-支管", closed=False)
         for x, y in r["spr"]:
@@ -337,7 +344,7 @@ def plan_spr(sh, msp, key, fd, ctx):
             (None, "管径按所带喷头数：DN25 带 1 只、32 带 3、40 带 4、50 带 8、65 带 12、80 带 32、100 带 64")]
     if wh:
         rows.append((None, "货架内要不要加喷头，看储物高度和货架形式（见 %s-02）" % PFX))
-    notes = ["喷淋平面图：按全部新装的湿式系统排的，原有喷淋现场核查后能利用的利用；新隔出的每个房间都要有喷头。喷头按最大间距均布，没有核梁、风管和灯具的遮挡，"
+    notes = ["喷淋平面图：按全部新装的湿式系统排的，原有喷淋现场核查后能利用的利用；新隔出的每个房间都要有喷头。喷头避开墙柱及轨道，短线为偏移接管，按梁、风管及轨道遮挡复核补喷，"
              "喷头离端墙不大于间距的一半、不小于 0.1 m，两只喷头间距不小于 1.8 m。厂房各层暂按中危险级 Ⅱ 级，28栋一层按仓库危险级，危险等级由消防设计定。",
              "细线 = 配水支管（东西向，一排喷头一根），蓝粗线 = 各房间的配水管，红线 = 本层配水干管和立管；干管走向是示意，管径由消防设计做水力计算后定。"
              "吊顶上方净空大于 800 mm、里面有可燃物的还要设上喷" + ("（26栋一层洁净区不吊顶，喷头直接装在楼板下，不用上喷；行车跨内的喷头和配水管最低点不低于 %d）" % D["cz26"]["low"] if D["cz26"]["none"]
