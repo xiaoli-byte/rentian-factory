@@ -85,7 +85,7 @@ def child():
     OUT = EXT["out"] if EXT else os.path.join(OUTDIR, "稔田厂区%s_%s.dxf" % (NAME, TAG))
     LOG = os.environ.get("RT_FS_LOG")
     W = M._wms()
-    WL = set(M.PLAN_WALL_LAYERS) | {"稔田-门", "稔田-快速门卷帘", "稔田-新开门洞", "稔田-围网隔断", "稔田-楼板开洞", M.ELEV_LAYER}   # 12-16 门窗标高
+    WL = set(M.PLAN_WALL_LAYERS) | {M.SHOWER_MARK, "稔田-门", "稔田-快速门卷帘", "稔田-新开门洞", "稔田-围网隔断", "稔田-楼板开洞", M.ELEV_LAYER}   # 12-16 门窗标高
     FRAME = {"稔田-说明", "稔田-图框", "稔田-图框细线"}
     KEEP = {
         "orig": FRAME,
@@ -97,6 +97,8 @@ def child():
         "ac": FRAME | WL | {"稔田-产线台", "稔田-洁净送回风", "稔田-洁净区"},
         "power": FRAME | WL | {"稔田-产线台", "稔田-设备", "稔田-货架"},
     }.get(KIND) or (FRAME | WL | set(EXT["keep"]))
+    if KIND in ("dim", "floor"):
+        KEEP.add(M.SHOWER_FILL)
     FS_LAYERS = [("装-填充", 8, "Continuous", 13), ("装-填充2", 82, "Continuous", 13), ("装-填充3", 6, "Continuous", 13), ("装-非设计", 8, "Continuous", 13),
                  ("装-分区线", 8, "DASHED", 18), ("装-标注", 7, "Continuous", 13), ("装-图例", 7, "Continuous", 18),
                  ("装-设备尺寸", 3, "Continuous", 13), ("装-灯具", 30, "Continuous", 18), ("装-灯具2", 40, "Continuous", 18),

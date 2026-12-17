@@ -82,7 +82,7 @@ def _cargo26():
     """26栋1F 隔墙上的货淋室洞口：CARGO26（kind 不是 person 的）× PART26 在端头断开的那截墙 → [dict(seg, w, h mm, sill m, name)]，局部坐标。"""
     M, _F = _mods()
     W = M._wms()
-    oy = 30.0
+    oy = -W["B26"]["oy"]
     parts = [p for p in (W.get("PART26") or []) if p.get("h", 0) > 0]
     out = []
     for c in W.get("CARGO26") or []:
@@ -167,9 +167,12 @@ def _floor(key):
                                  w=int(round((q[2] - q[0]) * 1000 / 50.0) * 50), h=SHOWER_H, fire="", room="风淋室", note=SHOWER_NOTE,
                                  ext=False, evac=False, link=False, name="风淋室", away=None, lab_out=False))
     doors = [d for d in doors if not d.get("_shower")]
+    sw = M.stair_shower(key, W)
     for c in stair_cores:                                  # 楼梯间进楼层的门（1F 的核心筒门不在 fd 里）
         q = c["rects"][0]
         for d in c["doors"]:
+            if sw and list(d) == sw["seg"]:
+                continue  # 原洞与转角风淋重合，待核项单列，不增订防火门
             if "货梯" in c["name"] and d[0] > 8.5:
                 continue
             doors.append(dict(seg=list(d), type="单开" if math.hypot(d[2] - d[0], d[3] - d[1]) < 1.2 else "双开", room="楼梯间",
@@ -203,6 +206,13 @@ def _floor(key):
         note = "常闭，带闭门器、顺序器（双扇），向疏散方向开启" if fire else ("疏散门向疏散方向开启" if "疏散" in room or not room else "")
         if kind in ("卷帘门", "快速卷帘门") and key == "28栋1F":
             note = WH_ROLL_NOTE
+        if key == "28栋1F" and (room == "电池仓" or list(s) == (W.get("ESD28") or {}).get("pdoor")):
+            note = "原方案代号，门向和等级未定，禁据此订货。核查防火分隔、疏散净宽及货架避让"
+        if key == "26栋1F" and room == "更衣风淋室":
+            evac = False
+            note = "拟设，原洞高2000。先核封闭楼梯间分隔、开口和门向，未经核定不得改洞"
+        if key == "26栋1F" and room in fire_rooms:
+            note = "物流门，常开方式及火灾自动关闭、反馈由消防设计核定，另核疏散路线"
         if not fire and evac and not note:
             note = "疏散门向疏散方向开启"
         away = d.get("away")
@@ -312,7 +322,8 @@ def all_wins():
             if L < 0.3:
                 continue
             h = _r50(w["top"] - w["sill"]) if w.get("sill") is not None and w.get("top") is not None else None
-            it = dict(key=k, seg=list(s), mid=((s[0] + s[2]) / 2, (s[1] + s[3]) / 2), kind=w["kind"], fire=w.get("fire") or "", w=_r50(L), h=h,
+            it = dict(key=k, seg=list(s), mid=((s[0] + s[2]) / 2, (s[1] + s[3]) / 2), kind=w["kind"], fire=w.get("fire") or "",
+                      w=round(L * 1000) if "原有洞口" in w.get("note", "") else _r50(L), h=h,
                       sill=w.get("sill"), top=w.get("top"), where=w.get("where") or "", note=w.get("note") or "")
             it["base"] = win_code(it["kind"], it["fire"], it["w"], it["h"])
             g = (it["kind"], it["w"], it["h"], it["sill"], it["top"], it["fire"])
@@ -389,6 +400,14 @@ def schedule_rows():
         else:                                              # 同号的门备注不一样（有的是疏散门、有的不是）：写明各几樘
             note = "；".join("其中 %d 樘：%s" % (c, t) for t, c in ns)
         out.append([code, kind_name(it), it["size"], door_elev_cell(it), it["fire"] or "—", str(r["n"]), at, note])
+    M, _ = _mods()
+    sw = M.stair_shower("26栋1F", M._wms())
+    if sw:
+        dims = ["%s%d×%d" % (name, round((b - a) * 1000), round(h * 1000))
+                for name, (a, b, h) in (("东进", sw["ports"]["E"]), ("北出", sw["ports"]["N"]))]
+        out.append(["FLS-SW", "转角风淋原洞复核", "现场复核", "顶高待测", "待核", "1", "26栋1F×1",
+                    "设备门%s。原洞模型宽%d，复测洞口及过梁。原门防火分隔、旁通待核，不作疏散口，不得据此拆门" %
+                    ("、".join(dims), sw["width"])])
     out.sort(key=lambda x: ({"FM甲": 0, "FM乙": 1}.get(x[0][:3], 2), x[0]))
     wrows = OrderedDict()
     for k, lst in all_wins().items():

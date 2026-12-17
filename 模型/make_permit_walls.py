@@ -43,7 +43,7 @@ OUTDIR = os.environ.get("RT_PW_OUT") or os.path.join(ROOT, "模型", "_出图", 
 OUT = os.path.join(OUTDIR, "稔田厂区%s_%s.dxf" % (NAME, TAG))
 STAGE = "报建底图（待设计盖章）"
 WALL_LAYERS = M.PLAN_WALL_LAYERS   # 12-04 加垂直输送机井道防火隔墙；12-04 晚 挪到 make_cad_dxf（底图拆除区清理共用）
-KEEP = {"new": set(WALL_LAYERS) | {"稔田-门", "稔田-快速门卷帘", "稔田-新开门洞", "稔田-房间名称", "稔田-说明", "稔田-图框", "稔田-图框细线"},
+KEEP = {"new": set(WALL_LAYERS) | {M.SHOWER_FILL, M.SHOWER_MARK, "稔田-门", "稔田-快速门卷帘", "稔田-新开门洞", "稔田-房间名称", "稔田-说明", "稔田-图框", "稔田-图框细线"},
         "demo": {"稔田-说明", "稔田-图框", "稔田-图框细线", "稔田-新开门洞", "稔田-楼板开洞"}}[KIND]   # 12-04 拆除图带楼上楼板开洞
 # 新建墙按材料填充：图层 → (图案, 比例, 颜色, 图例说明)
 FILL = {
@@ -358,6 +358,8 @@ def draw_open_edits(sh, msp, key, fd):
         lab = {"封堵": "封堵 %d", "门洞改窗": "门洞改窗 %d", "原窗洞改防火窗": "改窗 %d", "换防火窗": "原洞换防火窗 %d",
                "新开窗洞": "开窗洞 %d", "新开门洞": "开门洞 %d", "窗洞改门洞": "窗改门 %d"}[kind] % mm
         off = 1.05 + 0.4 * (i % 2)                     # 写在车间一侧（ly 大的一侧），让开窗型字（0.55）、原图门扇和窗台高字，相邻两段错开
+        if kind == "换防火窗":
+            continue  # 原洞尺寸按实列入窗标，不和窗台、窗顶重叠
         cx, cy = sh.P((a + b) / 2, y1 + off)
         sh.text(lab, cx, cy, 120, "报建-门标注" if KIND == "new" else "报建-拆除墙", rot=90)
     if not eds:
@@ -484,6 +486,7 @@ def process_floor(doc, msp, key, picked, base):
         corners = M.corner_door_tags(sh, fd["rooms"], items, "报建-门标注")
         nl = int(bool(paired)) + len(corners)
         paired.update(corners)
+        paired.update(sh.shower_tags)
         obst = dict(text=text_boxes(sh, list(msp)[n0:]), cores=[sbox(*q) for q in M.core_rects(key, fd)], inside=sbox(0.15, 0.15, Wd - 0.15, Dp - 0.15),
                     solid=unary_union([final, existing.difference(G["demo"].buffer(0.1)), G["cols"]]))
         moved = 0
@@ -764,6 +767,8 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
             best = None
             for off, pen in ((0.45, 0.0), (1.25, 0.5), (1.95, 1.0)):     # 离墙 0.45 m；那边有门窗标注（四行到 1.4 m）就挪到 1.25 / 1.95 m
                 for side in (1, -1):
+                    if key in ("26栋3F", "28栋2F") and ax_ == "ly" and 8.45 < c < 9.4 and a0 < 4 and side > 0:
+                        continue  # 更衣区南楼梯旁的小段隔墙尺寸标在设备与门扇以外
                     if south and (side > 0 or off < 1.2):
                         continue                          # 两道门扇外连续标注，避开门弧及室内文字
                     st = strip(ax_, c + side * off, a0, a1)
@@ -785,10 +790,11 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
             placed.append(strip(ax_, c + side * off, a0, a1))
             n += len(P) - 1
             if len(ch) >= 2:                               # 总长，在连续尺寸外侧
-                d = msp.add_linear_dim(base=sh.P(*L(ax_, c + side * (off + 0.4), (a0 + a1) / 2)), p1=P[0], p2=P[-1], angle=ang, dimstyle="RT_WDIM",
+                spacing = 0.75 if key in ("26栋3F", "28栋2F") and a0 < 14 and c < 15 else 0.4
+                d = msp.add_linear_dim(base=sh.P(*L(ax_, c + side * (off + spacing), (a0 + a1) / 2)), p1=P[0], p2=P[-1], angle=ang, dimstyle="RT_WDIM",
                                        dxfattribs=dict(layer="报建-墙体尺寸"))
                 d.render()
-                placed.append(strip(ax_, c + side * (off + 0.4), a0, a1))
+                placed.append(strip(ax_, c + side * (off + spacing), a0, a1))
                 n += 1
             # 定位：墙中心线 → 最近的柱边（墙两头 3 m 以内的柱子）/ 外墙内面
             refs = [(ts, None), (Wd - ts if ax_ == "ly" else Dp - ts, None)]

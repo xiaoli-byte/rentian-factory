@@ -349,6 +349,8 @@ def floor_26_1f():
         if r.get("core") or not r["walled"]:
             continue
         for d in r["doors"]:
+            if r.get("wallonly") and any(e["seg"] == d for e in doors):
+                continue  # 办公室与防火隔墙共用一个洞口
             w = math.hypot(d[2] - d[0], d[3] - d[1])
             doors.append(dict(seg=d, type="洞口" if w >= 4 else ("卷闸" if w >= 2.5 else ("双开" if w >= 1.2 else "单开")), room=r["name"]))
     if fr:
@@ -421,10 +423,16 @@ def floor_26_1f():
     if C:
         x0, x1 = C["x"] - C["w"] / 2, C["x"] + C["w"] / 2
         yN = b["d"]                                                     # 北墙外皮（输送线从这里出楼进连廊）
-        objs.append(dict(name="", rect=[x0, C["y26"] - oy, x1, yN], cls="equip"))
-        plines.append(("稔田-设备", [(C["x"], C["y26"] - oy + 0.1), (C["x"], yN)], False))
+        # 在货淋设备的投影范围内中断输送线图示，免得三道线穿过洞口标注。
+        cargo = next((c for c in W.get("CARGO26", []) if c.get("z0") and
+                      c["rect"][0] < C["x"] < c["rect"][2]), None)
+        spans = [(C["y26"] - oy, yN)] if not cargo else [
+            (C["y26"] - oy, cargo["rect"][1] - oy), (cargo["rect"][3] - oy, yN)]
+        for a, b_ in spans:
+            objs.append(dict(name="", rect=[x0, a, x1, b_], cls="equip"))
+            plines.append(("稔田-设备", [(C["x"], a + 0.1), (C["x"], b_)], False))
         hi = C.get("hi")
-        texts.append(("连廊双层输送线" + ("（架高，底下净高 %.1f m）" % hi["clear"] if hi else ""), x1 + 0.85, C["y26"] - oy + 0.25 + (1.3 if hi else 0), 170, "稔田-设备文字"))
+        texts.append(("双层线" + (" 净高%.1fm" % hi["clear"] if hi else ""), x1 + 0.82, C["y26"] - oy + 1.48, 130, "稔田-设备文字"))
         if hi:                                                          # 12-03 架高：26栋 端头一台提升机（另一台在连廊北头，图框外）
             objs.append(dict(name="", rect=[x0 - 0.05, hi["y0"] - oy, x1 + 0.05, hi["y0"] + hi["lift"] - oy], cls="equip"))
             texts.append(("提升机", x1 + 0.85, hi["y0"] - oy + 0.3, 150, "稔田-设备文字"))      # 字放在输送线东边、让开北墙上的柱子
@@ -487,6 +495,10 @@ def floor_26_1f():
             plines.append(("稔田-快速门卷帘", [(q[0], q[1]), (q[2], q[1])], False))
             texts.append(("输送线穿墙口（分段）", (q[0] + q[2]) / 2 - 1.4, q[1] - 0.5, 110, "稔田-设备文字"))
             continue
+        if pt.get("z0", 0) > 0.5 and any(c.get("kind") != "person" and
+                abs(c["rect"][3] - pt["rect"][1]) < 0.05 and c["rect"][0] <= q[0] < q[2] <= c["rect"][2]
+                for c in W.get("CARGO26", [])):
+            continue  # 洞顶封板不落地，架高货淋洞下的实体墙仍保留
         plines.append(("稔田-洁净隔墙", RP(q), True))
         along = q[2] - q[0] < q[3] - q[1]
         a0, a1 = (q[1] + oy, q[3] + oy) if along else (q[0], q[2])      # 这段墙沿长边的起止（世界坐标，和 win 同一套）
@@ -515,13 +527,7 @@ def floor_26_1f():
             plines.append(("稔田-玻璃隔断", [(w[0], w[1] - oy), (w[2], w[3] - oy)], False))
             wins.append(dict(seg=[w[0], w[1] - oy, w[2], w[3] - oy], kind="防火窗", fire="乙级", sill=w[4] if len(w) > 4 else 1.0,
                              top=w[5] if len(w) > 5 else 2.2, where=r.get("name") or "", note="固定式，用原有洞口" if len(w) > 4 else "固定式"))
-        if ws:
-            xs = [v for w in ws for v in (w[0], w[2])]
-            if any(len(w) > 4 for w in ws):                              # 12-03 晚「改用原洞口」（办公室（南））：各樘窗台 / 窗顶不同，写出来
-                sh = "、".join("%.2f–%.2f m" % ((w[4] if len(w) > 4 else 1.0), (w[5] if len(w) > 5 else 2.2)) for w in ws)
-                texts.append(("观察窗 ×%d（固定式乙级防火窗，用原有洞口；离地 %s）" % (len(ws), sh), min(xs), ws[0][1] - oy + 0.35, 110, "稔田-洁净区"))
-            else:
-                texts.append(("观察窗 ×%d（固定式乙级防火窗，窗台 1.0 / 窗顶 2.2 m）" % len(ws), min(xs), ws[0][1] - oy + 0.35, 110, "稔田-洁净区"))
+        # 原洞口信息随防火窗编号标注，不再叠加整段观察窗说明。
     # 12-02 夜 洁净区缩回机台区：北头横隔墙、东侧隔墙各标一处（字放在隔墙外的非洁净区那边）
     pe = [L(p["rect"]) for p in W.get("PART26") or [] if "东" in p["name"] and p.get("h", 0) > 0 and p["rect"][3] - p["rect"][1] > 5]
     if pe:
@@ -539,7 +545,9 @@ def floor_26_1f():
         if op:
             o = max(op, key=lambda o: o[1] - o[0])
             size = "门 %d×%d" % (round((o[1] - o[0]) * 1000), round(o[2] * 1000))
-        objs.append(dict(name="风淋室" if person else "货淋门", rect=q, cls="equip", size=size))
+        objs.append(dict(name=cg["name"], rect=q, cls="equip", size=size, shower=True))
+        if person:
+            continue  # 转角设备用两面开口符号，不画作卷帘
         for wl, a0, a1, _h in cg.get("ports") or []:                    # 12-03 门不在一条直线上的货淋室：每樘门画在它那面墙上（W / E 给世界 y，S / N 给 lx）
             seg = [(q[0] if wl == "W" else q[2], a0 - oy), (q[0] if wl == "W" else q[2], a1 - oy)] if wl in "WE" else [(a0, q[1] if wl == "S" else q[3]), (a1, q[1] if wl == "S" else q[3])]
             plines.append(("稔田-快速门卷帘", seg, False))
@@ -575,9 +583,7 @@ def floor_26_1f():
             if go.get(key):
                 objs.append(dict(name="", rect=L(go[key][:4]), cls="furn", type=key))
         q = L(go["rect"])
-        if gp:                                                          # 房间窄（ly 1.76 m）：房名竖着写在衣柜和换鞋凳之间
-            texts.append(("更衣风淋室 约 %d ㎡" % round(go.get("area", 11)), 4.3, (q[1] + q[3]) / 2 + 0.05, 150, "稔田-房间名称", 90))
-        else:
+        if not gp:
             texts.append(("更衣 约 %d ㎡" % go.get("area", 12), q[0] + 1.25, q[1] + 1.0, 170, "稔田-房间名称"))
     for sl in W.get("SEAL26") or []:                                    # 外墙门洞封墙 / 补墙（12-03 晚 起是西北卷帘门洞北端那截，字照数据里的名字写）
         q = L(sl["rect"])
@@ -713,7 +719,7 @@ def floor_26_1f():
     cut = sorted(cut)
     for a, b2 in zip(cut, cut[1:]):
         if b2 - a > 0.05:
-            dims.append((a, b2, 11.15 - oy, False))                   # 12-02 夜 横断面挪到 AMR 北横通道北沿（北头一条放了辅助间）
+            dims.append((a, b2, 9.36 - oy, False))                    # 横断尺寸避开两台货淋
     cells = W["cells"]
     n_e, n_m = sum(1 for c in cells if c["id"].startswith("A")), sum(1 for c in cells if c["id"].startswith("B"))
     n_old = sum(1 for c in cells if c.get("status") == "现有")
@@ -733,8 +739,8 @@ def floor_26_1f():
     if cl.get("rects"):
         # 12-02 夜 洁净区缩回机台区（北头横隔墙、东侧隔墙），按消防和医疗器械洁净室检查要点补门、补辅助间
         notes.append("百万级洁净区（点划线以内，约 %d ㎡，%s）= 机台区 + 东南角充电区；北隔墙（ly 41.7 一条直线，连廊输送线从墙上高位穿墙口进来，输送线货淋门、提升机都在墙里）和东隔墙（lx %.2f；隔墙里 AMR 车道 %.1f m + 人行道 %.1f m，隔墙外东侧通道 1.6 m）做到顶，"
-                     "北头物流区、东侧通道、模仓、保养、供料都在洁净区外。人员从西南楼梯外门进：楼梯厅 → 更衣风淋室（楼梯间北半截新砌隔墙隔出、并入楼梯下小间，约 %d ㎡，门为乙级防火门；换鞋、换洁净服、洗手）→ 转角式单人风淋室（东进北出，出口在楼梯进车间那樘门洞里）；模具、物料都走西北角的货淋室（西北卷帘门里面，门 2.0 × 2.5 m；模仓的模具沿东侧通道、北头通道走过来）；"
-                     "连廊输送线从对接台到连廊北头架高（底下净高 %.1f m，两头提升机）、在洁净隔墙上分段穿墙；西侧装卸口保留开门（12-03 不封）。疏散门（平开、平时关闭）：北隔墙西段货淋室旁一樘（→ 货梯前通道 → 西北楼梯 / 卷帘门旁新开的疏散门）、东隔墙中段一樘 1.2 m（→ 东侧通道 → 北头通道 → 西北卷帘门旁疏散门，12-04 补）；风淋室、货淋室不算疏散门；东北出口保留原卷帘门、不算疏散门（12-04）。"
+                     "北头物流区、东侧通道、模仓、保养、供料都在洁净区外。西南拟更衣区约 %d ㎡，转角风淋东进北出，仅供日常进场。楼梯间分隔、原门保留、旁通与独立疏散先由消防设计复核，未定前不拆改；模具、物料都走西北角的货淋室（设备门与墙洞尺寸分别见平面和门窗表；模仓的模具沿东侧通道、北头通道走过来）；"
+                     "连廊输送线从对接台到连廊北头架高（底下净高 %.1f m，两头提升机）、在洁净隔墙上分段穿墙；西侧装卸口保留开门（12-03 不封）。北、东隔墙各设一樘平开门，通向室外的独立出口和路线仍待核定；风淋室、货淋室和东北卷帘门不计疏散。"
                      "货梯门前非洁净通道深 4.2 m。送 / 回风口为暂定，待暖通计算"
                      % (round(cl.get("area") or 0), "不吊顶（甲方 12-16 定），彩钢板岩棉芯隔墙封到梁底 / 楼板底" if cl.get("none") else "彩钢板岩棉芯吊顶底 %.2f m" % cl["h"], _zr["东侧人行道"][2], _ez[2] - _ez[0], _zr["东侧人行道"][2] - _zr["东侧人行道"][0], round((W.get("GOWN26") or {}).get("area") or 0), (((W.get("LINK_CONV") or {}).get("hi") or {}).get("clear", 2.2))))
     if cranes:
@@ -753,7 +759,7 @@ def floor_26_1f():
         # 12-17 品质室并进原材料仓、东外墙进料门取消：说明按现状改（「L 形」「西南角门」「东外墙另开进料门」都过时）
         notes.append("原料暂存间（原材料仓，东南角 ly %.2f–%.2f，约 %.0f ㎡）放原料托盘 %d 托和色母 / 嵌件架，按丙类中间仓库（GB 55037-2022 第 4.2.3 条、GB 50016 第 3.3.6 条）："
                      "防火墙 200 厚砌块、耐火极限 ≥ 3.00 h，地面做基础、砌到主梁底 / 二层楼板底（6.1.1）；北墙 %d 宽双扇甲级防火门通中央供料间，原料经东北出口、东侧通道、供料间进仓，不另开外门；常开的防火门火灾时自动关闭（6.1.5）；"
-                     "不足 100 ㎡ 设 1 个通车间方向的门（3.8.2）；管道不穿防火墙。北边是中央供料间（干燥、除湿、真空泵、分配站），也砌防火墙成间，北墙 %d 宽双扇甲级防火门（往供料间里开）。"
+                     "物流门不直接计作疏散门，另核无须穿过供料间的疏散路径。北边是中央供料间，北墙 %d 宽双扇甲级防火门，朝通道开，核门把与邻窗间距。"
                      "喷淋、报警按消防设计；做法以消防设计单位为准"
                      % (fr["rect"][1] - oy, fr["rect"][3] - oy, fr["area"], len((W.get("RAW26") or {}).get("pallets", [])), round(fr["doorW"] * 1000), round((fr.get("feedDoorW") or 2.0) * 1000)))
     notes.append("连廊为双层辊道输送线（宽 800），往南穿过北头横隔墙到洁净区里的对接台；AMR %d 台在洁净区内沿环线单向跑（箭头：东车道往南、侧向取放箱，待供应商确认；西车道往北），东南角充电位 %d 个"
@@ -1376,6 +1382,8 @@ def corner_door_tags(sh, rooms, items, layer):
         # 在门洞中线处转折，避开旁边的尺寸文字。
         tip = sh.P(mx, my)
         start = sh.P(x, y - math.copysign(0.93, dy))
+        if seg in openings.get("电池仓", ()) or seg in openings.get("电子仓防静电房", ()):
+            sh.text("门向及防火等级待核", *sh.P(x - 0.54, y), 139, layer)
         if dx:
             # 电池仓引线稍偏向仓内，避开与门洞平行的尺寸线。
             jog = 0.24 if abs(seg[1] - seg[3]) < 0.01 else 0
@@ -1391,6 +1399,156 @@ def corner_door_tags(sh, rooms, items, layer):
     return tagged
 
 
+def stair_shower(key, W):
+    """匹配实际占用楼梯墙洞的转角设备。保留洞口原坐标，不把设备门当建筑门。"""
+    if key != "26栋1F":
+        return None
+    oy = W["B26"]["oy"]
+    for c in W.get("CARGO26", []):
+        if c.get("kind") != "person":
+            continue
+        x0, y0, x1, y1 = c["rect"]
+        ports = {s: (a - oy, b - oy, h) if s in "EW" else (a, b, h)
+                 for s, a, b, h in c["ports"]}
+        if not {"E", "N"} <= ports.keys():
+            continue
+        a, b, _ = ports["N"]
+        for room in W["ROOMS26"]:
+            if room["kind"] != "core" or "楼梯" not in room["name"]:
+                continue
+            for l, y, r, v in room.get("doors") or []:
+                if min(l, r) <= a < b <= max(l, r) and max(abs(y - y1), abs(v - y1)) < 0.15:
+                    return dict(seg=[l, y - oy, r, v - oy], rect=[x0, y0 - oy, x1, y1 - oy],
+                                ports=ports, height=c["H"], width=round(abs(l - r) * 1000))
+
+
+def shower_wall_cuts(key, doors):
+    # 上层风淋两端的 790 设备门只画门扇。墙体留洞按整机宽，不能让墙线的方端各侵入 50。
+    import door_codes as DC
+    return doors + [dict(seg=[x0, y1, x1, y1]) for x0, y0, x1, y1 in DC._showers(key)]
+
+
+SHOWER_FILL = "稔田-风淋货淋底色"
+SHOWER_MARK = "稔田-风淋货淋标识"
+
+
+def shower_footprint(sh, q, cargo=False):
+    """设备外轮廓的平面投影。填色可整层关闭，文字、洞口、门扇和墙线始终单独保留。"""
+    if ("消防-疏散指示" in sh.doc.layers or os.environ.get("RT_PW_KIND") == "demo" or
+            os.environ.get("RT_FS_KIND") not in (None, "dim", "floor")):
+        return
+    if SHOWER_FILL not in sh.doc.layers:
+        sh.doc.layers.add(SHOWER_FILL, color=8)
+    h = sh.msp.add_hatch(dxfattribs={"layer": SHOWER_FILL})
+    h.set_solid_fill(rgb=(255, 211, 151) if cargo else (149, 226, 225))
+    h.transparency = 0.48
+    h.paths.add_polyline_path(sh.rect_pts(q), is_closed=True)
+    order = dict(sh.msp.get_redraw_order())
+    order[h.dxf.handle] = "1"
+    sh.msp.set_redraw_order(order)
+
+
+def shower_detail(sh, key, items):
+    """在建施新墙、平面和门窗表中区分人员风淋、原洞和相邻平开门。"""
+    layer = SHOWER_MARK
+    if layer not in sh.doc.layers:
+        sh.doc.layers.add(layer, color=7, lineweight=25)
+    import door_codes as DC
+    used = set()
+
+    def label(x, y, s, h=145, rot=0):
+        sh.text(s, *sh.P(x, y), h, layer, rot=rot)
+
+    def line(*pts):
+        sh.poly([sh.P(*p) for p in pts], layer, closed=False, lineweight=40)
+
+    if key == "26栋1F":
+        W = _wms()
+        for c in W.get("CARGO26", []):
+            if c.get("kind") == "person" or c.get("axis") != "y":
+                continue
+            x0, a, x1, b = c["rect"]
+            y0, y1 = a - W["B26"]["oy"], b - W["B26"]["oy"]
+            cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+            it = next((i for i in items if i["kind"] == "货淋室" and
+                       x0 <= i["mid"][0] <= x1 and y0 - 0.1 <= i["mid"][1] <= y1 + 0.1), None)
+            if not it:
+                continue
+            shower_footprint(sh, (x0, y0, x1, y1), cargo=True)
+            sh.poly(sh.rect_pts((x0, y0, x1, y1)), layer, lineweight=40)
+            a, b, h = max(c["open"], key=lambda p: p[1] - p[0])
+            for y, sign in ((y0, 1), (y1, -1)):
+                line((a, y + sign * 0.065), (b, y + sign * 0.065))
+            if it["sill"]:
+                label(cx + 0.41, cy, "架高货淋", 155)
+                label(cx + 0.15, cy, it["code"], 140)
+                label(cx - 0.12, cy, "洞" + it["size"], 127)
+                label(cx - 0.40, cy, "底H+%.3f" % it["sill"], 126)
+            else:
+                label(cx + 0.74, cy + 0.32, "模具货淋", 176)
+                label(cx + 0.28, cy + 0.32, it["code"], 172)
+                label(cx - 0.15, cy, "洞口 " + it["size"], 155)
+                label(cx - 0.54, cy, "门 %d×%d" % (round((b - a) * 1000), round(h * 1000)), 150)
+                label(cx - 0.79, cy, "底H±0.000", 120)
+            used.add(tuple(it["seg"]))
+    for x0, y0, x1, y1 in DC._showers(key):
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        for it in items:
+            x, y = it["mid"]
+            if it["kind"] == "风淋室" and abs(x - cx) < 0.1 and y0 <= y <= y1:
+                shower_footprint(sh, (x0, y0, x1, y1))
+                line((x0, y0), (x0, y1))
+                line((x1, y0), (x1, y1))
+                label(cx + 0.32, cy, it["code"] + " 风淋")
+                label(cx, cy, "洞口 " + it["size"])
+                label(cx - 0.32, cy, "顶 H+%.3f" % (it["h"] / 1000), 130)
+            elif it["room"] == "更衣区" and abs(y - y1) < 0.15 and 0 < x0 - x < 1.3:
+                label(x + 0.27, cy - 0.52, it["code"], 145)
+                label(x, cy - 0.52, it["size"], 136)
+                label(x - 0.27, cy - 0.52, "顶H+%.3f" % (it["h"] / 1000), 120)
+            elif it["fire"] and abs(x - x0 + 2.5) < 0.5 and 1.9 < y < 2.5:
+                label(x + 1.39, 1.94, it["code"] + "  " + it["size"], 145)
+                label(x + 1.10, 1.94, "顶H+%.3f" % (it["h"] / 1000), 125)
+            else:
+                continue
+            used.add(tuple(it["seg"]))
+    sw = stair_shower(key, _wms())
+    if not sw:
+        return used
+    x0, y0, x1, y1 = sw["rect"]
+    shower_footprint(sh, sw["rect"])
+    ea, eb, eh = sw["ports"]["E"]
+    na, nb, nh = sw["ports"]["N"]
+    line((na, y1), (x0, y1), (x0, y0), (x1, y0), (x1, ea))
+    line((x1, eb), (x1, y1), (nb, y1))
+    for a, b in [((x1, ea), (x1, eb)), ((na, y1), (nb, y1))]:
+        sh.poly([sh.P(*a), sh.P(*b)], layer, closed=False, lineweight=35)
+    cx, cy = (na + nb) / 2, (ea + eb) / 2
+    label(cx + 0.27, cy, "人员风淋", 152)
+    label(cx, cy, "FLS-SW", 130)
+    label(cx - 0.27, cy, "东进  北出", 130)
+    label(cx + 0.33, y1 + 0.68, "出口留空", 155)
+    label(cx + 0.04, y1 + 0.68, "1600×1600", 135)
+    label(cx - 0.21, y1 + 0.68, "非疏散口", 120)
+    label(3.68, 3.28, "更衣区", 126)
+    # 在楼梯平台内分组标注。原门洞高、设备门和设计洞口高不能混标。
+    for it in items:
+        if it["room"] == "更衣风淋室":
+            label(3.53, 1.18, it["code"], 165)
+            label(3.19, 1.18, "拟 " + it["size"], 145)
+            label(2.86, 1.18, "原高2000 待核", 135)
+            used.add(tuple(it["seg"]))
+    part = _wms()["GOWN26"]["part"]
+    length = round((part["newX"][1] - part["newX"][0]) * 1000)
+    label(2.30, 1.18, "拟隔墙 待核", 145)
+    label(1.99, 1.18, "长%d 厚%d" % (length, round(part["t"] * 1000)), 140)
+    if "消防-疏散指示" not in sh.doc.layers:
+        label(1.48, 1.23, "设备门", 146)
+        for x, side, a, b, h in [(1.16, "东", ea, eb, eh), (0.85, "北", na, nb, nh)]:
+            label(x, 1.23, "%s %d×%d" % (side, round((b - a) * 1000), round(h * 1000)), 130)
+    return used
+
+
 def elev_tags(sh, key, fd, rooms):
     """门窗表里的每樘门、每段窗旁写两行（图层 稔田-门窗标高）：编号 宽×高；标高。
     位置：门在门扇的另一边、窗在楼中心远的一侧先试，再试沿墙前后错开、另一侧（门扇外）；挑不压已有的字、不压墙的（12-16 用户「细心点」）。"""
@@ -1401,6 +1559,8 @@ def elev_tags(sh, key, fd, rooms):
     items = DC.floor_items(key)
     paired = aging_pair_tag(sh, rooms, items, ELEV_LAYER)
     paired.update(corner_door_tags(sh, rooms, items, ELEV_LAYER))
+    sh.shower_tags = shower_detail(sh, key, items)
+    paired.update(sh.shower_tags)
     texts = _text_boxes_local(sh, key)
     wl = fd["walls"] or walls_from_rooms(fd)
     solid = unary_union([LineString(w["seg"]).buffer(max(0.05, w.get("t", 0.1) / 2) + 0.02, cap_style=2) for w in wl] or [Polygon()])
@@ -1560,7 +1720,7 @@ def draw_floor(doc, msp, key, src_ents):
     # 核对坐标换算：本方案的柱子落在原图柱子上
     rooms = fd["rooms"]
     walls = fd["walls"] or walls_from_rooms(fd)
-    nw = draw_walls(sh, walls, fd["doors"])
+    nw = draw_walls(sh, walls, shower_wall_cuts(key, fd["doors"]))
     for d in fd["doors"]:
         draw_door(sh, d, rooms)
     for nd in fd["newdoors"]:
@@ -1603,6 +1763,8 @@ def draw_floor(doc, msp, key, src_ents):
         sh.poly([sh.P(x0, y0), sh.P(x1, y1)], "稔田-快速门卷帘", closed=False)
     # 设备、产线、货架、家具
     for o in fd["objs"]:
+        if o.get("shower"):
+            continue  # 设备轮廓与洞口同画，避免再叠设备名称
         layer = {"line": "稔田-产线台", "rack": "稔田-货架", "furn": "稔田-家具", "mach": "稔田-设备"}.get(o["cls"], "稔田-设备")
         sh.poly(sh.rect_pts(o["rect"]), layer)
         if o["cls"] == "mach":                               # 注塑机画个机身中线，分出锁模 / 射台
@@ -1632,9 +1794,15 @@ def draw_floor(doc, msp, key, src_ents):
     # 房间名称 + 面积
     small_rooms = list(aging_openings(rooms).values())
     for r in rooms:
-        if r.get("core") or r.get("wallonly"):
+        if r.get("core") or r.get("wallonly") or r["name"] == "风淋室出口净空":
             continue
         u = unary_union([sbox(*q) for q in r["rects"]])
+        if r["name"] == "装卸口净空" and "消防-安全出口" in doc.layers:
+            continue  # 消防图同一位置标注卷帘门不计疏散
+        if r["name"] == "更衣区" and key in ("26栋3F", "28栋2F"):
+            sh.text("更衣区", *sh.P(11.52, 1.93), 278, "稔田-房间名称")
+            sh.text("%.1f㎡" % u.area, *sh.P(11.04, 1.93), 200, "稔田-房间名称")
+            continue
         if r in small_rooms:
             x0, y0, x1, y1 = r["rects"][0]
             battery = r["name"] == "带电池半成品间"
@@ -1932,7 +2100,7 @@ MANUAL_DEMO = {
     "28栋1F": [dict(rect=[9.17, 3.74, 17.32, 3.99], label="原 AMR 间北墙连门整段拆除 8150（12-03 定，同匠芯拆除图）", replace=True)],
     # 26栋3F 茶水间门（卫生间前室东墙开门洞 820）12-16 用户定茶水间不要门，取消
     # 12-07 晚 楼梯间更衣风淋室并进楼梯下小间：小间西墙（带 1.1 m 小窗）整段拆（layout.ts GOWN26.part.demo）
-    "26栋1F": [dict(rect=[2.61, 2.22, 2.73, 3.98], label="楼梯下小间西墙拆除 1760（含小窗）", replace=True)],
+    "26栋1F": [dict(rect=[2.61, 2.22, 2.73, 3.98], label="拟拆1760含窗，楼梯分隔待核", replace=True)],
     # 12-16 晚 26栋3F 套用 28栋2F：南楼梯门挪到楼梯间东墙（通更衣区，同 28栋2F），东墙开门洞；北墙原门洞封堵（新建墙体图）
     "26栋3F": [dict(rect=[8.92, 1.513, 9.10, 3.013], label="楼梯间东墙开门洞 1500（南楼梯门挪到这里通更衣区，同 28栋2F；北墙原门洞封堵）", replace=True)],
 }
@@ -1943,6 +2111,41 @@ STRIP_KEEP = {"26栋1F": [[9.18, 3.93, 15.93, 4.15]]}
 STRIP_DOOR_LAYERS = {"01-原建筑门窗", "03-平面门"}
 # 12-16 晚 底图原有门要去掉的位置（门洞已封堵，门挪走）：26栋3F 南楼梯北墙原门（门挪到楼梯间东墙，同 28栋2F）
 STRIP_DOORS = {"26栋3F": [[6.95, 3.0, 8.75, 4.3]]}
+
+
+def clean_shower_base(sh, key, base):
+    """只清理方案图重复的实测门符号。原门及墙体保留在拆改底图，防火分隔待核。"""
+    if key == "28栋2F":
+        for e in base:
+            if e.is_alive and e.dxftype() == "DIMENSION" and e.dxf.layer == "01-原建筑墙、柱":
+                x, y = to_local(sh, e.dxf.text_midpoint.x, e.dxf.text_midpoint.y)
+                if 10.4 < x < 10.5 and 3.4 < y < 3.6 and abs(e.get_measurement() - 2500) < 1:
+                    sh.msp.delete_entity(e)  # 实测旧尺寸穿过拟装设备，原始图与拆改图照留
+        return
+    if not stair_shower(key, _wms()):
+        return
+    for e in base:
+        if not e.is_alive:
+            continue
+        if e.dxftype() == "MTEXT" and e.dxf.layer == "GB-文字":
+            x, y = to_local(sh, e.dxf.insert.x, e.dxf.insert.y)
+            if 3 < x < 4 and 2 < y < 4 and "2000" in e.plain_text() and "门槛" not in e.plain_text():
+                sh.msp.delete_entity(e)  # 已与拟定尺寸并列
+            elif 0 < x < 2 and abs(y) < 0.25 and "门槛抬高150" in e.plain_text():
+                e.dxf.insert = sh.P(1.84, -0.16)
+                e.dxf.rotation = 90
+            continue
+        if e.dxf.layer != "03-平面门" or e.dxftype() not in ("ARC", "LWPOLYLINE"):
+            continue
+        bounds = bbox.extents([e])
+        if not bounds.has_data:
+            continue
+        x0, y1 = to_local(sh, bounds.extmin.x, bounds.extmin.y)
+        x1, y0 = to_local(sh, bounds.extmax.x, bounds.extmax.y)
+        if (0.58 < x0 <= x1 < 1.92 and 3.29 < y0 <= y1 < 4.02 or
+                2.98 < x0 <= x1 < 3.92 and 2.19 < y0 <= y1 < 3.1 or
+                12.08 < x0 <= x1 < 13.12 and 4 < y0 <= y1 < 5.05):
+            sh.msp.delete_entity(e)
 
 
 def to_local(sh, x, y):
@@ -2064,6 +2267,7 @@ def strip_demolished(sh, key, fd, base, final, skip=None):
       · DEMO_BLOCK 里外墙、柱子以外的底图实体全删。
     base = 这张底图在 msp 里的实体（base_by_sheet）；final = 本方案的墙（plan_walls）。返回统计。"""
     G = demo_geom(sh, key, fd, base, final)
+    clean_shower_base(sh, key, base)
     n_sd = 0
     for q in STRIP_DOORS.get(key, []):                     # 门洞封堵、门挪走的：底图门扇整樘去掉
         zq = sbox(*q)
@@ -2080,7 +2284,7 @@ def strip_demolished(sh, key, fd, base, final, skip=None):
             if zq.contains(sbox(min(a0, b0), min(a1, b1), max(a0, b0) + 1e-4, max(a1, b1) + 1e-4)):
                 sh.msp.delete_entity(e)
                 n_sd += 1
-    if n_sd and isinstance(base, list):
+    if isinstance(base, list):
         base[:] = [e for e in base if e.is_alive]          # 调用方后面还用这份列表
     s = fd["shell"]
     Wd, Dp = s["W"], s["D"]

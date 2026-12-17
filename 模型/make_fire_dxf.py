@@ -103,6 +103,10 @@ def exits_1f(key):
             rr = [[q[0], q[1] - oy, q[2], q[3] - oy] for q in r["rects"]] if bid == "26栋" else [list(q) for q in r["rects"]]
             dd = [[d[0], d[1] - oy, d[2], d[3] - oy] for d in (r.get("doors") or [])] if bid == "26栋" else [list(d) for d in (r.get("doors") or [])]
             cores.append(dict(name=r["name"], rects=rr, doors=dd))
+    # 保留核心筒原始门洞供建筑核对。风淋占用的门洞不作疏散目标。
+    sw = M.stair_shower(key, W)
+    for c in cores:
+        c["shower_only"] = bool(sw and c["doors"] == [sw["seg"]])
     names = {}
     if bid == "26栋":
         for nm, (wl, s0, s1) in L26.FIRE_EXITS.items():
@@ -120,6 +124,8 @@ def exits_1f(key):
                 kind, nm = "link", "连廊门洞"
             elif c is not None and "楼梯" in c["name"]:
                 kind, nm = "stairext", nm or ("西北楼梯外门" if (c["rects"][0][1] + c["rects"][0][3]) / 2 > D / 2 else "西南楼梯外门")
+                if c["shower_only"]:
+                    kind = "discharge"  # 仍供楼上人员出楼，不能据此增加首层车间可达出口
                 stair_out.add(c["name"] + str(c["rects"][0]))
             elif c is not None:
                 kind, nm = "room", nm or "%s外门" % c["name"].replace("（现有）", "")
@@ -149,6 +155,8 @@ def exits_1f(key):
         has_out = (c["name"] + str(c["rects"][0])) in stair_out
         pos = "北" if (c["rects"][0][1] + c["rects"][0][3]) / 2 > D / 2 else "南"
         for d in c["doors"]:
+            if sw and list(d) == sw["seg"]:
+                continue
             if "货梯" in c["name"] and d[0] > 8.5:                       # 楼梯 / 货梯合在一个核心筒里：货梯门不算
                 continue
             ex.append(dict(name="%s楼梯（首层）" % ("西北" if pos == "北" else "西南"), seg=tuple(d), w=seg_len(d), h=2.1,
@@ -230,7 +238,9 @@ def floor_fire(key, fd):
             if e["w"] < 1.2 - 1e-6:
                 flags.append(("%s 净宽 %d：首层外门最小净宽 1,200（GB 50016 第 3.7.5 条），要放宽" % (e["name"], round(e["w"] * 1000)), mid(e["seg"])))
         rollers = [e for e in ex if e["kind"] == "roller"]
-        if len(ok) < 2:
+        if len(ok) < 2 and any(e["kind"] == "discharge" for e in ex):
+            flags.append(("车间仅剩 %d 处候选外出口，须核独立第二出口及沿途通行，卷帘门不计" % len(ok), (Wd / 2, D / 2)))
+        elif len(ok) < 2:
             flags.append(("本层能算疏散门的外门只有 %d 处；卷帘门不能作疏散门（GB 50016 第 6.4.11 条）→ 卷帘门旁 / 门扇上要加平开疏散门（≥1,200）" % len(ok),
                           mid(rollers[0]["seg"]) if rollers else (Wd / 2, D / 2)))
     else:
@@ -300,7 +310,7 @@ def floor_fire(key, fd):
             spec.append("原料暂存间按丙类中间仓库：防火墙 ≥ 3.00 h、甲级防火门、1.50 h 楼板（GB 50016 第 3.3.6 条、GB 55037 第 4.2.3 条），图上已画")
         # 12-04 旁通门 12-03 晚随更衣间去掉（风淋室不算疏散门）→ 用户「补 A 门」：东隔墙中段补一樘（layout.ts EXIT26），说明按 EXIT26 写
         ex26 = [e.get("at", "").replace("（平时关闭）", "") for e in (W.get("EXIT26") or [])]
-        spec.append("洁净区（点划线）安全出口 %d 个：%s疏散门，平开、平时关闭、向疏散方向开（风淋室、货淋室不计）；%s"
+        spec.append("洁净区内隔墙门 %d 个：%s疏散门，平开、平时关闭、向疏散方向开（风淋室、货淋室不计）；%s"
                     % (len(ex26), "、".join(ex26), "洁净区不吊顶（甲方 12-16 定），隔墙用 A 级彩钢板（岩棉芯）、封到梁底 / 楼板底，不用可燃芯材（GB 50073）" if (W.get("CEIL26") or {}).get("none")
                        else "隔墙、吊顶用 A 级彩钢板（岩棉芯），不用可燃芯材（GB 50073）"))
         # 12-03 晚 用户「我们办公室是只从风淋门进入的，通向楼栋外的那个门不要」：办公室（南）没有直通室外的门了 → 说明改写 + 标红旗给设计核
@@ -320,10 +330,10 @@ def floor_fire(key, fd):
         # 12-07 晚 用户「风淋门+更衣，一个独立的室」：西南楼梯间首层北半截隔成更衣风淋室（并入楼梯下小间），门是小间原有那樘、开在封闭楼梯间里
         gw = W.get("GOWN26") or {}
         if gw.get("part"):
-            spec.append("西南楼梯间首层北半截新砌不燃隔墙隔出更衣风淋室（约 %d ㎡，并入楼梯下小间），门为乙级防火门（常闭、带闭门器）；楼梯通道（南半截，净宽约 1.9 m）不放东西。"
-                        "门开在封闭楼梯间内，GB 50016 第 6.4.2 条要求楼梯间墙上不应开设其他门窗洞口，请设计核定（不行就把更衣风淋室的门改开在西外墙）" % round(gw.get("area") or 0))
+            spec.append("西南外门保留供楼梯出楼，门槛高差待查。风淋不作疏散通道。洁净区内门不等同直通室外出口，图示距离仅为直线筛查。")
             d0, d1 = gw["part"]["door"]
-            flags.append(("西南楼梯间里隔出更衣风淋室，门开在封闭楼梯间内（GB 50016 第 6.4.2 条），乙级防火门，请设计核定", ((d0 + d1) / 2, gw["rect"][1] - W["B26"]["oy"] + 0.1)))
+            flags.append(("更衣隔墙、原洞及旁通待核，禁据图拆改（GB 55037 第7.1.8条）",
+                          ((d0 + d1) / 2, gw["rect"][1] - W["B26"]["oy"] + 0.1)))
     vl = {v["b"] for v in W.get("VLIFTS") or []}
     vfl = {"28": ("1F", "2F"), "26": ("1F", "2F", "3F")}
     for b_ in sorted(vl):
@@ -331,9 +341,9 @@ def floor_fire(key, fd):
             spec.append("垂直输送机穿 %s 楼板：井道用防火隔墙封闭，各层进出箱口设防火卷帘 / 防火门（与火灾报警联动），否则各层面积要合并算一个防火分区"
                         % "–".join(vfl[b_][::len(vfl[b_]) - 1]))
     if key == "28栋1F":
-        spec.append("整层按丙 2 项仓库：%.0f ㎡ > 1,200 ㎡，须设自动喷水灭火系统（货架内是否加喷头按 GB 50084 储物仓库要求由设计定）；仓库安全出口不少于 2 个（第 3.8.2 条）" % area)
+        spec.append("整层按丙 2 项仓库：%.0f ㎡ > 1,200 ㎡，须设自动喷水灭火系统（货架内是否加喷头按 GB 50084 储物仓库要求由设计定）；仓库安全出口数量按 GB 55037 第7.2.3条复核" % area)
         spec.append("仓库与 2F、3F 厂房同在一栋：楼板 ≥ 1.50 h、楼梯间封闭，二者按不同防火分区（待设计定是否允许、做法）")
-        spec.append("电池仓（锂电池）、电子仓按丙类储存、单独分隔（待设计核）；化学品仓在楼外小房（甲级防火门、挡液坎）")
+        spec.append("电池仓、电子仓的储存类别、防火墙、甲级防火门适用性及疏散门向待核（GB 55037 第4.2.6、6.4.2、7.1.6、7.1.7条）。核门扇、货架与有效通行宽度。化学品仓在楼外小房（甲级防火门、挡液坎）")
     if key.endswith("1F"):
         spec.append("连廊门洞设防火卷帘（耐火极限 / 做法待消防设计定）；连廊为雨棚 + 毛玻璃通道，两栋按独立建筑核防火间距")
     if offices and key != "26栋1F":
@@ -392,9 +402,9 @@ def outward(e, Wd, D):
 def flag_text(sh, s, p, k):
     """待核：红色圆圈编号放在出事的位置，文字进说明。"""
     x, y = sh.P(*p)
-    r = 650
+    r = 290 if "更衣隔墙" in s else 650
     sh.msp.add_circle((x, y), r, dxfattribs=dict(layer="消防-待核"))
-    sh.text("%d" % k, x, y, 600, "消防-待核")
+    sh.text("%d" % k, x, y, 260 if r == 290 else 600, "消防-待核")
 
 
 # ============================================================================ 图框
@@ -506,7 +516,7 @@ def draw_evac(sh, key, fd, ff):
     for e in ff["ex"]:
         m = mid(e["seg"])
         u = outward(e, Wd, D)
-        PL(sh, [(e["seg"][0], e["seg"][1]), (e["seg"][2], e["seg"][3])], "消防-安全出口" if e in ff["ok"] or e["kind"] == "stairhall" else "消防-待核", lineweight=70)
+        PL(sh, [(e["seg"][0], e["seg"][1]), (e["seg"][2], e["seg"][3])], "消防-安全出口" if e in ff["ok"] or e["kind"] in ("stairhall", "discharge") else "消防-待核", lineweight=70)
         if e in ff["ok"]:
             k += 1
             a = (m[0] - u[0] * 1.2, m[1] - u[1] * 1.2)
@@ -514,6 +524,9 @@ def draw_evac(sh, key, fd, ff):
             arrow_local(sh, a, b, "消防-安全出口")
             e["no"] = "①②③④⑤⑥⑦⑧"[k - 1] if k <= 8 else str(k)
             inner_text(["安全出口%s" % e["no"], "净宽 %d%s" % (round(e["w"] * 1000), " · 乙级防火门" if e["kind"] == "stair" else "")], m, u, "消防-安全出口", 300)
+        elif e["kind"] == "discharge":
+            arrow_local(sh, (m[0], m[1] + 0.35), (m[0], m[1] - 1.6), "消防-安全出口")
+            TX(sh, "楼梯出楼口", m[0] + 0.69, m[1] - 2.7, 164, "消防-标注")
         elif e["kind"] in ("roller", "link"):
             lab = {"roller": ["卷帘门", "不计入疏散"], "link": ["连廊门洞", "防火卷帘"], "room": [e["name"].split("外门")[0].split("新开")[0], "该房间专用门"]}[e["kind"]]
             inner_text(lab, m, u, "消防-待核" if e["kind"] != "room" else "消防-标注", 240)
@@ -606,7 +619,7 @@ def draw_light(sh, key, fd, ff):
         return min((ls.distance(Point(p)) for ls in tl), default=0)
     cnt = defaultdict(int)
     # 安全出口标志灯：每个安全出口 / 楼梯门 + 面积 > 100 ㎡ 砌墙房间的门（疏散门）
-    for e in ff["ok"] + [x for x in ff["ex"] if x["kind"] == "stairhall"]:
+    for e in ff["ok"] + [x for x in ff["ex"] if x["kind"] in ("stairhall", "discharge")]:
         m = mid(e["seg"])
         u = outward(e, Wd, D)
         p = (m[0] - u[0] * 0.6, m[1] - u[1] * 0.6)
@@ -674,7 +687,7 @@ def draw_light(sh, key, fd, ff):
         for i in range(k + 1):
             t = i / k
             cand.append(((q[0] + q[2]) / 2, q[1] + h * t) if along_y else (q[0] + w * t, (q[1] + q[3]) / 2))
-    for e in ff["ok"] + [x for x in ff["ex"] if x["kind"] == "stairhall"]:
+    for e in ff["ok"] + [x for x in ff["ex"] if x["kind"] in ("stairhall", "discharge")]:
         m = mid(e["seg"])
         u = outward(e, Wd, D)
         cand.append((m[0] - u[0] * 1.5, m[1] - u[1] * 1.5))
@@ -1017,8 +1030,12 @@ def build(kind, src, picked, summary):
     loader.execute()
     frames = []
     allx0, ally1 = 1e18, -1e18
+    base = M.base_by_sheet(msp, ORDER)
     for i, key in enumerate(ORDER):
+        start = len(msp)
         sh, fd = M.draw_floor(doc, msp, key, picked[key])
+        if key in ("26栋1F", "28栋2F"):
+            M.strip_demolished(sh, key, fd, base[key], M.plan_walls(sh, list(msp)[start:])[1])
         ff = summary.get(key) or floor_fire(key, fd)
         summary[key] = ff
         ext = bbox.extents([e for e in picked[key] if e.dxf.layer in ("01-原建筑墙、柱", "01-平面外尺寸")])
@@ -1183,7 +1200,7 @@ REMAIN = [
     "垂直输送机（28栋 1F–2F、26栋 1F–3F）穿楼板：井道防火隔墙封闭，各层进出箱口设防火卷帘 / 防火门。",
     "各车间每班实际人数（决定是否劳动密集型、是否特殊建设工程，以及疏散宽度复核）。",
     "26栋1F 南头品质办公室、注塑办公室（12-17 还原成两间）按使用要求只经风淋室 → 洁净车间进出，南外墙不开门：GB 50016 第 3.3.5 条要求丙类厂房内办公室至少 1 个独立安全出口，请设计核定（不行就在南外墙开一樘只出不进的疏散门）。",
-    "26栋1F 西南楼梯间首层北半截隔成更衣风淋室（并入楼梯下小间），门开在封闭楼梯间内：GB 50016 第 6.4.2 条要求楼梯间墙上不应开设其他门窗洞口，请设计核定（门按乙级防火门；不行就把门改开在西外墙）。",
+    "26栋1F 西南更衣与风淋涉及封闭楼梯间分隔（GB 55037 第7.1.8条），复核原洞、旁通及独立疏散。西南外门保留供楼梯出楼，不经风淋计入车间出口。",
     "新开外门（28栋 西北楼梯首层、26栋 西北疏散门放宽）涉及外墙开洞 / 补墙，需结构和现场核实；28栋 西北楼梯外门是 28栋1F 两个安全出口的前提，开不了要改在西南出货门洞分出疏散门。",
 ]
 
