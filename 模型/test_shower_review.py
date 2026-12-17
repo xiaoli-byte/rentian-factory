@@ -64,6 +64,20 @@ class ShowerReviewTest(unittest.TestCase):
         self.assertFalse(any(list(e["seg"]) == sw["seg"] for e in ff["targets"]))
         self.assertFalse(any(e["kind"] == "discharge" for e in ff["ok"]))
 
+    def test_exit_notes_follow_current_layout(self):
+        import make_permit_walls as PW
+        _, fire = DC._mods()
+        key = "26栋1F"
+        ff = fire.floor_fire(key, M.floor_data(key))
+        self.assertEqual(len(ff["ok"]), 1)
+        self.assertFalse(PW.wms_doors(key))
+        self.assertIn("维持原洞口", "".join(PW.FLOOR_NOTES["new"][key]))
+        for count in (1, 2):
+            data = {key: dict(ff, ok=ff["ok"] * count)}
+            row, = [s for k, _, s in fire.review_rows(data) if k == key]
+            self.assertIn("候选外出口 %d 处" % count, row)
+            self.assertEqual("须核定独立第二出口" in row, count < 2)
+
     def test_esd_inward_swing_hits_rack(self):
         fd = M.floor_data("28栋1F")
         door = next(d for d in fd["doors"] if d["seg"] == M._wms()["ESD28"]["pdoor"])
