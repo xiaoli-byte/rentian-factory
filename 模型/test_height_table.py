@@ -1,6 +1,7 @@
 """各专业出图前核对高度表中的已定做法和建议值。"""
 import unittest
 
+import floors_upper as fu
 import height_table as ht
 import make_fitout_set as fit
 import make_hvac_system as hv
@@ -25,6 +26,32 @@ class HeightTableTest(unittest.TestCase):
             self.assertIn("无尘板吊顶，底 3000", ceiling[k])
             self.assertIn("嵌入，灯面齐平 3000", self.rows["灯具安装高度"][k])
             self.assertNotIn("待定", hv.CEIL_TXT[k])
+
+    def test_clean_workshop_scope(self):
+        by_key = {c["key"]: c for c in hv.CLEAN}
+        self.assertEqual(set(fu.UPPER_CLEAN_ROOMS), {"26栋3F", "28栋2F"})
+        for key, area in (("26栋3F", 732.1), ("28栋2F", 710.0)):
+            self.assertEqual(round(fu.upper_clean_area(key), 1), area)
+            self.assertTrue(by_key[key]["decided"])
+            self.assertEqual(by_key[key]["rooms"], (fu.CLEAN_WORKSHOP, "更衣区"))
+            self.assertEqual(mep.CEIL_ROOMS[key], by_key[key]["rooms"])
+            self.assertIn("十万级", self.rows["吊顶做法、吊顶底标高"][key])
+            self.assertIn("净化空调", self.rows["空调、风口"][key])
+            self.assertIn("十万级", hv.CEIL_TXT[key])
+
+    def test_stair_and_toilet_finishes(self):
+        import make_cad_dxf as cad
+        for key in ht.ORDER:
+            cores = fu.FLOORS[key]["cores"] if key in fu.FLOORS else cad.floor_data(key)["rooms"]
+            stairs, toilets = fit.finish_rects(key, cores, cad.toilets().get(key))
+            self.assertEqual(len(stairs), 2)
+            self.assertTrue(all(q[2] < 9.1 for q in stairs))
+            self.assertEqual(bool(toilets), key != "26栋1F")
+            if toilets:
+                self.assertTrue(all(q[0] >= 12.4 and q[1] > 45 for q in toilets))
+                area = sum((x1 - x0) * (y1 - y0) for x0, y0, x1, y1 in toilets)
+                self.assertTrue(19 <= area <= 21.2, (key, area))
+        self.assertNotEqual(fit.FINISH_COLORS[fit.STAIR_LAYER], fit.FINISH_COLORS[fit.WC_LAYER])
 
     def test_recommendations_and_constraints(self):
         for cells in self.rows.values():

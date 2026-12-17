@@ -91,7 +91,7 @@ RULES = [
     "一只箱里设备台数少时，需要系数法偏不保守，须电气设计按设备铭牌复核。",
     "开关：末端回路额定电流 ≥ %.2f × 回路电流；配电箱进线开关 ≥ %.1f × 箱计算电流，并且比最大一路出线至少大一档；上级出线开关和箱进线开关取同一档，上下级整定配合由电气设计定。"
     "插座、工位、潮湿场所回路加 30 mA 剩余电流保护。" % (K_IN, K_BOX),
-    "电缆：干线和三相回路用 WDZ-YJY（低烟无卤交联聚乙烯绝缘聚烯烃护套铜芯电缆）沿桥架敷设；单相末端回路用 WDZ-BYJ 穿 JDG 管。"
+    "电缆：普通干线和三相回路用 WDZ-YJY 0.6/1 kV（低烟无卤交联聚乙烯绝缘聚烯烃护套铜芯电缆）沿桥架敷设；普通单相末端用铜芯 WDZ-BYJ 450/750 V 穿 JDG 管。进场核导体电阻、护套标识与检测报告。消防回路另核耐火及供电时长。"
     "截面按载流量选：GB/T 16895.6 表 B.52.12（铜芯、交联聚乙烯、敷设方式 E）× 综合修正 %.2f（环境 40 ℃ %.2f × 桥架多回路并列 %.2f）≥ 开关额定电流；"
     "干线另按估算长度校核电压降 ≤ %.1f%%，超了放大一档。PE 线：相线截面 ≤ 16 平方毫米时和相线相同，16–35 时取 16，更大取相线的一半。" % (KCORR, K_T, K_G, DU_MAX),
     "产线：一条流水线的线体、贴着这条线摆的设备和线上工位的用电合成一路，配电容量 = 合计 × %.1f（留 %d%% 余量），从所在车间的动力箱单独拉一路到线头的线边电源箱，开关按这个容量的电流选；"
@@ -342,6 +342,17 @@ SUPP = dict(
 
 
 # ============================================================================================ 设计：设备 → 配电箱 → 回路
+def machine_ratings(rows):
+    out = {}
+    for r in rows:
+        if r["bld"] == "26栋" and r["g"] in ("G01", "G02", "G03"):
+            name = r["name"].replace("(立式机）", "立式")
+            out[name] = r["kw"]
+            if name.endswith("T"):
+                out.setdefault(name.split()[-1], r["kw"])
+    return out
+
+
 def design():
     import make_cad_dxf as M
     import floors_upper as FU
@@ -425,13 +436,7 @@ def design():
                 by[r["name"]].append(r)
 
         if key == "26栋1F":
-            KW = {}
-            for r in ROWS:
-                if r["bld"] == b and r["g"] in ("G01", "G02", "G03"):
-                    nm = r["name"].replace("(立式机）", "立式")
-                    KW[nm] = r["kw"]
-                    if nm.rsplit(" ", 1)[-1].endswith("T"):
-                        KW.setdefault(nm.rsplit(" ", 1)[-1], r["kw"])
+            KW = machine_ratings(ROWS)
             machs = [o for o in fd["objs"] if o["cls"] == "mach"]
             n_mach, inst = len(machs), 0.0
             # 柱边分箱：每排注塑机按南北顺序两台一组，挂在本排旁边那列柱子上离这两台最近的一根（柱子南面）
@@ -498,10 +503,13 @@ def design():
             add("26-1AP5", "模具保养维修区插座、模具清洗机", None, 3, None, n=2, reserve=True, note="功率待注塑部")
             add("26-1AL1", "人员风淋室", None, 3, None, reserve=True, note="功率待厂家")
             ca = W["CEIL26"]["area"]
-            kw = round(ca * PV["COOL_C"][0] / PV["COP"][0] / 1000, 1)
-            add("26-1AK1", "净化空调机组电控柜（洁净区 %d ㎡）" % ca, kw, 3, "G12", lump=True, assumed=True, note="待净化专项")
-            assume.append("26栋1F 洁净区净化空调：清单里没有（清单只有通风降温 %.1f kW）。暂按清单里无尘车间的指标算：%d ㎡ × %g W/㎡ ÷ 空调能效 %g = %.1f kW；"
-                          "注塑机发热大，实际要净化空调专项按机台算，可能更高。" % (sum(pe_row(r) for r in mine if r["g"] == "G12"), ca, PV["COOL_C"][0], PV["COP"][0], kw))
+            import make_hvac_system as thermal
+            heat = thermal.get_design()["clean"][0]["thermal"]
+            assert inst == sum(heat["kw"].values())
+            kw = round(heat["reserve"] / PV["COP"][0], 1)
+            add("26-1AK1", "净化空调机组电控柜（洁净区 %d ㎡）" % ca, kw, 3, "G12", lump=True, assumed=True, note="热工比选预留，按选型输入复核")
+            assume.append("26栋1F 现行%d台注塑机装机%.1f kW。热工比选取较大预留 %d kW 冷量，COP %g，折电 %.1f kW。风机及泵按厂家输入另核，不按此选断路器。"
+                          % (n_mach, inst, heat["reserve"], PV["COP"][0], kw))
             # 屋面：空压机、冷却水 = 比例 × 现行布局注塑机装机
             ukw = round(PV["UTIL"][0] * inst, 1)
             add("26-RAP1", "空压机、冷干机、冷水机 / 冷却塔、水泵", ukw, 3, "G05", lump=True, note="分回路待设备选型")
@@ -834,7 +842,7 @@ def design():
         extra = [("洁净区", [(q[0], q[1] + 30.0, q[2], q[3] + 30.0) for q in W["CEIL26"]["rects"]])] if key == "26栋1F" else []
         fd_ = floors[key]["fd"]
         # 照明
-        LD = EP.light_design(key, fd_, als, extra)
+        LD = EP.light_design(key, fd_, als, extra, HD)
         its = [it for b_ in boxes.values() if b_["key"] == key for it in items[b_["id"]] if it["g"] == "G11" and it["lump"] and it["kw"]]
         old = sum(it["kw"] for it in its)
         for b_ in boxes.values():
@@ -1243,7 +1251,15 @@ PLAN_KEEP = ["稔田-产线台", "稔田-设备", "稔田-货架", "稔田-行�
 ZONE_STYLE = [("ANSI31", 90, 3, 0), ("ANSI31", 90, 5, 90), ("ANSI31", 90, 30, 45), ("ANSI31", 90, 6, 135), ("ANSI37", 90, 4, 0), ("ANSI31", 140, 94, 0)]
 PLAN_NO0 = 6                   # 配电平面图的起始图号（前面：目录、说明、一览表、产线负荷表、两张干线图）
 RISE = {"26栋": (18.8, 0.75), "28栋": (18.4, 0.75)}          # 楼上竖向干线引上点（匠芯 11-30 图「原楼层有进线」一带；示意，待现场核实）
-TRUNK_X = {"26栋1F": 19.95, "26栋2F": 7.75, "26栋3F": 10.2, "28栋1F": 11.7, "28栋2F": 10.2, "28栋3F": 7.65}     # 干线沿哪条通道往北走（楼内 lx，示意）
+TRUNK_X = {"26栋1F": 20.105, "26栋2F": 7.75, "26栋3F": 13.15, "28栋1F": 11.7, "28栋2F": 11.9, "28栋3F": 6.9}     # 干线沿哪条通道往北走（楼内 lx，示意）
+
+
+def trunk_path(b, p0, tx):
+    """配电与管综共用。横向支线错开喷淋接立管段、冷媒和配水管，再就近落箱。"""
+    x, y = b["pos"]
+    offset = {"26-1AP5": -1.05, "26-2AP4": 1.35, "26-2AP1": 0.65, "26-2AP3": -0.85, "26-2AL2": 0.75}
+    via = y + offset.get(b["id"], 0)
+    return [p0, (tx, p0[1]), (tx, via), (x, via)] + ([(x, y)] if via != y else [])
 
 
 def plan_draw(sh, msp, key, fd, ctx):
@@ -1305,7 +1321,7 @@ def plan_draw(sh, msp, key, fd, ctx):
         if abs(by - p0[1]) < 2.5 or abs(bx - p0[0]) < 0.6 or (fl == "1F" and b["parent"] != "电房" and D["boxes"][b["parent"]]["parent"] != "电房"):
             pts = [p0, (bx, p0[1]), (bx, by)]                    # 就近的箱、沿柱列的柱边分箱：直接走（一层总柜下面的各箱照原来沿主干走）
         else:
-            pts = [p0, (tx, p0[1]), (tx, by), (bx, by)]
+            pts = trunk_path(b, p0, tx)
         routes.append(pts)
         msp.add_lwpolyline([P(q) for q in pts], dxfattribs=dict(layer="电-干线"))
     runs = defaultdict(list)                                     # 同一条直线上的各段 → 合起来超过 6 m 的画成双线（主干桥架）
@@ -1547,14 +1563,18 @@ def plan_light(sh, msp, key, fd, ctx):
     rows.append((("line", "电-照明线"), "同色虚线 = 同一回路（走线示意）；箭头旁 = 箱·回路号·盏数"))
     rows.append((("circle", "电-开关"), "开关（几联、所控回路）；带斜线的方框 = 照明开关箱（每路一位）"))
     rows.append((("box", "电-配电箱"), "照明插座箱 %s；本层 %d 盏 %.1f kW" % ("、".join("%s %d 路" % (bb["id"], sum(1 for c in LD["circuits"] if c["box"] == bb["id"])) for bb in bs), len(LD["lamps"]), LD["kw"])))
-    group_rows(rows, "盏", 21 if key.startswith("26") else 12)      # 28栋图上方的总尺寸更靠上，图例每列只放得下 4 行
-    notes = ["灯位照匠芯灯具布置图（和 装施 灯具布置图同一套数据，26栋一层用按行车调整过的位置），原有的灯不改位置；逐房间按利用系数法估算了照度（见照度估算表），不够的房间补了灯（红框，位置是建议位置）。"
+    import ceiling_layout as CL
+    rows.insert(0, (None, CL.heights(key)[0]))
+    group_rows(rows, "盏", 20 if key.startswith("26") else 11)      # 28栋图上方的总尺寸更靠上，图例每列只放得下 4 行
+    notes = ["灯位照匠芯灯具布置图（和 装施 灯具布置图同一套数据，26栋一层用按行车调整过的位置），结合墙柱、风口及天车调整灯位；逐房间按利用系数法估算了照度（见照度估算表），不够的房间补了灯（红框，位置是建议位置）。"
              "应急照明和疏散指示不在本图（见消施）。"
              "每路不超过 1.5 kW、不超过 25 盏（GB/T 50034-2024 第 7.2.2 条：单相分支回路电流不宜大于 16 A，所接 LED 灯具数不宜超过 25 个）；照明和插座分开回路。",
              "回路号是本层照明插座箱（南头 AL1、北头 AL2）的出线回路号（同配电箱系统图），房间归离它近的那只箱，跨度大的车间和公共区按灯的位置分到两只箱。开关 MCB 16 A，导线 WDZ-BYJ-3×2.5 穿 JDG20，沿吊顶内或梁下明敷；"
              "按 2.5 平方毫米算压降超过 2.5% 的回路放大到 4 平方毫米（图例里标了）。",
              "开关位置是按现行门的位置定的建议位置（门边、距地 1.3 m），现场可调。一间房不超过 3 路的用 1～3 联开关；超过 3 路的在门边设照明开关箱；公共区（大厅、通道）的开关设在照明插座箱旁。"
              "几间小房间合用一路的，各间在自己门边设开关。匠芯 11-30 开关连线图上的开关，和本图的房间对得上的（2 m 以内）位置照匠芯的，其余按现行布局的门重新定。"]
+    if key in ("26栋3F", "28栋2F"):
+        rows.append((None, "十万级组装车间及更衣区用密封嵌入式洁净灯。功率按原灯暂估，选型后复算。"))
     if LD["flags"]:
         notes.append("%s 补灯：" % key + "；".join(LD["flags"]) + "。")
     return notes, rows, dict(灯=len(LD["lamps"]), 回路=len(LD["circuits"]), 开关=len(LD["switches"]))
@@ -2281,7 +2301,7 @@ def build_sheets(D, plan_recs, path, more=()):
     # ---- 照度估算表（12-16）
     import elec_points as EP
     x0, y0, x1, y1 = sheet(*sheets[ext_no0 + n_ins + 2][:2])
-    T("照度估算表（利用系数法；原有的灯照匠芯灯具布置图，不够的房间补灯）", (x0 + x1) / 2, y1 - 3, 4.6, TA.MIDDLE_CENTER)
+    T("照度估算表（利用系数法；按协调后灯位，不够的房间补灯）", (x0 + x1) / 2, y1 - 3, 4.6, TA.MIDDLE_CENTER)
     wcol = (x1 - x0 - 6) / 2.0
     ybs = []
     for k, bld in enumerate(("26栋", "28栋")):

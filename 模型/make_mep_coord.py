@@ -30,6 +30,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 os.environ["RT_CD"] = "1"
 from height_table import GRID_MM
+from floors_upper import UPPER_CLEAN_ROOMS
 
 DATE = os.environ.get("RT_CAD_DATE") or __import__("datetime").date.today().isoformat()
 TAG = DATE.replace("-", "")
@@ -41,8 +42,7 @@ CN_FLOOR = {"1F": "一层", "2F": "二层", "3F": "三层"}
 # ---------------------------------------------------------------- 本图定的数（假设，图上都写明）
 SLAB_T = 120                    # 楼板厚 mm：没有结构图，假设 120
 CEIL_H = GRID_MM                # 26栋3F 无尘车间和 28栋2F 同高
-CEIL_ROOMS = {"26栋3F": ("塑料包胶类组装车间", "更衣区"),     # 12-16 晚 布局同 28栋2F
-              "28栋2F": ("塑料包胶类组装车间", "更衣区"),
+CEIL_ROOMS = {**UPPER_CLEAN_ROOMS,
               "28栋3F": ("办公区", "接待会议室", "生产/计划会议室", "小会议室", "接待区/吧台", "培训室/活动室", "文控/法规室", "留样室", "实验室", "机房", "验货房")}
 CEIL_GAP = {"26栋1F": 50, "26栋3F": 50, "28栋2F": 50, "28栋3F": 100}       # 吊顶构造占的高度：洁净 / 无尘车间彩钢板吊顶按板厚 50；办公区轻钢龙骨吊顶按 100
 CEIL_KIND = {"26栋1F": "洁净区彩钢板吊顶", "26栋3F": "无尘车间吊顶", "28栋2F": "无尘车间吊顶", "28栋3F": "办公区吊顶"}
@@ -183,7 +183,7 @@ def collect():
             if abs(by - p0[1]) < 2.5 or abs(bx - p0[0]) < 0.6 or (fl == "1F" and b["parent"] != "电房" and boxes[b["parent"]]["parent"] != "电房"):     # 同 make_power_system.plan_draw（12-16 第三版：一层总柜下面的各箱沿主干走）
                 routes.append((b, [p0, (bx, p0[1]), (bx, by)]))
             else:
-                routes.append((b, [p0, (tx, p0[1]), (tx, by), (bx, by)]))
+                routes.append((b, PS.trunk_path(b, p0, tx)))
         lines = [(b, LineString(p)) for b, p in routes if LineString(p).length > 0.3]
         if not lines:
             continue
@@ -218,14 +218,15 @@ def collect():
             b = risers[p["js"]]["pos"]
             a = p["pos"]
             dn = p["dn_s"] or 25
-            add(p["key"], "水", "给水 %s" % p["js"], "给水管", "水管", [a, (a[0], b[1]), b], 0.06, dn, "给水支管 DN%d（用水点 %d）" % (dn, p["no"]))
+            add(p["key"], "水", "给水 %s" % p["js"], "给水管", "水管", [a, WS.branch_mid(p, a, b, False), b], 0.06, dn, "给水支管 DN%d（用水点 %d）" % (dn, p["no"]))
         rid = p["ws"] or p.get("nl")
-        if rid and p["dn_d"] and p["floor"] in ("2F", "3F"):
+        # 同层架空区的支管在水施平面绘制，不计入下层顶部管线。
+        if rid and p["dn_d"] and p["floor"] in ("2F", "3F") and not WS.side_waste(p):
             below = p["bld"] + ("1F" if p["floor"] == "2F" else "2F")
             b = (risers.get(rid) or hv[rid])["pos"]
             a = (p["pos"][0] + 0.22, p["pos"][1] + 0.22)
             L = abs(a[0] - b[0]) + abs(a[1] - b[1])
-            add(below, "水", "排水 %s" % rid, "排水横支管（上一层的）", "水管", [a, (a[0], b[1]), b], 0.12, p["dn_d"] + L * 26.0,
+            add(below, "水", "排水 %s" % rid, "排水横支管（上一层的）", "水管", [a, WS.branch_mid(p, a, b, True), b], 0.12, p["dn_d"] + L * 26.0,
                 "%s 排水横支管 DN%d，坡降约 %d（用水点 %d）" % (p["key"][3:], p["dn_d"], L * 26, p["no"]), rank=RANK["排水"])
     for bld, path in WS.MAIN_1F.items():
         qt = sum(r["q"] for r in risers.values() if r["bld"] == bld and r["kind"] == "J")
@@ -309,6 +310,16 @@ def _gap(a, b):
     return GAP_TRAY if "桥架" in (a["grp"], b["grp"]) else GAP
 
 
+def crossing_height(up, dn, overlap, line):
+    """排水由上游向立管找坡。取交叠范围最下游处累计坡降，整段及末端仍核全坡降。"""
+    from shapely.geometry import Point
+    required = up["ct"] + up["hb"] + _gap(up, dn) + dn["hb"]
+    if up["rank"] != RANK["排水"] or overlap.geom_type != "Polygon":
+        return required
+    end = max(line.project(Point(p)) for p in overlap.exterior.coords)
+    return required - math.floor(max(0, line.length - end) * 26)
+
+
 def analyse(D):
     from shapely.geometry import LineString, Point, box
     res = OrderedDict()
@@ -368,6 +379,7 @@ def analyse(D):
                         mnx, mny, mxx, mxy = part.bounds
                         plen = max(mxx - mnx, mxy - mny)
                         par = plen > max(3.0 * max(a["w"], b["w"]), 2.0)                # 重叠很长 = 两条线画在同一位置
+                        R = crossing_height(up, dn, part, geo[up["id"]][0])
                         cl, lack = cls_of(R, sp, lo)
                         cross.append(dict(key=key, x=round(c.x, 1), y=round(c.y, 1), a=up, b=dn, R=R, lo=lo, zt=zt, zh=zh, cls="P" if par else cl, lack=lack,
                                           sub="重叠" if par else "", plen=round(plen, 1)))
@@ -429,11 +441,17 @@ def analyse(D):
                                 why="天花机上方和四周要留检修空间", fix="管线从机子旁边绕开，或挪机位；叠着走的只能放在梁窝里，要核高度", pts=[(u[1], u[2]) for u in us]))
         if sp["rails"]:
             rl = [LineString(r) for r in sp["rails"] if len(r) >= 2]
+            from ceiling_layout import loop_allowance
+            loop = loop_allowance(key)
+            if not loop.is_empty:
+                from shapely.ops import unary_union
+                extra = loop.difference(unary_union(rl).buffer(0.001))
+                rl.extend(getattr(extra, "geoms", [extra]))
             rg = defaultdict(lambda: [0.0, 0])
             for it in its:
                 g_ = geo[it["id"]][1]
                 for r in rl:
-                    ov_ = r.intersection(g_.buffer(0.25))
+                    ov_ = r.intersection(g_.buffer(0.35))
                     if ov_.length > 3.0:
                         rg[it["kind"]][0] += ov_.length
                     elif ov_.length > 0:
@@ -441,11 +459,11 @@ def analyse(D):
             for kind, (L, n) in rg.items():
                 if L > 0:
                     special.append(dict(key=key, kind="和空中输送轨道重合", what="%s 和空中输送轨道画在同一条线上约 %.0f m%s" % (kind, L, "，另有交叉 %d 处" % n if n else ""),
-                                        why="轨道和小车占用的高度没有资料", fix="左右错开；轨道顶标高由设备厂家给，管线从轨道上方过"))
+                                        why="轨顶按≤3000 预留，吊点待复核", fix="改走轨侧，跨越处底≥3050，距吊杆≥150"))
             ncross = sum(v[1] for v in rg.values())
             if ncross:
-                special.append(dict(key=key, kind="和空中输送轨道交叉", what="各类管线和空中输送轨道交叉共 %d 处" % ncross, why="轨道和小车占用的高度没有资料",
-                                    fix="管线一律从轨道上方过；轨道顶标高和吊点位置由设备厂家给"))
+                special.append(dict(key=key, kind="和空中输送轨道交叉", what="各类管线和空中输送轨道交叉共 %d 处" % ncross, why="轨顶按≤3000 预留，吊点待复核",
+                                    fix="跨越处底≥3050，距吊杆≥150，超高段分流绕梁"))
         if key == "26栋1F" and sp.get("over"):
             special.append(dict(key=key, kind="行车和管线", what="洁净区不吊顶：行车主梁顶 %d，最低梁底 %d，只差 %d" % (D["crane"]["top"], sp["b_low"], sp["b_low"] - D["crane"]["top"]), why="行车运行范围见平面图点划线框",
                                 fix="行车运行范围内，管线、喷头、灯具、风口、探测器的最低点都不低于 %d；过不了深梁的顺着梁窝走，或改走运行范围以外" % sp["over"][0]))

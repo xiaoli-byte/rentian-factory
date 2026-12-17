@@ -509,7 +509,8 @@ def floor_26_1f():
         for g in getattr(u, "geoms", [u]):
             plines.append(("稔田-洁净区", list(g.exterior.coords)[:-1], True))
         for q in cl.get("hepa", []):                                    # 高效送风口 600 × 600（位置、数量待暖通计算）
-            x, y = T(q)
+            from ceiling_layout import injection_outlet
+            x, y = injection_outlet(*T(q))
             plines.append(("稔田-洁净送回风", RP([x - 0.3, y - 0.3, x + 0.3, y + 0.3]), True))
             plines.append(("稔田-洁净送回风", [(x - 0.3, y - 0.3), (x + 0.3, y + 0.3)], False))
         for q in cl.get("grilles", []):                                 # 低位回风口（贴墙）
@@ -2017,6 +2018,10 @@ def draw_floor(doc, msp, key, src_ents):
             fit_label(sh, [r["name"]], cx, cy, w, h, "稔田-房间名称", 260, hmin=120)
             continue
         lines = r.get("lines") or [r["name"], "S:%.1f㎡" % u.area]
+        if key in FU.UPPER_CLEAN_ROOMS and r["name"] == FU.CLEAN_WORKSHOP:
+            # 主通道中线旁的柱子会挡住房间面积，挪到线 4 和通道边线之间。
+            cx, cy = sh.P(8.0, 24.9)
+            lines = [r["name"] + "（十万级）", "S:%.1f㎡" % u.area]
         if not r.get("lines") and ROOM_NOTE.get((key, r["name"])):
             lines = [r["name"], ROOM_NOTE[(key, r["name"])], "S:%.1f㎡" % u.area]
         if key == "26栋1F" and r["name"] == "AMR 充电区":

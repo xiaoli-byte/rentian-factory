@@ -98,7 +98,8 @@ def design():
             r["clean"] = r["name"] in clean
         # 喷淋：立管在北侧楼梯 / 货梯旁，配水干管沿楼中间往南；各分区的配水管接到干管上
         riser = (min(13.0, s["W"] / 2), s["D"] - 4.6)
-        spine_x = 10.2 if key[3:] != "1F" else (19.0 if key[:2] == "26" else 13.3)
+        # 挪干管及接入点，不移动喷头。26栋一层避让净化干管，二层避开天车主轨。
+        spine_x = {"26栋1F": 22.05, "26栋2F": 9.50, "28栋1F": 13.30}.get(key, 10.2)
         for r in regs:
             r["spr_main"] = None
             if r["spr"]:
@@ -107,6 +108,8 @@ def design():
                 cx = min(xs, key=lambda x: abs(x - sum(xs) / len(xs)))                 # 配水管压着离中间最近的那一列喷头
                 r["spr_main"] = [(cx, ys[0]), (cx, ys[-1])]
                 cy = min(ys, key=lambda y: abs(y - (ys[0] + ys[-1]) / 2))
+                if key == "26栋1F" and r["name"] == "大厅 / 通道":
+                    cy = (ys[0] + ys[-1]) / 2
                 r["spr_link"] = [(cx, cy), (spine_x, cy)]
         sp_y = [r["spr_link"][0][1] for r in regs if r["spr"]]
         spine = [(spine_x, min(sp_y + [riser[1]])), (spine_x, max(sp_y + [riser[1]]))]
