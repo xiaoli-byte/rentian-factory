@@ -599,7 +599,10 @@ if (L.GOWN26) {   // 12-02 西南楼梯间首层更衣（人员入口：外门 �
   const g = L.GOWN26, [x0, y0, x1, y1] = g.rect;
   // 12-07 晚 楼梯间北半截隔成一间更衣风淋室（g.part）：标在屋子东半边（西头是风淋室，有自己的标签），小字带上衣柜
   if (g.part) addLab([g.name, `约 ${g.area.toFixed(0)}㎡ · 衣柜`], [g.name_en, `about ${g.area.toFixed(0)} m² · lockers`], 4.2, (y0 + y1) / 2, 2.4, '1F', '26', 455, 'room', 'room sub');
-  else addLab(['更衣', `约 ${g.area.toFixed(0)}㎡`], ['Gowning', `about ${g.area.toFixed(0)} m²`], (x0 + 2.7) / 2, (y0 + y1) / 2, 2.4, '1F', '26', 455, 'room', 'room sub');
+  else if (g.merged && g.lockers.length) {
+    const [a, b, c, d] = g.lockers[0];
+    addLab(['拟设更衣柜', '梯下净高及消防待核'], ['Proposed lockers', 'Headroom and fire review pending'], (a + c) / 2, (b + d) / 2, 2.1, '1F', '26', 455, 'room', 'room sub');
+  } else if (g.area > 0) addLab(['更衣', `约 ${g.area.toFixed(0)}㎡`], ['Gowning', `about ${g.area.toFixed(0)} m²`], (x0 + 2.7) / 2, (y0 + y1) / 2, 2.4, '1F', '26', 455, 'room', 'room sub');
   const ol = (g as { outLockers?: number[][] }).outLockers?.[0];   // 12-03 晚「衣柜可以搬到门外，然后更衣在楼梯间，做风淋门」
   if (ol) addLab(['衣柜', '带雨棚'], ['Lockers', 'under a canopy'], (ol[0] + ol[2]) / 2, ol[1] - 0.6, 2.4, null, '26', 454, 'room', 'room sub');
 }

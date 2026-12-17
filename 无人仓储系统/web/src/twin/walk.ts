@@ -68,10 +68,12 @@ export function walkBoxes(L: Layout): Box[] {
           const [gx0, gy0, gx1, gy1] = G.rect, [d0, d1] = G.part.door, T = G.part.t;
           for (const [a, b] of subtract(gx0, gx1, [[d0, d1]])) add(a, gy0, b, gy0 + T);
           if (G.merged) add(gx1 - T, gy0, gx1, gy1);
-          add(G.bench[0], G.bench[1], G.bench[2], G.bench[3]);
+        } else if (G.merged && gs?.room) {
+          const [, y0, x1, y1] = gs.room;
+          add(x1 - 0.12, y0, x1, y1);
         }
         for (const [a, b] of subtract(G.rect[0], gs ? r.rects[0][2] : G.keep[1][0], [[G.doorN[0], G.doorN[1]]])) add(a, G.rect[3] - 0.06, b, G.rect[3] + 0.06);
-        for (const q of [...G.lockers, G.sink]) add(q[0], q[1], q[2], q[3]);
+        for (const q of [...G.lockers, G.bench, G.sink]) if (q) add(q[0], q[1], q[2], q[3]);
         continue;
       }
       if (r.kind === 'core' && r.name.includes('楼梯')) {

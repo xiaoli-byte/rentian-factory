@@ -33,6 +33,43 @@ class ShowerReviewTest(unittest.TestCase):
             self.assertGreater(hatch.transparency, 0)
         self.assertEqual(len(order), 5)
 
+    def test_open_locker_area_below_return_flight(self):
+        key = "26栋1F"
+        w = M._wms()
+        g = w["GOWN26"]
+        self.assertTrue(g["merged"])
+        self.assertNotIn("part", g)
+        self.assertFalse(any(it["room"] == "更衣风淋室" for it in DC.floor_items(key)))
+        self.assertEqual([m["rect"] for m in M.MANUAL_DEMO[key]],
+                         [[2.61, 2.22, 2.73, 3.98], [2.61, 2.10, 6.51, 2.22]])
+        stair = next(s for s in w["STAIRS1F"] if s["b"] == "26" and s["name"] == "西南楼梯")
+        (x0, y0, x1, y1, height), = g["lockers"]
+        self.assertEqual([round(1000 * v) for v in (x1 - x0, y1 - y0, height)], [2400, 450, 1800])
+        self.assertAlmostEqual(x0 - M.stair_shower(key, w)["rect"][2], 1.15)
+        self.assertAlmostEqual(y0 - stair["a"][1], 1.49)
+        self.assertLessEqual(x1, stair["fx1"])
+        self.assertLessEqual(y1, stair["b2"][1] + 1e-6)
+        self.assertFalse(box(x0, y0, x1, y1).intersects(box(*g["sink"][:4])))
+
+    def test_cargo_shower_opens_on_left_and_right(self):
+        key = "26栋1F"
+        sh = M.Sheet.__new__(M.Sheet)
+        sh.doc = ezdxf.new("R2010")
+        sh.doc.styles.new("RT_HEI")
+        sh.msp, sh.xr, sh.yb = sh.doc.modelspace(), 0, 0
+        M.shower_detail(sh, key, DC.floor_items(key))
+        lines = [[(round(x), round(y)) for x, y in e.get_points("xy")]
+                 for e in sh.msp.query("LWPOLYLINE") if e.dxf.layer == M.SHOWER_MARK]
+        # 图左北端进，图右南端出。箭头穿过两道门，门帘之间不能画实墙。
+        self.assertTrue(any(len(p) == 2 and p[0][0] < -41700 and p[1][0] > -39750
+                            and p[0][1] == p[1][1] == 1475 for p in lines))
+        for face in (-41700, -39750):
+            curtain = [(a[1], b[1]) for p in lines for a, b in zip(p, p[1:])
+                       if a[0] == b[0] == face and min(a[1], b[1]) >= 275
+                       and max(a[1], b[1]) <= 2675]
+            self.assertGreater(len(curtain), 1)
+            self.assertLess(sum(abs(b - a) for a, b in curtain), 2400)
+
     def test_openings(self):
         for key in ("26栋3F", "28栋2F"):
             fd = M.floor_data(key)

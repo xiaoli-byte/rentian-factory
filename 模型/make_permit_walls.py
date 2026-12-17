@@ -577,7 +577,13 @@ def process_floor(doc, msp, key, picked, base):
             hatch_poly(sh, msp, pp, "报建-拆除填充", "ANSI31", 8, 1)
             c = pp.centroid
             cx, cy = sh.P(c.x, c.y)
-            sh.text(m["label"], cx, cy + 300, 150, "报建-拆除墙")
+            if "at" in m:
+                sh.text(m["label"], *sh.P(*m["at"]), 145, "报建-拆除墙")
+            else:
+                sh.text(m["label"], cx, cy + 300, 150, "报建-拆除墙")
+        if key == "26栋1F":
+            sh.text("先核结构及消防", *sh.P(3.06, 1.18), 130, "报建-拆除墙")
+            sh.text("梯段平台保留", *sh.P(2.76, 1.18), 130, "报建-拆除墙")
         # 12-16 用户「你这图纸还有bug呢」：实测图把一些原有门画在连续墙线上（如 26栋2F 车间门 2.0 m、车缝车间门 1.8 m），
         # 和定版墙一比，门那一段被当成「开门洞」。门的位置在实测图门窗图层上已经有门扇 / 门块的，是原有门，不算拆。
         base_door = []
