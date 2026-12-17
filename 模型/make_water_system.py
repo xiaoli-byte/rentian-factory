@@ -14,6 +14,9 @@
   · 立管怎么分、放哪：本脚本 RISERS（我定的；既有给水主管、排水立管、化粪池的位置没有资料，全部标「待现场核实」）。
 管径按规范表值初选，不是有资质的给排水设计：图签的设计、校对、审核、审定和出图章留空。
 
+2026-12-17 水表照同事的《计量补充》（用户「完全按照同事的来」）：每栋进楼总阀后一块，JL-1 每层支管（26栋另加屋面）、28栋 JL-3 三层各一块，JL-2 不装（NO_METER）；
+无线远传，我方供、装修公司装；设计说明第七节、系统图、接管大样、安装要求第五节（带示意）、材料表、各层平面图的表位都按他的写。
+
 用法：python -X utf8 模型/make_water_system.py            # 出 DXF ×2 + 合并 PDF + xlsx
       python -X utf8 模型/make_water_system.py --check     # 只算，打印用水点和各段管径
       RT_WS_OUT=<目录> 试跑
@@ -80,7 +83,7 @@ STD = dict(
             "N": "底部间接排水：排到 1F 地漏或室外雨水口，排水口留空气间隙不小于 100 mm", "P": "接室外污水检查井；含油时先经隔油"},
     rules=[
         "给水：由各栋既有入户给水主管供水，下行上给；既有主管的位置、管径和水压没有资料，待现场核实。管材用 PPR 冷水管（同《材料设备品牌档次表》），立管底和每层支管起点设阀门。"
-        "分层计量（12-16）：每根给水立管在每层只开一个支管口，依次装阀门、Y 型过滤器、远传水表，表后再分到本层各用水点（各点前另设阀门）；每栋入户处设总阀和远传总表；表号、口径和通讯见电施《水电分层计量系统图》《计量表及通讯线路表》。",
+        "水表（12-17，按同事的《计量补充》）：每栋进楼总阀后一块，JL-1 每层支管（26栋另加屋面支管）、28栋 JL-3 三层支管各一块，JL-2 不装；表在支管起点阀门后，本层的管都从表后接；详见第七节。",
         "给水设计流量按 GB 50015-2019 第 3.7.8、3.7.9 条工业企业生活间的算法：q = Σ（器具额定流量 × 数量 × 同时给水百分数）；小于最大一个器具的额定流量时取该流量；"
         "自闭式冲洗阀大便器单列，小于 1.2 L/s 时取 1.2 L/s。额定流量和连接管径取表 3.2.12，百分数取表 3.7.8-1。",
         "器具取值：蹲便器按延时自闭式冲洗阀（1.20 L/s、DN25、2%），如果改用冲洗水箱，支管可以减小；小便器自闭式冲洗阀（0.10 L/s、DN15、10%）；洗手盆感应水嘴（0.10 L/s、DN15、50%）；"
@@ -210,11 +213,10 @@ def materials(D):
     for (nm, spec), L in sorted(pipe.items(), key=lambda t: (ORD.index(t[0][0]), -int(t[0][1][2:].split("（")[0]))):
         rows.append((nm, spec, "m", int(math.ceil(L)), "按图上走向估的长度，订货以实测为准"))
     rows.append(("阀门（截止阀或球阀）", "和所在管段同径", "只", n_valve, "每根给水立管底一只，每层支管起点一只"))
-    fm = floor_meters(D)                                                         # 12-16 分层计量
-    for tot_, nm, note in ((True, "入户总阀、远传总水表", "每栋一套，RS485 远传；和本栋各层分表之和对比，查漏水"),
-                           (False, "楼层远传水表（带表前阀门、Y 型过滤器）", "每根给水立管每层一只，表号见电施《水电分层计量系统图》")):
-        for dn in sorted(set(m["dn"] for m in fm if m["total"] == tot_)):
-            rows.append((nm, pipe_txt("ppr", dn), "套", sum(1 for m in fm if m["total"] == tot_ and m["dn"] == dn), note))
+    fm = floor_meters(D)                                                         # 12-17 同事的计量补充（材料行照他的）
+    rows.append(("总阀、水表", "和入户管同径", "套", 2, "每栋一套；既有的能用就利用；表用第 %d 行我方的" % (len(rows) + 2)))
+    rows.append(("远传水表", "无线，表径同所在管段", "只", len(fm), "我方供，装修公司装；位置见水施-03、05"))
+    rows.append(("活接（表接头）", "和水表同径", "对", len(fm), "每块表两端各一个"))
     n_bf = sum(n for p in pts for k, n in p["fix"] if k == "设备给水")
     rows.append(("倒流防止器 / 真空破坏器", "和设备给水支管同径", "只", n_bf, "冷却塔补水、试验设备、模具清洗机等设备给水处"))
     rows.append(("排水立管检查口", "和立管同径", "个", n_check, "最底层和有卫生器具的最高层"))
@@ -494,6 +496,16 @@ def get_design():
     return _D
 
 
+# 12-17 用户「完全按照同事的来」（同事的《计量补充》）：JL-2 不装表；表是无线远传的（我方供，装修公司装，不布线、不接电）
+NO_METER = ("26-JL-2", "28-JL-2")
+METER_RULES = [
+    "共 %d 块，位置见 %s、%s 和 %s～%s：每栋进楼总阀后一块；JL-1 每层支管各一块（26栋另加屋面支管一块）；28栋 JL-3 三层支管一块。JL-2 不装。",
+    "表装在支管起点阀门后面。本层卫生间、茶水间、实验室的管都从表后接，不再另从立管上开口（%s 大样同此）。",
+    "表我方供（无线远传），装修公司装：明装，不封进吊顶、不埋地；两端用活接；表前后留直管段；试压、冲洗时先装短管，冲洗干净再装表（见 %s 第五节）。",
+    "表位不布线、不接电；装之前在表位看一下手机有没有信号，没有的告诉我方。",
+]
+
+
 def floor_meters(D):
     """分层计量（2026-12-16 用户：「我们的水和电还需要按照楼层来统计出用水用电，需要安装智能水电表」）：
     每根给水立管在每层只开一个支管口，依次装阀门、Y 型过滤器、远传水表，表后再分到本层各用水点；每栋入户处一只远传总表。
@@ -501,7 +513,7 @@ def floor_meters(D):
     → [dict(id, bld, floor, riser, pos, q, dn, pts, total)]；电施《水电分层计量系统图》《计量表及通讯线路表》用同一份。"""
     out = []
     for rid, r in D["risers"].items():
-        if r["kind"] != "J":
+        if r["kind"] != "J" or rid in NO_METER:
             continue
         for f in [f for f in ("1F", "2F", "3F", "楼顶") if f in r["floors"]]:
             ps = [p for p in r["pts"][f] if p["js"] == rid]
@@ -548,7 +560,7 @@ def check():
 
 # ============================================================================================ 平面图（make_fitout_set 子进程里调：RT_FS_EXT）
 PLAN_LAYERS = [["水-干管", 5, "Continuous", 50], ["水-给水", 5, "Continuous", 25], ["水-排水", 30, "DASHED", 25], ["水-立管", 1, "Continuous", 35], ["水-标注", 1, "Continuous", 13],
-               ["水-用水点", 5, "Continuous", 18], ["水-冷凝", 3, "DASHED", 18]]
+               ["水-用水点", 5, "Continuous", 18], ["水-冷凝", 3, "DASHED", 18], ["水-计量", 6, "Continuous", 25]]
 PLAN_KEEP = ["稔田-产线台", "稔田-设备", "稔田-货架", "稔田-洁净区"]
 KIND_CN = {"J": "给水", "W": "污水", "F": "废水", "N": "冷凝水", "P": "设备排水"}
 
@@ -637,6 +649,31 @@ def plan_draw(sh, msp, key, fd, ctx):
             msp.add_lwpolyline([(c[0], c[1] - 230), (c[0], c[1] + 230)], dxfattribs=dict(layer="水-立管"))
         up = r["kind"] == "J"                                    # 给水立管和排水立管常常挨着：一个写上面、一个写下面
         sh.text("%s %s" % (r["id"][3:], dn_txt(r["seg"][fl]["dn"] if up and fl in r["seg"] else r["dn"])), c[0], c[1] + (640 if up else -640), 300, "水-标注", align=TA.MIDDLE_CENTER)
+    # 水表位置（12-17 同事的计量补充，品红）：楼层表在立管旁，进楼总表在入户点；屋面那块画在三层图上
+    n_wm = 0
+    stack = defaultdict(int)                                     # 同一处有几块表（一层 JL-1 旁边有楼层表和进楼总表）：往图上方叠，不压下面的排水立管编号
+    for m in sorted(floor_meters(D), key=lambda m: (m["total"], m["floor"] == "楼顶")):
+        if m["bld"] != bld or not (m["floor"] == fl or (fl == "3F" and m["floor"] == "楼顶")):
+            continue
+        nm = "、".join(p["name"].split("（")[0] for p in m["pts"])
+        base = MAIN_1F[bld][0] if m["total"] else D["risers"][m["riser"]]["pos"]
+        k_ = (round(base[0], 1), round(base[1], 1))
+        dy = 1100 + 1500 * stack[k_]
+        stack[k_] += 1
+        if m["total"]:
+            c = P_(base)
+            lab1, lab2 = "进楼总表 %s DN%d" % (m["id"], m["dn"]), "总阀后，JL-1 和干管分开之前"
+        else:
+            c = P_(base)
+            where = "屋面" if m["floor"] == "楼顶" else CN_FLOOR[fl]
+            lab1 = "%s水表 %s DN%d%s" % (where, m["id"], m["dn"], "（在屋面）" if m["floor"] == "楼顶" else "")
+            lab2 = "%s %s支管起点阀门后（%s）" % (m["riser"][3:], where, nm if len(nm) <= 16 else nm[:15] + "…")
+        mx, my = c[0] + 700, c[1] + dy
+        msp.add_lwpolyline([(mx - 300, my - 210), (mx + 300, my - 210), (mx + 300, my + 210), (mx - 300, my + 210)], close=True, dxfattribs=dict(layer="水-计量"))
+        sh.text("表", mx, my, 230, "水-计量", align=TA.MIDDLE_CENTER)
+        sh.text(lab1, mx + 450, my + 150, 260, "水-计量", align=TA.MIDDLE_LEFT)
+        sh.text(lab2, mx + 450, my - 230, 220, "水-计量", align=TA.MIDDLE_LEFT)
+        n_wm += 1
     # 用水点
     for p in mine:
         c = P_(p["pos"])
@@ -650,6 +687,8 @@ def plan_draw(sh, msp, key, fd, ctx):
         rows.append((("circle", "水-用水点"), t))
     rows.append((("line", "水-给水"), "蓝实线 给水，橙虚线 排水，绿虚线 冷凝水；线旁 = 管径、坡度（走向示意）"))
     rows.append((("circle", "水-立管"), "红圈 = 立管（位置待现场核实）；器具见一览表"))
+    if n_wm:
+        rows.append((("box", "水-计量"), "品红 = 水表（我方供，无线，不布线、不接电），装在支管起点阀门后；JL-2 不装"))
     if fl == "1F":
         rows.append((("line", "水-干管"), main_txt))
     if n_hv:
@@ -830,6 +869,10 @@ def build_sheets(D, plan_recs, path):
     paras += [("p", t) for t in seen]
     paras.append(("h", "六、要给排水设计单位补的"))
     paras += [("p", t) for t in STD["todo"]]
+    fm_ = floor_meters(D)                                        # 12-17 同事的计量补充：七、水表
+    paras.append(("h", "七、水表（2026-12-17 补，按同事的《计量补充》）"))
+    mt_args = [(len(fm_), sheets[3][0], sheets[5][0], sheets[PLAN_NO0][0], sheets[PLAN_NO0 + len(ORDER) - 1][0]), (sheets[EXT_NO0][0],), (sheets[EXT_NO0 + 1][0],), ()]
+    paras += [("p", "%d. %s" % (i + 1, t % a_)) for i, (t, a_) in enumerate(zip(METER_RULES, mt_args))]
     a = sheet(*sheets[1][:2])
     ncol = 3
     cwid = (a[2] - a[0] - 7 * (ncol - 1)) / ncol
@@ -991,12 +1034,14 @@ def build_sheets(D, plan_recs, path):
             yb = bot - 9
             L([(x0 + 2, yb), (band_x0 + (len(rs) - 1) * colw + 9, yb)], "水-给水")
             T("接原入户给水主管", x0 + 2, yb - 3.2, 2.2, TA.MIDDLE_LEFT, "水-假设")
-            T("总阀、远传总表 %s（位置待现场核实）" % next((m["id"] for m in FM.values() if m["total"] and m["bld"] == bld), ""), x0 + 2, yb - 6.4, 2.0, TA.MIDDLE_LEFT, "水-表格")
+            T("总阀后用我方的无线表 %s（位置待现场核实）" % next((m["id"] for m in FM.values() if m["total"] and m["bld"] == bld), ""), x0 + 2, yb - 6.4, 2.0, TA.MIDDLE_LEFT, "水-表格")
             valve(x0 + 8, yb, True, "水-给水")
             L([(x0 + 11.5, yb - 1.5), (x0 + 15.5, yb - 1.5), (x0 + 15.5, yb + 1.5), (x0 + 11.5, yb + 1.5)], "水-给水", True)
             T("表", x0 + 13.5, yb, 1.8, TA.MIDDLE_CENTER, "水-表格")
-            note = ("1F 给水干管沿顶板下敷设，把各立管连起来；各立管流量简单相加 %.2f L/s，干管管径和既有入户管够不够由给排水设计按水压核算。每层支管起点设阀门、过滤器和远传水表（每根立管每层一只，分层计量，表号同电施《水电分层计量系统图》），表后再分到卫生间、茶水间、实验室，各点前另设阀门、能单独关。"
-                    "立管段旁的数 = 这一层楼面以下那段的管径和设计流量。" % qt)
+            note = ("1F 给水干管沿顶板下敷设，把各立管连起来；各立管流量简单相加 %.2f L/s，干管管径和既有入户管够不够由给排水设计按水压核算。每层支管起点设阀门，卫生间、茶水间、实验室各自能单独关。"
+                    "水表（12-17 补）：JL-1 每层支管和屋面支管各装一块，28栋 JL-3 三层支管一块，装在支管起点阀门后；本层卫生间、茶水间、设备的管都从表后接，不另从立管上开口。JL-2 不装。"
+                    "表我方供，装修公司装：明装，两端用活接，表前后留直管段（见 %s 第五节）；表是无线的，不布线、不接电。"
+                    "立管段旁的数 = 这一层楼面以下那段的管径和设计流量。" % (qt, sheets[EXT_NO0 + 1][0]))
         else:
             note = "排水横支管在本层楼板下敷设，坡度见设计说明；立管的检查口和横管的清扫口按规范设，立管底部转弯宜用两个 45° 弯头。空调冷凝水、开水器排水是间接排水，不直接接污水管。出户位置、室外检查井和化粪池待现场核实。"
             note += ("立管上的方框 = 检查口；塑料排水立管每层设伸缩节（层高超过 4 m 的设两个）。空调冷凝水不进本图的立管：每个室外机位一根外墙冷凝水立管（UPVC DN32，%s 共 %d 根，见暖施和 %s），底部排到室外雨水沟。"
@@ -1041,7 +1086,7 @@ def build_sheets(D, plan_recs, path):
     ncol = 2
     nrow = int(math.ceil(len(groups) / float(ncol)))
     cw_ = (x1 - x0 - 8) / ncol
-    ch_ = min(62.0, (y1 - 10 - y0 - 14) / max(1, nrow))
+    ch_ = min(62.0, (y1 - 10 - y0 - 18) / max(1, nrow))
     for gi, (fix, plist) in enumerate(groups.items()):
         cx0 = x0 + (gi % ncol) * (cw_ + 8)
         ctop = y1 - 10 - (gi // ncol) * ch_
@@ -1108,8 +1153,13 @@ def build_sheets(D, plan_recs, path):
     foot = ["本图是接管示意，不按比例：器具怎么排、间距多少，以匠芯 11-30 平面图和现场为准；这里给的是每一段横管的管径和坡度——离立管越近、后面带的器具越多，管径越大。蓝线 = 给水（PPR），橙线 = 排水（UPVC）。",
             "给水横管沿墙或吊顶内走，到器具处沿墙下到配件高度（见 %s 的安装高度表），支管起点设阀门；排水横支管在本层楼板下（下一层吊顶内），按 i 坡向立管。大便器排水管和带大便器的横管 DN100。" % sheets[EXT_NO0 + 1][0],
             "开水器的排水是间接排水：排到旁边的地漏或洗涤盆，不直接接排水管。地漏水封深度不小于 50 mm；卫生间、茶水间楼地面做防水，蓄水试验合格后再贴砖。"]
+    lt = "ABCDEFGHJK"                                            # 12-17 同事的计量补充：哪些型接在本层水表后面
+    on_m = [lt[gi] for gi, (_f, pl) in enumerate(groups.items()) if any(p["js"] and p["js"] not in NO_METER for p in pl)]
+    off_m = [lt[gi] for gi, (_f, pl) in enumerate(groups.items()) if pl and all((p["js"] or "") in NO_METER for p in pl if p["js"])]
+    foot.append("水表（2026-12-17 补）：%s 型都接在本层水表后面（表在本层支管起点阀门后，见 %s、%s），不单独从立管上开口%s。"
+                % ("、".join(on_m) or "—", sheets[3][0], sheets[5][0], ("；%s 型接 JL-2，不装表" % "、".join(off_m)) if off_m else ""))
     for i, t in enumerate(foot):
-        T(t, x0, y0 + 9.6 - i * 3.6, 2.2, maxw=x1 - x0)
+        T(t, x0, y0 + 13.2 - i * 3.6, 2.2, maxw=x1 - x0)
 
     # ---- 管道安装、试验要求和冷凝水立管表
     x0, y0, x1, y1 = sheet(*sheets[EXT_NO0 + 1][:2])
@@ -1150,6 +1200,45 @@ def build_sheets(D, plan_recs, path):
     T("四、卫生器具和给水配件的安装高度（mm，设计无要求时）", xm, yr, 2.6)
     yr -= 3.0
     yr = tbl(xm, x1, yr, ["器具", "器具安装高度", "给水配件高度"], [44, 40, 80], [list(q) for q in STD2["height"]], rh=4.6, left=(0, 2))
+    # 五、水表安装（12-17 用户「完全按照同事的来」：同事的《计量补充》）
+    yr -= 7.0
+    T("五、水表安装（2026-12-17 补）", xm, yr, 2.6)
+    ys_ = yr - 11.0
+    xs0 = xm + 3
+    xe_ = min(x1 - 4, xs0 + 150)
+    L([(xs0, ys_), (xe_, ys_)], "水-给水")
+    L([(xe_ - 2.2, ys_ + 1.0), (xe_, ys_), (xe_ - 2.2, ys_ - 1.0)], "水-给水")
+    T("来水", xs0, ys_ + 1.6, 1.8, TA.BOTTOM_LEFT, "水-表格")
+    T("去本层用水点", xe_, ys_ + 1.6, 1.8, TA.BOTTOM_RIGHT, "水-表格")
+    valve(xs0 + 15, ys_, True, "水-给水")
+    T("支管起点阀门", xs0 + 15, ys_ - 4.2, 1.7, TA.TOP_CENTER, "水-表格")
+    T("（已有）", xs0 + 15, ys_ - 6.6, 1.7, TA.TOP_CENTER, "水-表格")
+
+    def union_(x):
+        L([(x - 0.6, ys_ - 1.6), (x - 0.6, ys_ + 1.6)], "水-给水")
+        L([(x + 0.6, ys_ - 1.6), (x + 0.6, ys_ + 1.6)], "水-给水")
+        T("活接", x, ys_ - 2.4, 1.6, TA.TOP_CENTER, "水-表格")
+    xu1, xmt, xu2 = xs0 + 27, xs0 + 82, xs0 + 117
+    union_(xu1)
+    union_(xu2)
+    Rr(xmt - 5, ys_ - 2.2, xmt + 5, ys_ + 2.2, "水-给水")
+    T("表", xmt, ys_, 2.0, TA.MIDDLE_CENTER, "水-给水")
+    T("水表（我方供，无线）", xmt, ys_ - 3.2, 1.7, TA.TOP_CENTER, "水-表格")
+    for xa_, xb2, txt in ((xu1 + 2, xmt - 6, "表前直管段：长 ≥ 10 倍管径"), (xmt + 6, xu2 - 2, "表后直管段：长 ≥ 5 倍管径")):
+        yd = ys_ + 4.5
+        L([(xa_, yd), (xb2, yd)], "水-表格")
+        L([(xa_, yd - 1.0), (xa_, yd + 1.0)], "水-表格")
+        L([(xb2, yd - 1.0), (xb2, yd + 1.0)], "水-表格")
+        T(txt, (xa_ + xb2) / 2, yd + 1.0, 1.7, TA.BOTTOM_CENTER, "水-表格", maxw=xb2 - xa_)
+    yr = ys_ - 12.5
+    for i, t in enumerate(["位置：支管起点阀门后；进楼总表在总阀后。本层的管都从表后接，不另从立管上开口。",
+                           "明装：不封进吊顶、不埋地，表盘朝外，能看到、能换。",
+                           "表和管同径，前后不变径；两端用活接，换表不用动管。直管段长度以所选表的说明书为准，例：DN40 表前约 0.4 m、表后约 0.2 m。",
+                           "试压、冲洗时先装一段短管代替表，冲洗干净后再装表。",
+                           "表是无线的：不布线、不接电；装之前在表位看一下手机有没有信号。"]):
+        for j, ln in enumerate(wrap_tok("%d. %s" % (i + 1, t), 2.0, (x1 - xm - 2) / 1.05)):
+            T(ln if j == 0 else "   " + ln, xm, yr, 2.0)
+            yr -= 3.1
 
     # ---- 主要设备材料表
     x0, y0, x1, y1 = sheet(*sheets[EXT_NO0 + 2][:2])

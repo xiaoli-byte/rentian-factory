@@ -33,6 +33,12 @@
   · 楼层总箱进线设计量表，每层一只；新增《水电分层计量系统图》《计量表及通讯线路表》两张（排在最后，前面的图号不变）。
     水表的表位、口径由 make_water_system.floor_meters 给（每根给水立管每层一只）。
   · 补一层北区动力箱下面北区照明插座箱（AL2）的出线回路和负荷（第二版漏算）。
+
+2026-12-17（用户：「因为我们要做绿色低碳工厂拿到国家认证，大功率设备都要单独装电表」→「完全按照同事的来吧」）：
+  · 计量照同事的《计量补充》（他是在 12-16 17:22 那版 DXF 上手改的，这里写进程序）：每只箱进线一只多功能电表（柱边箱除外）；
+    产线、注塑机主机、充磁机出线另加导轨电能表（is_rail；三相，经 3 只开口互感器，4G＋RS485，我方供）；两栋电房低压柜总进线各一只；
+    采集网关（4 路 RS485＋4G）放两栋一层电房，旁留 220 V 插座；安装表电表栏、「电表」条、材料表、计量附注 1–3 用他的措辞。
+  · 电施最后三张：水电计量系统图、电表清单、水表清单 / 计量通信和附注（meter_design）。RS485 分法同事没给，按每层一条列参考。
 用法：python -X utf8 模型/make_power_system.py            # 出 DXF ×2 + 合并 PDF + xlsx
       python -X utf8 模型/make_power_system.py --check     # 只算，打印配电箱和回路，不出图
       RT_PS_OUT=<目录> 试跑
@@ -80,7 +86,7 @@ RHO, X0 = 0.0223, 0.00008      # 铜 90 ℃ 电阻率 Ω·mm²/m；电缆电抗 
 RULES = [
     "系统：220 / 380 V，TN-S（三相五线），电源引自本栋 1F 现有电房低压配电柜；变压器容量、低压柜现有出线回路和可用容量本图没有资料，须现场核实后由电气设计确定是否增容。",
     "干线（12-16 第三版，为了按楼层统计用电）：电房每层只出一路到本层的楼层总箱（一层总柜在电房北墙外，二、三层总箱在电房正上方的竖向引上点一带），本层的动力、照明插座、空调箱都从楼层总箱出线；"
-    "26栋屋面公用（空压机、冷却水）单独一路。楼层总箱进线设多功能电表（经电流互感器），每层一只，见《水电分层计量系统图》。楼层总箱或这一路干线检修、跳闸时整层停电，消防和应急照明另由消防电源供电。",
+    "26栋屋面公用（空压机、冷却水）单独一路。楼层总箱进线的多功能电表就是本层用电（计量配置见《水电计量系统图》）。楼层总箱或这一路干线检修、跳闸时整层停电，消防和应急照明另由消防电源供电。",
     "负荷：设备功率、需要系数 Kx、功率因数取《设备清单及用电（按楼栋楼层）》的数（Kx 取经验范围下限）；设备台数、所在房间取现行布局。配电箱 Pjs = Σ（装机 × Kx），Ijs = Sjs ÷ (√3 × 0.38)。"
     "一只箱里设备台数少时，需要系数法偏不保守，须电气设计按设备铭牌复核。",
     "开关：末端回路额定电流 ≥ %.2f × 回路电流；配电箱进线开关 ≥ %.1f × 箱计算电流，并且比最大一路出线至少大一档；上级出线开关和箱进线开关取同一档，上下级整定配合由电气设计定。"
@@ -190,6 +196,14 @@ FL_TAG = {"1F": "1F", "2F": "2F", "3F": "3F", "楼顶": "RF"}
 
 def ct_of(in_):
     return next((c for c in CT_STD if c >= in_), CT_STD[-1])
+
+
+# 12-17 用户「完全按照同事的来」（同事的《计量补充》，绿色低碳工厂认证要大功率设备单独计量）：产线整线电源、注塑机主机、充磁机的出线加导轨电能表
+RAIL_HEAD = ("产线", "注塑机")
+
+
+def is_rail(c):
+    return not c.get("feeder") and not c.get("prot") and (c["name"].startswith(RAIL_HEAD) or "充磁机" in c["name"])
 
 
 def meter_id(b):
@@ -884,8 +898,8 @@ def design():
         al = next(b["id"] for b in boxes.values() if b["key"] == key and b["kind"] == "AL")
         add(al, "本层弱电箱电源（网络、监控）", None, 1, None, reserve=True, note="专用回路，不和插座共用；弱电箱内设 T3 浪涌保护器")
     add("28-3AL1", "机房 UPS 电源（服务器、核心交换机、录像机）", None, 1, None, reserve=True, note="专用回路；在线式 UPS，容量由弱电设计定")
-    for key in ("26栋1F", "28栋1F"):                              # 12-16 第三版：分层计量的采集网关
-        add("%s-1AL1" % key[:2], "计量通讯箱电源（采集网关、水表 24 V）", None, 1, None, reserve=True, note="专用回路，不和插座共用；箱在一层总柜旁")
+    for key in ("26栋1F", "28栋1F"):                              # 12-17 同事的计量补充：采集网关放一层电房，旁边留 220 V 插座
+        add("%s-1AL1" % key[:2], "采集网关电源插座（1F 电房内，220 V）", None, 1, None, reserve=True, note="专用回路，不和插座共用；网关放电房低压柜旁")
 
     # ---------------------------------------------------------------- 设备 → 回路
     def circuits_of(bid):
@@ -1052,6 +1066,8 @@ def design():
                 ph += c["n"]
         b["n_out"] = k
         b["spare"] = 2 if k <= 12 else 3
+        for c in b["circuits"]:                                  # 12-17 同事的计量补充：产线、注塑机主机、充磁机出线加导轨电能表
+            c["rail"] = is_rail(c)
     # 多重保护：每只箱进线处并一只浪涌保护器，左栏写进线保护（12-15 用户「多重保险」「安全最重要」）；不占回路号、不计负荷
     for bid, b in boxes.items():
         top = b["parent"] == "电房" or bid in WAS_TOP               # 第三版改接到楼层总箱下的，浪涌保护器、进线保护照原来直出电房的给
@@ -1081,10 +1097,14 @@ def design():
         else:
             b["mount"], b["size"] = "挂墙 / 柱，底边距地 1.5 m", "600 × 800 × 200"
         b["ip"] = "IP65（室外型）" if b["floor"] == "楼顶" else ("IP54" if b["key"] in ("26栋1F", "28栋1F") else "IP44")
-        if b["parent"] == "电房":                                 # 12-16 第三版：每层只在楼层总箱进线设一只计量表
-            b["meter"] = "进线设楼层计量表 %s（多功能电表，经电流互感器 %d/5 A，RS485）" % (meter_id(b), ct_of(b["in_"]))
+        # 12-17 同事的计量补充：每只箱进线一只多功能电表（柱边箱除外），产线、注塑机主机、充磁机出线另加导轨表（措辞照同事的安装表）
+        rails = "、".join(no_txt(c) for c in b["circuits"] if c.get("rail"))
+        if colbox:
+            b["meter"] = "进线不设表；%s 主机回路加导轨表" % rails if rails else "进线不设表"
+        elif bid in ("26-1AP1", "26-1AP2"):                      # 注塑动力总柜：下面是柱边箱
+            b["meter"] = "进线设多功能电表（带通讯）；主机表在柱边箱"
         else:
-            b["meter"] = "不单设表（本层用电在楼层总箱进线计量；要分车间核算时在本箱进线加导轨表）"
+            b["meter"] = "进线设多功能电表（带通讯）；" + ("%s 加导轨表" % rails if rails else "出线不分表")
         b["ways"] = ways
 
     # 楼栋合计
@@ -1178,13 +1198,14 @@ def check():
     for bld, t in D["tot"].items():
         say("  %s 电房出线 %d 路：装机 %.0f kW，ΣPjs %.0f kW，×%.1f = %.0f kW，补偿到 %.2f 后 %.0f kVA，%.0f A" % (bld, t["n_out"], t["pe"], t["pj"], t["ks"], t["pj2"], t["pfc"], t["s2"], t["i2"]))
     MT = meter_design(D)
-    say("\n---- 分层计量（电表 %d 只、水表 %d 只）" % (len(MT["elec"]), len(MT["water"])))
+    say("\n---- 计量（同事方案）：箱进线多功能表 %d 只，导轨表 %d 只（在 %d 只箱里），低压柜总表 %d 只，水表 %d 块" % (
+        MT["n_box"], MT["n_rail"], len(MT["rail_boxes"]), MT["n_main"], len(MT["water"])))
     for e in MT["elec"]:
-        say("  %-10s %s%-3s 装在 %-8s %dA CT %d/5  %s-%d  %s" % (e["id"], e["bld"], e["floor"], e["box"], e["in_"], e["ct"], e["bus"], e["addr"], e["scope"]))
+        say("  %-16s %s%-3s %-4s %-22s %-18s %s-%d" % (e["id"], e["bld"], e["floor"], e["kind"], e["obj"][:22], e["ct"], e["bus"], e["addr"]))
     for m in MT["water"]:
-        say("  %-13s %s%-3s %-8s DN%-3d q=%.2f  %s-%d  %s" % (m["id"], m["bld"], m["floor"], m["riser"] or "入户", m["dn"], m["q"], m["bus"], m["addr"], "、".join(p["name"] for p in m["pts"])))
+        say("  %-13s %s%-3s %-8s DN%-3d q=%.2f  %s" % (m["id"], m["bld"], m["floor"], m["riser"] or "入户", m["dn"], m["q"], "、".join(p["name"] for p in m["pts"])))
     for b_ in MT["buses"]:
-        say("  总线 %s %s：%s  ≈%d m  %s" % (b_["id"], b_["name"], "、".join(b_["meters"]), b_["len"], b_["cable"]))
+        say("  总线 %s %s：%d 只表，%d 只箱，≈%d m  %s" % (b_["id"], b_["name"], b_["n"], len(b_["boxes"]), b_["len"], b_["cable"]))
     for k_, st in MT["stat"].items():
         say("  %s：%s；%s" % ((k_,) + stat_txt(k_, st)))
     say("\n---- 挪了位置的配电箱 %d 只" % len(D["moved"]))
@@ -1756,8 +1777,11 @@ def build_sheets(D, plan_recs, path, more=()):
     sheets.append(("%s-%02d" % (PFX, ext_no0 + n_ins + 1), "主要设备材料表", "—"))
     sheets.append(("%s-%02d" % (PFX, ext_no0 + n_ins + 2), "照度估算表", "—"))
     MT = meter_design(D)                                         # 12-16 第三版：分层计量两张排在最后，前面的图号不变
-    sheets.append(("%s-%02d" % (PFX, ext_no0 + n_ins + 3), "水电分层计量系统图", "—"))
-    sheets.append(("%s-%02d" % (PFX, ext_no0 + n_ins + 4), "计量表及通讯线路表", "—"))
+    i_mt = len(sheets)                                           # 12-17 同事的计量补充：计量系统图、电表清单、水表和通讯（三张，排在最后）
+    sheets.append(("%s-%02d" % (PFX, ext_no0 + n_ins + 3), "水电计量系统图", "—"))
+    sheets.append(("%s-%02d" % (PFX, ext_no0 + n_ins + 4), "电表清单", "—"))
+    sheets.append(("%s-%02d" % (PFX, ext_no0 + n_ins + 5), "水表清单、计量通信和附注", "—"))
+    NO_MT, NO_EL, NO_WT = sheets[i_mt][0], sheets[i_mt + 1][0], sheets[i_mt + 2][0]
 
     # ---------------------------------------------------------------- 电施-00 图纸目录
     x0, y0, x1, y1 = sheet(*sheets[0][:2])
@@ -1805,10 +1829,11 @@ def build_sheets(D, plan_recs, path, more=()):
                   sum(sum(c["n"] for c in q["circuits"]) for q in D["socks"].values()), sum(len(q["circuits"]) for q in D["socks"].values()))),
              ("p", "第三版（2026-12-16 晚，用户：「我们的水和电还需要按照楼层来统计出用水用电，需要安装智能水电表」「能从设计上搞几个主干线路吗？」）：每层一路主干——电房每层只出一路到本层的楼层总箱"
               "（一层新增一层总柜 26-1AP、28-1AP，在电房北墙外；二、三层用原来的动力总箱，改名楼层总箱），本层原来直出电房的空调箱、照明箱、动力箱改从楼层总箱出线，26栋屋面公用一路不变。"
-              "电房出线从 %d 路减到 %d 路，每路一只计量表（共 %d 只），楼层水表 %d 只、入户总表 %d 只，每栋一台采集网关，见 %s《水电分层计量系统图》、%s《计量表及通讯线路表》。"
-              "同时补上一层北区动力箱下面北区照明插座箱（AL2）的出线回路和负荷（第二版漏了）。" % (
-                  N_OUT_OLD, tot["26栋"]["n_out"] + tot["28栋"]["n_out"], len(MT["elec"]), sum(1 for m in MT["water"] if not m["total"]), sum(1 for m in MT["water"] if m["total"]),
-                  sheets[-2][0], sheets[-1][0])),
+              "电房出线从 %d 路减到 %d 路。同时补上一层北区动力箱下面北区照明插座箱（AL2）的出线回路和负荷（第二版漏了）。" % (N_OUT_OLD, tot["26栋"]["n_out"] + tot["28栋"]["n_out"])),
+             ("p", "计量（2026-12-17，申报绿色低碳工厂，大功率设备单独计量；按同事的《计量补充》）：每只配电箱进线一只多功能电表（柱边箱除外，共 %d 只，楼层总箱的那只就是本层用电）；"
+              "产线、注塑机主机、充磁机共 %d 路出线另加导轨电能表（经 3 只开口互感器，表和互感器我方供），各箱系统图上逐只标了；两栋电房低压柜总进线各一只；照明、空调按层计，出线不再分表。"
+              "水表 %d 块（无线，我方供）。见 %s《水电计量系统图》、%s《电表清单》、%s《水表清单、计量通信和附注》。依据 GB 17167-2025（2026-02-01 实施）：主要次级用能单位 ≥ 10 kW、"
+              "单台主要用能设备 ≥ 100 kW 应配表，配备率 100%% / 100%% / 95%%。" % (MT["n_box"], MT["n_rail"], len(MT["water"]), NO_MT, NO_EL, NO_WT)),
              ("h", "二、系统和选型规则")]
     paras += [("p", "%d. %s" % (i + 1, t)) for i, t in enumerate(RULES)]
     paras.append(("h", "三、多重保护（安全优先）"))
@@ -2001,12 +2026,12 @@ def build_sheets(D, plan_recs, path, more=()):
                 bus_bot = yc if bus_bot is None else min(bus_bot, yc)
                 xe = brk(xbus + 6, yc)
                 L([(xbus, yc), (xbus + 6, yc)])
-                xm = x1a - 10                                     # 12-16 第三版：楼层计量表（装在楼层总箱进线，图上画在这一路干线上）
+                xm = x1a - 10                                     # 楼层总箱进线的多功能电表（= 本层用电），图上画在这一路干线上
                 L([(xe, yc), (xm - 5, yc)])
                 L([(xm + 5, yc), (x1a, yc)])
                 R(xm - 5, yc - 2.2, xm + 5, yc + 2.2, "电-计量")
-                T("Wh", xm, yc, 2.0, TA.MIDDLE_CENTER, "电-计量")
-                T(meter_id(b), xm, yc + 3.7, 1.8, TA.MIDDLE_CENTER, "电-计量")
+                T("PM", xm, yc, 2.0, TA.MIDDLE_CENTER, "电-计量")
+                T("本层用电", xm, yc + 3.7, 1.8, TA.MIDDLE_CENTER, "电-计量")
                 T("CT %d/5" % ct_of(b["in_"]), xm, yc - 3.7, 1.7, TA.MIDDLE_CENTER, "电-表格")
                 T("%s   %s" % (breaker_txt(b["in_"], "3P", feeder=True), cable_txt(b["nc"], b["s"])), xbus + 13, yc + 1.9, 2.1, TA.MIDDLE_LEFT, maxw=x1a - xbus - 32)
                 T("L≈%d m   ΔU %.2f%%   Ijs %.0f A" % (b["len"], b["du"], b["ij"]), xbus + 13, yc - 2.0, 1.9, TA.MIDDLE_LEFT, "电-表格", maxw=x1a - xbus - 32)
@@ -2032,8 +2057,8 @@ def build_sheets(D, plan_recs, path, more=()):
                 yy -= k * pitch
             y = yb0
         L([(xbus, bus_bot), (xbus, bus_top)], "电-母线")
-        T("图例：叉加斜线 = 断路器；框 = 配电箱（编号、用途、装机、计算有功）；线上 = 开关和电缆，线下 = 估算长度、电压降和计算电流；Wh = 楼层计量表（装在楼层总箱进线，经电流互感器，见 %s）。※ = 含假设值。"
-          "各级保护见 %s-01 第三节，各箱的出线回路见 %s-%02d 起。" % (sheets[-2][0], PFX, PFX, box_no0), x0, y0 + 0.3, 2.2, maxw=x1 - x0)
+        T("图例：叉加斜线 = 断路器；框 = 配电箱（编号、用途、装机、计算有功）；线上 = 开关和电缆，线下 = 估算长度、电压降和计算电流；PM = 楼层总箱进线的多功能电表（= 本层用电；各箱进线表、设备导轨表见各箱系统图和 %s）。※ = 含假设值。"
+          "各级保护见 %s-01 第三节，各箱的出线回路见 %s-%02d 起。" % (NO_MT, PFX, PFX, box_no0), x0, y0 + 0.3, 2.2, maxw=x1 - x0)
 
     # ---------------------------------------------------------------- 配电箱系统图（配电平面图的图框在另一份 DXF 里）
     COLS = [("回路", 1.2), ("开关", 24.5), ("电缆", 62.5), ("相序", 109.5), ("负荷", 128.5), ("功率 kW", 217.5), ("备注", 231.5)]
@@ -2041,6 +2066,14 @@ def build_sheets(D, plan_recs, path, more=()):
         no, title, _sc = sheets[box_no0 + j]
         x0, y0, x1, y1 = sheet(no, title)
         T(title, (x0 + x1) / 2, y1 - 3, 4.4, TA.MIDDLE_CENTER)
+        # 12-17 同事的计量补充：图例（右上角）
+        R(x1 - 118, y1 - 2.3, x1 - 113.6, y1 + 0.5, "电-计量")
+        T("PM", x1 - 115.8, y1 - 0.9, 1.3, TA.MIDDLE_CENTER, "电-计量")
+        T("进线多功能电表（带 RS485）", x1 - 112.6, y1 - 0.9, 1.8, TA.MIDDLE_LEFT, "电-计量")
+        R(x1 - 72, y1 - 2.2, x1 - 67, y1 + 0.4, "电-计量")
+        T("kWh", x1 - 69.5, y1 - 0.9, 1.1, TA.MIDDLE_CENTER, "电-计量")
+        T("导轨电能表（经 3 只开口互感器接入，表和互感器我方供）", x1 - 66, y1 - 0.9, 1.8, TA.MIDDLE_LEFT, "电-计量", maxw=66)
+        T("表位和通信要求见 %s「电表」条、%s 附注" % (sheets[ext_no0 + n_ins][0], sheets[ext_no0 + n_ins + 1][0]), x1, y1 - 4.4, 1.7, TA.MIDDLE_RIGHT, "电-计量")
         y = y1 - 9.0
         for bid in ids:
             b = boxes[bid]
@@ -2066,11 +2099,17 @@ def build_sheets(D, plan_recs, path, more=()):
             xe = brk(x0 + 71, yin)
             L([(x0 + 67.5, yin), (x0 + 71, yin)])
             L([(xe, yin), (xb, yin)])
+            if b["meter"].startswith("进线设"):                    # 12-17 同事的计量补充：进线多功能电表
+                R(x0 + 77.0, yin - 1.4, x0 + 81.4, yin + 1.4, "电-计量")
+                T("PM", x0 + 79.2, yin, 1.3, TA.MIDDLE_CENTER, "电-计量")
             for c, yy in zip(rows, ys):
                 xe = brk(xb + 19.5, yy)
                 L([(xb, yy), (xb + 19.5, yy)])
                 L([(xe, yy), (xb + 126.5, yy)])
                 msp.add_circle((xb + 126.5, yy), 0.35, dxfattribs=dict(layer="电-回路"))
+                if c is not None and c.get("rail"):                # 导轨电能表（经 3 只开口互感器）
+                    R(xb + 54.5, yy - 1.3, xb + 59.5, yy + 1.3, "电-计量")
+                    T("kWh", xb + 57.0, yy, 1.1, TA.MIDDLE_CENTER, "电-计量")
                 ty = yy + 1.75
                 if c is None:
                     T("备用", xb + 1.2, ty, 1.9, TA.MIDDLE_LEFT)
@@ -2157,8 +2196,8 @@ def build_sheets(D, plan_recs, path, more=()):
                  [20, 62, 15, 36, 12, 12, 44, 30, 22, 18, 62, 70], rows, rh=min(6.2, (y1 - 9 - y0 - 16) / (len(rows) + 1.0)), left=(1, 3, 6, 10, 11))
         T("位置 = 楼内坐标（lx 从西外墙内边起，ly 从南外墙内边起），是建议位置，现场按柱、墙和设备定位，箱前留不小于 0.8 m 的操作距离。安装方式、尺寸、防护等级是建议值，以箱厂深化图为准；"
           "洁净区内的箱用嵌墙或密闭型、表面平整。", x0, yb - 4.5, 2.2, maxw=x1 - x0)
-        T("电表（12-16 第三版）：每层只在楼层总箱进线设一只计量表（共 %d 只，见 %s），其余各箱不单设；以后要分车间、分产线核算的，在该箱进线加导轨表、接到同一条通讯总线。"
-          % (len(MT["elec"]), sheets[-2][0]), x0, yb - 8.2, 2.2, maxw=x1 - x0)
+        T("电表：每只箱进线一只多功能电表（柱边箱除外）；产线、注塑机主机、充磁机共 %d 路出线另加导轨电能表（我方供），回路见各箱系统图；照明、空调按层计，出线不再分表。"
+          % MT["n_rail"], x0, yb - 8.2, 2.2, maxw=x1 - x0)
     # ---- 桥架、线管、电表、接地和验收要求
     x0, y0, x1, y1 = sheet(*sheets[ext_no0 + n_ins][:2])
     T("桥架、线管、电表、接地和验收要求", (x0 + x1) / 2, y1 - 3, 4.6, TA.MIDDLE_CENTER)
@@ -2196,8 +2235,8 @@ def build_sheets(D, plan_recs, path, more=()):
         "配电箱安装：GB 50303-2015 第 5.2.5 条，箱柜应安装牢固，不应设置在水管的正下方，垂直度允许偏差不应大于 1.5‰；第 5.1.12 条：箱内宜分别设 N、PE 汇流排，同一端子不应连接不同回路的 N 或 PE；"
         "第 5.2.10 条：箱内回路编号应齐全、标识应正确，箱体用不燃材料；第 5.1.1 条：装有电器的可开启门和框架的接地端子之间用截面积不小于 4 平方毫米的黄绿色铜芯软导线连接。"
         "GB 55024-2022 第 8.4.3 条：室外落地式配电箱（柜）安装在高出地坪不小于 200 mm 的底座上，配电箱不应设在水管接头的下方。安装高度规范没有固定数值（按设计），安装表里的底边距地高度是本套的建议值。",
-        "电表（12-16 第三版，按楼层计量）：每层一路主干，楼层总箱进线设一只三相多功能电表（有功 0.5S 级，经 0.5S 级电流互感器，表前设联合接线盒，带 RS485），共 %d 只；"
-        "其余各箱不单设，要分车间、产线核算的在该箱进线加导轨表。表号、互感器变比、通讯总线见 %s、%s。" % (len(MT["elec"]), sheets[-2][0], sheets[-1][0]),
+        "电表：每只配电箱进线设一只多功能电表（电压、电流、有功电能，带 RS485），柱边分箱不单设；产线、注塑机主机、充磁机共 %d 路出线另加导轨电能表（每路经 3 只开口互感器接入，表和互感器我方供），"
+        "各箱系统图上已逐只标明；照明、空调按层计，出线不再分表。表位、低压柜总表和通信见 %s 附注、%s。" % (MT["n_rail"], sheets[ext_no0 + n_ins + 1][0], NO_WT),
         "接地和防雷：TN-S 系统，PE 线和 N 线从电房起分开，不得混接；所有配电箱、桥架、线管、设备金属外壳接 PE。车间设总等电位或局部等电位端子箱，注塑机、行车轨道、金属风管、给水管就近接入。"
         "接地装置利用原建筑的，接地电阻和等电位连接的导通要实测，数值要求由电气设计给。每只箱进线并联浪涌保护器（见系统图）；屋面设备的金属外壳和支架接屋面防雷装置。",
         "送电前要做的：GB 55024-2022 第 9.4.1 条，布线工程施工后必须进行回路的绝缘电阻检测；GB 50303-2015 第 17.1.2 条：500 V 及以下的回路用 500 V 直流测，线间和线对地间的绝缘电阻不应小于 0.5 MΩ；"
@@ -2229,8 +2268,15 @@ def build_sheets(D, plan_recs, path, more=()):
     for k, part in enumerate((mrows[:half], mrows[half:])):
         xa = x0 + k * (wcol + 6)
         ybs.append(tbl(xa, xa + wcol, y1 - 9, ["序号", "名称", "规格", "单位", "数量", "备注"], [9, 34, 58, 9, 12, 64], [[str(k * half + i + 1)] + m_ for i, m_ in enumerate(part)],
-                       rh=min(5.8, (y1 - 9 - y0 - 14) / (half + 1.0)), left=(1, 2, 5)) if part else y1 - 9)
+                       rh=min(5.8, (y1 - 9 - y0 - 34) / (half + 1.0)), left=(1, 2, 5)) if part else y1 - 9)
     T("干线电缆长度 = 各箱进线的估算长度之和（按箱的位置估，含 10% 余量和每端 3 m）。末端回路的电缆、线管、桥架、接线端子、支吊架由投标方按图和现场计量。带「待厂家」「待选型」的回路开关电缆是预留规格。", x0, min(ybs) - 4.5, 2.2, maxw=x1 - x0)
+    T("计量附注（2026-12-17，按同事的《计量补充》）", x0, min(ybs) - 9.5, 2.6, lay="电-计量")
+    para(x0, x1, min(ybs) - 14.0, [
+        "表位：%s「电表」条所列 %d 只箱，加导轨表的每路留 4 模数（72 mm）导轨位和 3 只开口互感器位，箱顶开 Φ16 天线孔；配电箱安装表的箱体尺寸是参考值，箱厂深化时按加表位后的元件复核。"
+        % (sheets[ext_no0 + n_ins][0], len(MT["rail_boxes"])),
+        "通信：两栋一层电房各放一台采集网关，旁边留 220 V 插座（已在本栋 1F 照明配电箱预留回路）。RS485 用 RVSP 2×1.0，一只箱接一只箱串过去、不分叉，末端接 120 Ω 电阻，屏蔽层只在网关端接地；"
+        "跟电力桥架走，同槽时加隔板，桥架到箱穿管。分几条、怎么走见我方《计量施工预留清单》；参考分法（每层一条，每条不超过 32 只表）见 %s。" % NO_WT,
+        "电房低压柜：两栋总进线各留一只多功能电表（面板式 96×96，开孔 92×92）、3 只计量电流互感器（二次 5 A）和试验接线盒的位置。"], h=2.1)
 
     # ---- 照度估算表（12-16）
     import elec_points as EP
@@ -2252,7 +2298,7 @@ def build_sheets(D, plan_recs, path, more=()):
                        [40, 30, 10, 10, 10, 9, 11, 10, 8, 11, 11, 21], lrows, rh=min(4.8, (y1 - 10 - y0 - 62) / (len(lrows) + 1.0)), hh=1.9, left=(0, 1)))
     para(x0, x1, min(ybs) - 5.0, EP.LUX_SRC, h=2.1)
 
-    # ---------------------------------------------------------------- 12-16 第三版：水电分层计量系统图、计量表及通讯线路表
+    # ---------------------------------------------------------------- 12-17 同事的计量补充：水电计量系统图、电表清单、水表清单和附注
     def dash(pts, lay="电-通讯", on=2.4, off=1.2):
         """虚线逐段画（不靠线型，转 PDF 也是虚线）"""
         for (ax, ay), (bx_, by_) in zip(pts, pts[1:]):
@@ -2273,13 +2319,14 @@ def build_sheets(D, plan_recs, path, more=()):
         msp.add_circle((x, y), 2.0, dxfattribs=dict(layer="电-水表"))
         T("M", x, y, 1.8, TA.MIDDLE_CENTER, "电-水表")
 
-    def emeter(x, y, lab):
+    def emeter(x, y, lab, txt="PM"):
         R(x - 5, y - 2.2, x + 5, y + 2.2, "电-计量")
-        T("Wh", x, y, 2.0, TA.MIDDLE_CENTER, "电-计量")
+        T(txt, x, y, 2.0, TA.MIDDLE_CENTER, "电-计量")
         T(lab, x, y + 3.7, 1.8, TA.MIDDLE_CENTER, "电-计量")
 
-    x0, y0, x1, y1 = sheet(*sheets[-2][:2])
-    T("水电分层计量系统图（每层一路主干，楼层总箱进线一只电表；每根给水立管每层一只水表；每栋一台采集网关）", (x0 + x1) / 2, y1 - 3, 4.2, TA.MIDDLE_CENTER, maxw=x1 - x0)
+    EL = MT["elec"]
+    x0, y0, x1, y1 = sheet(*sheets[i_mt][:2])
+    T("水电计量系统图（每只箱进线多功能电表，产线、注塑机主机、充磁机导轨电能表，电房总进线表；水表无线）", (x0 + x1) / 2, y1 - 3, 4.2, TA.MIDDLE_CENTER, maxw=x1 - x0)
     FLV = ["楼顶", "3F", "2F", "1F"]
     top_, bot_ = y1 - 19, y0 + 30
     hb = (top_ - bot_) / 4.0
@@ -2288,7 +2335,7 @@ def build_sheets(D, plan_recs, path, more=()):
         px0 = x0 + k * (pw + 8)
         px1 = px0 + pw
         T(bld, px0 + pw / 2, top_ + 4.2, 3.4, TA.MIDDLE_CENTER, "电-箱")
-        es = OrderedDict((e["floor"], e) for e in MT["elec"] if e["bld"] == bld)
+        tops = OrderedDict((e["floor"], e) for e in EL if e["bld"] == bld and e.get("top"))
         wsl = [m for m in MT["water"] if m["bld"] == bld]
         rids = sorted(set(m["riser"] for m in wsl if m["riser"]))
         ytop = dict((f, top_ - i * hb) for i, f in enumerate(FLV))
@@ -2301,28 +2348,41 @@ def build_sheets(D, plan_recs, path, more=()):
             return ytop[f] - 14.0
         yb1 = ytop["1F"] - hb
         xe, xb0, xb1 = px0 + 19, px0 + 44, px0 + 94                # 干线竖线、楼层总箱框
-        xbe = xb1 + 4                                            # 电表总线
-        # 电房和各层干线
-        R(px0 + 6, yb1 + 13, px0 + 32, yb1 + 29, "电-箱")
-        for j, s_ in enumerate(("%s 1F 电房" % bld, "低压柜（现有）", "出线 %d 路" % len(es), "每层一路")):
-            T(s_, px0 + 19, yb1 + 26.5 - j * 3.6, 2.0, TA.MIDDLE_CENTER, maxw=24)
-        ye_top = max(yrow(f) for f in es)
+        # 电房：低压柜总进线表、采集网关
+        R(px0 + 6, yb1 + 15, px0 + 32, yb1 + 29, "电-箱")
+        for j, s_ in enumerate(("%s 1F 电房" % bld, "低压柜（现有）", "出线 %d 路（每层一路）" % len(tops))):
+            T(s_, px0 + 19, yb1 + 26.6 - j * 3.4, 1.9, TA.MIDDLE_CENTER, maxw=24)
+        zb = next(e for e in EL if e["bld"] == bld and e["kind"] == "main")
+        R(px0 + 10, yb1 + 15.8, px0 + 16, yb1 + 17.8, "电-计量")
+        T("PM", px0 + 13, yb1 + 16.8, 1.2, TA.MIDDLE_CENTER, "电-计量")
+        T("总进线表 %s" % zb["id"], px0 + 17, yb1 + 16.8, 1.5, TA.MIDDLE_LEFT, "电-计量", maxw=14.5)
+        gw = MT["gws"][bld]
+        R(px0 + 6, yb1 + 2.5, px0 + 32, yb1 + 12.5, "电-箱")
+        T("%s 采集网关" % gw["id"], px0 + 19, yb1 + 10.2, 1.9, TA.MIDDLE_CENTER, maxw=24)
+        T("4 路 RS485＋4G", px0 + 19, yb1 + 7.2, 1.7, TA.MIDDLE_CENTER, "电-表格", maxw=24)
+        T("在电房内，旁留 220 V 插座", px0 + 19, yb1 + 4.3, 1.5, TA.MIDDLE_CENTER, "电-表格", maxw=24)
+        ye_top = max(yrow(f) for f in tops)
         L([(xe, yb1 + 29), (xe, ye_top)], "电-母线")
         t_ = msp.add_text("各层干线（每层一路电缆）", height=1.9, dxfattribs=dict(layer="电-表格", style="RT_HEI", width=0.8, rotation=90))
         t_.set_placement((xe - 1.4, yb1 + 31), align=TA.BOTTOM_LEFT)
-        for f, e in es.items():
+        for f, e in tops.items():
             y = yrow(f)
             b = boxes[e["box"]]
             xm = (xe + xb0) / 2.0
             msp.add_circle((xe, y), 0.6, dxfattribs=dict(layer="电-母线"))
             L([(xe, y), (xm - 5, y)], "电-母线")
             L([(xm + 5, y), (xb0, y)], "电-母线")
-            emeter(xm, y, e["id"])
-            T("CT %d/5" % e["ct"], xm, y - 3.7, 1.7, TA.MIDDLE_CENTER, "电-表格")
+            emeter(xm, y, "屋面公用" if f == "楼顶" else "本层用电")
+            T(e["ct"].replace("，随箱配", ""), xm, y - 3.7, 1.6, TA.MIDDLE_CENTER, "电-表格", maxw=14)
             R(xb0, y - 6, xb1, y + 6, "电-箱")
             T("%s  %s" % (b["id"], short_name(b["name"])), xb0 + 1.5, y + 3.0, 2.1, TA.MIDDLE_LEFT, maxw=xb1 - xb0 - 3)
-            T("进线 %s" % breaker_txt(b["in_"], "3P", feeder=True), xb0 + 1.5, y - 0.4, 1.8, TA.MIDDLE_LEFT, "电-表格", maxw=xb1 - xb0 - 3)
-            T("Pe %.0f kW，Pjs %.0f kW，共 %d 只箱" % (e["pe"], e["pj"], e["n_box"]), xb0 + 1.5, y - 3.6, 1.7, TA.MIDDLE_LEFT, "电-表格", maxw=xb1 - xb0 - 3)
+            fl_ = ("3F", "楼顶") if f == "3F" and bld == "26栋" else (f,)
+            nb = sum(1 for q in EL if q["bld"] == bld and q["floor"] == f and q["kind"] == "box")
+            rl = [q for q in EL if q["bld"] == bld and q["floor"] == f and q["kind"] == "rail"]
+            cnt = OrderedDict((nm, sum(q["n"] for q in rl if q["obj"].startswith(nm) or (nm == "充磁机" and "充磁机" in q["obj"]))) for nm in ("产线", "注塑机", "充磁机"))
+            T("本层箱进线表 %d 只（含本箱）" % nb, xb0 + 1.5, y - 0.4, 1.8, TA.MIDDLE_LEFT, "电-表格", maxw=xb1 - xb0 - 3)
+            T(("导轨表 %d 只：%s" % (sum(cnt.values()), "、".join("%s %d" % (k_, v_) for k_, v_ in cnt.items() if v_))) if rl else "导轨表：无", xb0 + 1.5, y - 3.6, 1.7, TA.MIDDLE_LEFT,
+              "电-计量" if rl else "电-表格", maxw=xb1 - xb0 - 3)
         for f in FLV:                                            # 每层的统计口径
             st = MT["stat"].get(bld + f)
             if not st:
@@ -2331,13 +2391,18 @@ def build_sheets(D, plan_recs, path, more=()):
             te, tw_ = stat_txt(bld + f, st)
             T(te, xb0, yrow(f) - 9.0, 1.9, TA.MIDDLE_LEFT, "电-计量", maxw=52)
             T(tw_, xb0, yrow(f) - 12.0, 1.9, TA.MIDDLE_LEFT, "电-水表", maxw=52)
-        # 采集网关
-        gw = MT["gws"][bld]
-        R(xb0, yb1 + 2.5, xb1, yb1 + 13.5, "电-箱")
-        T("%s 计量通讯箱（采集网关）" % gw["id"], xb0 + 1.5, yb1 + 10.4, 2.0, TA.MIDDLE_LEFT, maxw=xb1 - xb0 - 3)
-        T("4 路 RS485 + 网口，在 %s 旁" % gw["near"], xb0 + 1.5, yb1 + 7.1, 1.7, TA.MIDDLE_LEFT, "电-表格", maxw=xb1 - xb0 - 3)
-        T("网口 → 本栋 1F 弱电箱 → 28栋3F 机房", xb0 + 1.5, yb1 + 4.3, 1.7, TA.MIDDLE_LEFT, "电-表格", maxw=xb1 - xb0 - 3)
-        # 给水：一层干管、立管、每层支管上的水表
+        # RS485：网关 → 每层一条（参考分法），一只箱接一只箱串过去
+        for i_b, bus in enumerate([b_ for b_ in MT["buses"] if b_["bld"] == bld]):
+            f0 = bus["floors"][0]
+            xv = xb1 + 3 + i_b * 2.2
+            yp = yb1 + 4.0 + i_b * 2.6
+            dash([(px0 + 32, yp), (xv, yp), (xv, yrow(f0))])
+            dash([(xb1, yrow(f0)), (xv, yrow(f0))])
+            T(str(i_b + 1), px0 + 32.6, yp + 0.3, 1.4, TA.BOTTOM_LEFT, "电-通讯")
+            if "楼顶" in bus["floors"] and "楼顶" in tops:
+                dash([(xv, yrow(f0)), (xv, yrow("楼顶"))])
+                dash([(xb1, yrow("楼顶")), (xv, yrow("楼顶"))])
+        # 给水：一层干管、立管、每层支管上的水表（无线，不接线）
         xw = dict((rid, px0 + 108 + j * 24) for j, rid in enumerate(rids))
         yw = yb1 + 21
         L([(min(xw.values()) - 3, yw), (px1 - 2, yw)], "电-水表")
@@ -2347,7 +2412,7 @@ def build_sheets(D, plan_recs, path, more=()):
         valve_s(xt_ - 6, yw)
         wmeter(xt_, yw)
         T("%s DN%d" % (tm["id"], tm["dn"]), xt_ - 3, yw - 3.8, 1.6, TA.MIDDLE_RIGHT, "电-水表", maxw=22)
-        T("入户总表", xt_ - 3, yw - 6.2, 1.5, TA.MIDDLE_RIGHT, "电-表格")
+        T("进楼总表（总阀后）", xt_ - 3, yw - 6.2, 1.5, TA.MIDDLE_RIGHT, "电-表格")
         for rid, x_ in xw.items():
             ms = [m for m in wsl if m["riser"] == rid]
             yr = max(yrow(m["floor"]) for m in ms) + 3.0
@@ -2366,90 +2431,71 @@ def build_sheets(D, plan_recs, path, more=()):
                 T("%s DN%d" % (m["id"], m["dn"]), x_ + 1.0, y - 4.0, 1.5, TA.MIDDLE_LEFT, "电-水表", maxw=17)
                 sc = "、".join(p["name"].split("（")[0] for p in m["pts"])
                 T(sc if len(sc) <= 14 else sc[:13] + "…", x_ + 1.0, y - 6.4, 1.4, TA.MIDDLE_LEFT, "电-表格", maxw=17)
-        # RS485 总线：1 电表、2 北立管水表、3 南立管水表；手拉手
-        ports = {1: yb1 + 11, 2: yb1 + 5, 3: yb1 + 8}
-        for bus in [b_ for b_ in MT["buses"] if b_["bld"] == bld]:
-            no = int(bus["id"].rsplit("-", 1)[1])
-            yp = ports[no]
-            T(str(no), xb1 + 0.5, yp + 0.3, 1.5, TA.BOTTOM_LEFT, "电-通讯")
-            if no == 1:
-                dash([(xb1, yp), (xbe, yp), (xbe, ye_top)])
-                for f in es:
-                    dash([(xb1, yrow(f)), (xbe, yrow(f))])
-                continue
-            cur = (xb1, yp)
-            bp = [cur]                                           # 总线走向（不能叫 path：和本函数的参数重名）
-            for mid in bus["meters"]:
-                m = next(q for q in wsl if q["id"] == mid)
-                if m["total"]:
-                    bp += [(xt_, cur[1]), (xt_, yw - 2.0)]
-                    dash(bp)
-                    bp = [(xt_, yw + 2.0), (xt_, yw + 5.5)]
-                    cur = bp[-1]
-                    continue
-                mx, my = xw[m["riser"]] + 10.5, yrow(m["floor"])
-                bx_, sy = mx + 8.5, my + 5.5
-                bp += [(bx_, cur[1]), (bx_, sy)]
-                dash([(mx, my + 2.0), (mx, sy), (bx_, sy)])
-                cur = (bx_, sy)
-            dash(bp)
     # 图例和说明
     ly = bot_ - 5.5
     emeter(x0 + 8, ly, "")
-    T("楼层计量表（多功能电表，经电流互感器）", x0 + 15, ly, 2.0, TA.MIDDLE_LEFT)
+    T("多功能电表（楼层总箱进线 = 本层用电）", x0 + 15, ly, 2.0, TA.MIDDLE_LEFT)
     wmeter(x0 + 92, ly)
-    T("远传水表", x0 + 96, ly, 2.0, TA.MIDDLE_LEFT)
-    valve_s(x0 + 118, ly)
-    T("阀门（水表前另设 Y 型过滤器）", x0 + 122, ly, 2.0, TA.MIDDLE_LEFT)
+    T("远传水表（无线，不布线、不接电）", x0 + 96, ly, 2.0, TA.MIDDLE_LEFT)
+    valve_s(x0 + 160, ly)
+    T("阀门", x0 + 164, ly, 2.0, TA.MIDDLE_LEFT)
     dash([(x0 + 180, ly), (x0 + 195, ly)])
-    T("RS485 通讯总线（数字 = 网关端口 1 电表、2 北立管水表、3 南立管水表）", x0 + 197, ly, 2.0, TA.MIDDLE_LEFT)
+    T("RS485（参考分法：每层一条，一只箱接一只箱串过去；数字 = 网关端口）", x0 + 197, ly, 2.0, TA.MIDDLE_LEFT)
     L([(x0 + 305, ly), (x0 + 318, ly)], "电-母线")
     T("干线", x0 + 320, ly, 2.0, TA.MIDDLE_LEFT)
     L([(x0 + 335, ly), (x0 + 348, ly)], "电-水表")
     T("给水管", x0 + 350, ly, 2.0, TA.MIDDLE_LEFT)
     notes = [
-        "统计口径：每层用电 = 本层楼层总箱进线的电表（DB-栋号-楼层）；每层用水 = 本层各给水立管分表（SB-栋号-楼层-立管）之和。26栋屋面的空压机、冷却水用电（DB-26-RF）和冷却塔补水（SB-26-RF-JL1）"
-        "是给一层注塑用的公用部分，单列，要算到注塑的就并进一层；每栋入户总表和本栋各分表之和对比，差得多说明有漏水。",
-        "通讯：每栋一台采集网关（4 路 RS485 + 网口），电表、北立管水表、南立管水表各一条总线，手拉手串接、不分叉；网关网口接本栋 1F 弱电箱交换机，数据送 28栋3F 机房的能耗管理软件，"
-        "按日、月出各层用电、用水报表。表号、通讯地址、互感器变比和线路长度见 %s。" % sheets[-1][0],
-        "本图是示意，楼层高度不按比例：电表装在各楼层总箱进线（见各层配电箱系统图），水表装在各给水立管每层支管起点的阀门、过滤器后面（见水施给水系统图），表后再分到本层各用水点。"]
+        "电（同事的《计量补充》）：每只配电箱进线一只多功能电表（柱边箱除外），共 %d 只；产线、注塑机主机、充磁机共 %d 路出线另加导轨电能表（经 3 只开口互感器，4G＋RS485），"
+        "在 %d 只箱里；两栋电房低压柜总进线各一只。每只表的位置、计量对象见 %s，各箱系统图上逐只标了 PM / kWh。照明、空调按层计，出线不再分表。" % (MT["n_box"], MT["n_rail"], len(MT["rail_boxes"]), NO_EL),
+        "统计口径：每层用电 = 本层楼层总箱的进线表；每台注塑机、每条产线、充磁机看各自的导轨表；每层用水 = 本层各分表之和（JL-2 不装表，更衣洗手台、吧台的用水计在总表和分表之差里）。"
+        "26栋屋面的空压机、冷却水用电和冷却塔补水是给一层注塑用的公用部分，单列。",
+        "本图是示意，楼层高度不按比例。水表我方供（无线远传），装修公司装，装在各层 JL-1（28栋另有 JL-3 三层）支管起点阀门后，做法见水施；通信线、网关、附注见 %s。" % NO_WT]
     yy_ = ly - 5.0
     for t_n in notes:
         for ln in wrap_tok(t_n, 2.1, x1 - x0 - 2, tw):
             T(ln, x0, yy_, 2.1)
             yy_ -= 3.1
-    # ---- 计量表及通讯线路表
-    x0, y0, x1, y1 = sheet(*sheets[-1][:2])
-    T("计量表及通讯线路表", (x0 + x1) / 2, y1 - 3, 4.6, TA.MIDDLE_CENTER)
+    # ---- 电表清单
+    x0, y0, x1, y1 = sheet(*sheets[i_mt + 1][:2])
+    T("电表清单（多功能电表 %d 只 + 导轨电能表 %d 只 + 低压柜总进线 %d 只）" % (MT["n_box"], MT["n_rail"], MT["n_main"]), (x0 + x1) / 2, y1 - 3, 4.4, TA.MIDDLE_CENTER)
+    erows = [[e["id"], e["bld"] + CN_FLOOR[e["floor"]], e["obj"], e["typ"], e["ct"], "%s-%d" % (e["bus"], e["addr"])] for e in EL]
+    half_e = int(math.ceil(len(erows) / 2.0))
+    wcol = (x1 - x0 - 6) / 2.0
+    rh_e = min(5.2, (y1 - 10 - y0 - 8) / (half_e + 1.0))
+    ybs = []
+    for k, part in enumerate((erows[:half_e], erows[half_e:])):
+        xa = x0 + k * (wcol + 6)
+        ybs.append(tbl(xa, xa + wcol, y1 - 9, ["表号", "楼层", "计量对象", "表型", "互感器", "总线-地址"], [22, 14, 62, 28, 26, 16], part, rh=rh_e, hh=min(1.9, rh_e * 0.42), left=(0, 2, 3, 4))
+                   if part else y1 - 9)
+    T("表号 = 配电箱号（进线多功能电表）或 配电箱号-回路号（导轨电能表）；ZB = 电房低压柜总进线。总线-地址按参考分法（每层一条）排的，以施工单位的《计量施工预留清单》为准。", x0, min(ybs) - 3.5, 2.0, maxw=x1 - x0)
+    # ---- 水表清单、计量通信和附注
+    x0, y0, x1, y1 = sheet(*sheets[i_mt + 2][:2])
+    T("水表清单、计量通信和附注", (x0 + x1) / 2, y1 - 3, 4.6, TA.MIDDLE_CENTER)
     wl = (x1 - x0 - 6) * 0.5
     xa, xb_ = x0, x0 + wl + 6
-    T("一、楼层电表（%d 只，装在楼层总箱进线）" % len(MT["elec"]), xa, y1 - 10, 2.8, TA.MIDDLE_LEFT, "电-箱")
-    erows = [[e["id"], e["bld"] + CN_FLOOR[e["floor"]], e["box"], e["scope"], breaker_txt(e["in_"], "3P", feeder=True), "%d/5 A" % e["ct"],
-              "%.0f / %.0f" % (e["pe"], e["pj"]), "%s-%d" % (e["bus"], e["addr"])] for e in MT["elec"]]
-    yl = tbl(xa, xa + wl, y1 - 13, ["表号", "楼层", "装在", "计量范围", "进线开关", "电流互感器", "装机 / 计算 kW", "总线-地址"], [17, 15, 13, 62, 20, 15, 18, 17], erows, rh=6.6, hh=1.9, left=(3,))
-    T("二、RS485 通讯总线（%d 条）" % len(MT["buses"]), xa, yl - 5, 2.8, TA.MIDDLE_LEFT, "电-箱")
-    brows = [[b_["id"], b_["name"], "、".join(b_["meters"]), b_["how"], "%d" % b_["len"], b_["cable"]] for b_ in MT["buses"]]
-    yl = tbl(xa, xa + wl, yl - 8, ["总线", "名称", "接的表（按串接顺序，地址 1、2…）", "路由", "估长 m", "线材"], [14, 19, 52, 62, 10, 18], brows, rh=7.6, hh=1.8, left=(2, 3))
+    T("一、RS485 通信（参考分法：每层一条，每条不超过 32 只表；网关在一层电房）", xa, y1 - 10, 2.6, TA.MIDDLE_LEFT, "电-箱", maxw=wl)
+    brows = [[b_["id"], b_["name"], "、".join(b_["boxes"]), "%d" % b_["n"], "%d" % b_["len"], b_["cable"]] for b_ in MT["buses"]]
+    yl = tbl(xa, xa + wl, y1 - 13, ["总线", "楼层", "串接的箱（顺序）", "表数", "估长 m", "线材"], [14, 16, 92, 9, 11, 20], brows, rh=8.6, hh=1.8, left=(2,))
+    T("二、各层用电、用水怎么算", xa, yl - 5, 2.6, TA.MIDDLE_LEFT, "电-箱")
+    srows = [[k_[:3] + CN_FLOOR[k_[3:]], (" + ".join(st["e"]) + " 进线表") if st["e"] else "—", " + ".join(st["w"]) or "—"] for k_, st in MT["stat"].items()]
+    yl = tbl(xa, xa + wl, yl - 8, ["楼层", "用电 =", "用水 ="], [18, 40, 84], srows, rh=5.4, hh=1.9, left=(1, 2))
     nw = sum(1 for m in MT["water"] if not m["total"])
-    T("三、楼层水表（%d 只）和入户总表（%d 只）" % (nw, len(MT["water"]) - nw), xb_, y1 - 10, 2.8, TA.MIDDLE_LEFT, "电-箱")
-    wrows = [[m["id"], m["bld"] + CN_FLOOR[m["floor"]], m["riser"][3:] if m["riser"] else "入户", "本栋全部（入户总表）" if m["total"] else "、".join(p["name"] for p in m["pts"]),
-              "%.2f" % m["q"], "DN%d" % m["dn"], "%s-%d" % (m["bus"], m["addr"])] for m in MT["water"]]
-    yr = tbl(xb_, x1, y1 - 13, ["表号", "楼层", "立管", "计量范围（用水点）", "设计流量 L/s", "表口径", "总线-地址"], [24, 15, 10, 70, 15, 11, 18], wrows, rh=6.2, hh=1.9, left=(3,))
-    T("四、各层用电、用水怎么算", xb_, yr - 5, 2.8, TA.MIDDLE_LEFT, "电-箱")
-    srows = [[k_[:3] + CN_FLOOR[k_[3:]], " + ".join(st["e"]) or "—", " + ".join(st["w"]) or "—"] for k_, st in MT["stat"].items()]
-    yr = tbl(xb_, x1, yr - 8, ["楼层", "用电 =", "用水 ="], [18, 34, 90], srows, rh=5.6, hh=1.9, left=(1, 2))
-    para(x0, x1, min(yl, yr) - 6, [
-        "电表：三相四线多功能电能表，有功 0.5S 级、无功 2 级，3×220/380 V，3×1.5(6) A 经电流互感器接入；电流互感器 0.5S 级、二次 5 A，变比见上表；带 RS485（Modbus-RTU 或 DL/T 645），"
-        "能读电压、电流、功率、功率因数和有功、无功电能，带分时（尖峰平谷）计量。表前装电能计量联合接线盒，校表、换表不用停电。装在楼层总箱进线开关后面的计量室，表计窗口朝外。",
-        "水表：远传水表（超声波或光电直读），带 RS485 有线输出（Modbus-RTU 或 CJ/T 188），口径见上表；表前依次装阀门、Y 型过滤器，表后装阀门，表前后直管段按厂家要求（超声波表一般前 10 倍、后 5 倍管径）；"
-        "水平安装、表盘朝外，装在吊顶里的留检修口。电池供电的表通讯线用两芯，要外供电的用四芯（两芯 DC 24 V，由计量通讯箱供）。",
-        "通讯线：RVSP 2×1.0（电表）、RVSP 4×1.0（水表）屏蔽双绞线，穿 JDG20 管或走弱电线槽，和动力电缆平行净距不小于 300 mm、交叉处加金属隔板；每条总线不超过 32 台、长度不超过 1200 m，"
-        "手拉手串接、不分叉，末端并 120 Ω 终端电阻；屏蔽层在网关端单点接地；上屋面的总线在网关端加信号浪涌保护器。长度是按楼内坐标估的，订货以实测为准。",
-        "采集网关：每栋一台，4 路 RS485 + 1 个网口，装在一层总柜旁的计量通讯箱里（挂墙，约 400×500×160，箱内含 DC 24 V 电源和信号浪涌保护器），由本栋 1F 照明配电箱单独一路 16 A 供电（已在配电箱系统图里预留）；"
-        "网口接本栋 1F 弱电箱交换机，26栋的数据经楼间光纤送到 28栋3F 机房（楼间光纤见弱电设计）。",
-        "软件：能耗管理软件装在 28栋3F 机房的服务器上，每 15 分钟采一次，出各层每日、每月的用电、用水报表，可以设超用报警；表号、楼层、计量范围按上表录入。电费、水费按房东总表结算的，各层数只作内部分摊。",
-        "待现场核实：两栋电房低压柜有没有每层一路的出线位（26栋一层这一路 %d A）；两栋入户给水主管和原有水表的位置（入户总表能利用原表的，换成远传型或加装远传模块）。" % boxes[FLOOR_MAIN["26栋1F"]]["in_"],
-    ], h=2.15)
+    T("三、水表（%d 块：楼层分表 %d、进楼总表 %d；无线远传，我方供，装修公司装）" % (len(MT["water"]), nw, len(MT["water"]) - nw), xb_, y1 - 10, 2.6, TA.MIDDLE_LEFT, "电-箱", maxw=wl)
+    wrows = [[m["id"], m["bld"] + CN_FLOOR[m["floor"]], m["riser"][3:] if m["riser"] else "入户", "本栋全部（进楼总阀后）" if m["total"] else "、".join(p["name"] for p in m["pts"]),
+              "%.2f" % m["q"], "DN%d" % m["dn"]] for m in MT["water"]]
+    yr = tbl(xb_, x1, y1 - 13, ["表号", "楼层", "立管", "计量范围（用水点）", "设计流量 L/s", "表口径"], [24, 15, 10, 80, 15, 12], wrows, rh=6.0, hh=1.9, left=(3,))
+    T("JL-2（西南楼梯间立管：更衣洗手台、吧台）不装表。", xb_, yr - 3.5, 1.9, TA.MIDDLE_LEFT, "电-表格", maxw=wl)
+    para(x0, x1, min(yl, yr - 6) - 6, [
+        "表位：%s「电表」条所列 %d 只箱，加导轨表的每路留 4 模数（72 mm）导轨位和 3 只开口互感器位，箱顶开 Φ16 天线孔；配电箱安装表的箱体尺寸是参考值，箱厂深化时按加表位后的元件复核。"
+        % (sheets[ext_no0 + n_ins][0], len(MT["rail_boxes"])),
+        "通信：两栋一层电房各放一台采集网关，旁边留 220 V 插座（已在本栋 1F 照明配电箱预留回路）。RS485 用 RVSP 2×1.0，一只箱接一只箱串过去、不分叉，末端接 120 Ω 电阻，屏蔽层只在网关端接地；"
+        "跟电力桥架走，同槽时加隔板，桥架到箱穿管。分几条、怎么走见我方《计量施工预留清单》；上表是参考分法，长度按楼内坐标估，订货以实测为准。",
+        "电房低压柜：两栋总进线各留一只多功能电表（面板式 96×96，开孔 92×92）、3 只计量电流互感器（二次 5 A）和试验接线盒的位置。",
+        "水表：表装在支管起点阀门后面，本层卫生间、茶水间、实验室的管都从表后接，不另从立管上开口；明装，不封进吊顶、不埋地，两端用活接，表前后留直管段；试压、冲洗时先装短管，冲洗干净再装表。"
+        "表位不布线、不接电，装之前在表位看一下手机有没有信号，没有的告诉我方。做法见水施说明第七节和安装要求第五节。",
+        "依据：GB 17167-2025《用能单位能源计量器具配备和管理通则》（2026-02-01 实施）——主要次级用能单位电力 ≥ 10 kW、单台主要用能设备 ≥ 100 kW 应配能源计量器具，"
+        "配备率进出用能单位 100%、主要次级用能单位 100%、主要用能设备 95%；380 V 电能计量 1.0 级，次级单位和设备的表可低一级；宜配具有自动采集和远传功能的智能表。"], h=2.1)
 
     import dxf_view
     dxf_view.fit_view(doc)
@@ -2459,14 +2505,17 @@ def build_sheets(D, plan_recs, path, more=()):
     return frames, sheets
 
 
-# ============================================================================================ 分层计量（12-16 第三版）
-GW_OFF = (-1.4, 0.0)            # 计量通讯箱（采集网关）在一层总柜旁边（楼内 m，示意）
+# ============================================================================================ 计量（12-16 第三版每层一路主干；12-17 用户「完全按照同事的来」）
+# 同事的《计量补充》（12-16 晚，基于 17:22 那版图）：
+#   电：每只配电箱进线一只多功能电表（柱边箱除外）；产线整线电源、注塑机主机、充磁机出线另加导轨电能表（三相，经 3 只开口互感器，4G＋RS485，表和互感器我方供）；
+#       两栋电房低压柜总进线各一只多功能电表（面板式）；两栋一层电房各一台采集网关（4 路 RS485＋4G），旁边留 220 V 插座；
+#       RS485 用 RVSP 2×1.0，一只箱接一只箱串过去、不分叉。同事说分几条见他们的《计量施工预留清单》（没给），这里按每层一条列参考分法（每条不超过 32 只表）。
+#   水：make_water_system.floor_meters（每栋进楼总阀后一块，JL-1 每层支管，28栋 JL-3 三层；JL-2 不装；无线远传，不布线、不接电）。
 FLS4 = ("1F", "2F", "3F", "楼顶")
+BUS_FLOORS = (("1F",), ("2F",), ("3F", "楼顶"))          # 参考分法：每层一条，屋面并进三层
 
 
 def meter_design(D):
-    """电表（每层一只，在楼层总箱进线）、水表（make_water_system.floor_meters：每根给水立管每层一只 + 每栋入户总表）、
-    每栋一台采集网关、三条 RS485 总线（电表 / 北立管水表 / 南立管水表，手拉手）。长度按楼内坐标的直角走向 + 层高估，加 10% 和每只表 3 m。"""
     if D.get("meter"):
         return D["meter"]
     import make_water_system as WS
@@ -2475,59 +2524,77 @@ def meter_design(D):
 
     def z(bld, f):
         return sum(H[bld + g][0] / 1000.0 for g in FLS4[:FLS4.index(f)])
-
-    def under(bid):
-        out = []
-        for c in boxes[bid]["children"]:
-            out += [c] + under(c)
-        return out
-    elec, water, buses, gws = [], [], [], OrderedDict()
+    elec, buses, gws = [], [], OrderedDict()
     for bld in ("26栋", "28栋"):
-        tops = sorted([b for b in boxes.values() if b["bld"] == bld and b["parent"] == "电房"], key=lambda b: FLS4.index(b["floor"]))
-        for b in tops:
-            if b["kind"] == "MAIN":
-                scope = "本层全部（%s%s）" % ("、".join(c[3:] for c in b["children"]), "，含下级分箱" if any(boxes[c]["children"] for c in b["children"]) else "")
-            else:
-                scope = "屋面公用：空压机、冷干机、冷却水（%s）" % b["id"][3:]
-            elec.append(dict(id=meter_id(b), bld=bld, floor=b["floor"], box=b["id"], pos=b["pos"], z=z(bld, b["floor"]), in_=b["in_"], ct=ct_of(b["in_"]),
-                             scope=scope, n_box=len(under(b["id"])) + 1, pe=b["pe"], pj=b["pj"], total=False))
-        m1 = boxes[FLOOR_MAIN[bld + "1F"]]
-        gw = (round(m1["pos"][0] + GW_OFF[0], 2), round(m1["pos"][1] + GW_OFF[1], 2))
-        gws[bld] = dict(id="%s-JX" % bld[:2], pos=gw, near=m1["id"])
-        ws = [dict(m, z=z(bld, m["floor"])) for m in WS.floor_meters(WD) if m["bld"] == bld]
-        water += ws
-        es = [e for e in elec if e["bld"] == bld]
-        north = [m for m in ws if m["total"]] + sorted([m for m in ws if (m["riser"] or "").endswith("JL-1")], key=lambda m: m["z"])
-        south = sorted([m for m in ws if (m["riser"] or "").endswith("JL-2")], key=lambda m: m["z"]) + sorted([m for m in ws if (m["riser"] or "").endswith("JL-3")], key=lambda m: m["z"])
-        lines = (("电表总线", es, "RVSP 2×1.0", "网关 → 一层总柜，随楼层干线在竖向引上点上楼，另穿 JDG20 管、和动力电缆分开" + ("，到屋面公用动力箱" if any(e["floor"] == "楼顶" for e in es) else "")),
-                 ("北立管水表总线", north, "RVSP 4×1.0", "网关 → 沿一层弱电桥架到北头入户总表，再沿 JL-1 立管旁穿 JDG20 管上楼"),
-                 ("南立管水表总线", south, "RVSP 4×1.0", "网关 → 沿南墙到西南楼梯间，沿 JL-2 立管旁穿管上楼" + ("，三层沿西墙内侧接实验室 JL-3" if any((m["riser"] or "").endswith("JL-3") for m in south) else "")))
-        for no, (nm, lst, cab, how) in enumerate(lines, 1):
-            if not lst:
+        gws[bld] = dict(id="%s-JX" % bld[:2], pos=SRC_POS[bld])
+        elec.append(dict(id="%s-ZB" % bld[:2], kind="main", bld=bld, floor="1F", box="1F 电房", obj="本栋低压柜总进线", typ="多功能电表（面板式 96×96）",
+                         ct="计量互感器 × 3，二次 5 A", pos=SRC_POS[bld], z=0.0, n=1))
+        for b in boxes.values():
+            if b["bld"] != bld:
                 continue
-            L_, p, zz = 0.0, gw, 0.0
-            for m in lst:
-                L_ += abs(m["pos"][0] - p[0]) + abs(m["pos"][1] - p[1]) + abs(m["z"] - zz)
-                p, zz = m["pos"], m["z"]
-            bid = "%s-%d" % (gws[bld]["id"], no)
-            for i, m in enumerate(lst):
-                m["bus"], m["addr"] = bid, i + 1
-            buses.append(dict(id=bid, bld=bld, name=nm, meters=[m["id"] for m in lst], len=int(math.ceil(L_ * 1.1 + 3.0 * len(lst))), cable=cab, how=how))
-    # 每层的统计口径
+            if b["meter"].startswith("进线设"):
+                elec.append(dict(id=b["id"], kind="box", bld=bld, floor=b["floor"], box=b["id"], obj="%s 进线" % short_name(b["name"]), typ="多功能电表（RS485）",
+                                 ct=("%d/5 A，随箱配" % ct_of(b["in_"])) if b["in_"] > 63 else "直接接入", pos=b["pos"], z=z(bld, b["floor"]), n=1, top=b["parent"] == "电房"))
+            for c in b["circuits"]:
+                if c.get("rail"):
+                    elec.append(dict(id="%s-%s" % (b["id"], no_txt(c)), kind="rail", bld=bld, floor=b["floor"], box=b["id"],
+                                     obj=c["name"] + ((" × %d 路" % c["n"]) if c["n"] > 1 else ""), typ="导轨电能表（4G＋RS485）",
+                                     ct="开口互感器 × 3%s" % ((" × %d" % c["n"]) if c["n"] > 1 else ""), pos=b["pos"], z=z(bld, b["floor"]), n=c["n"]))
+        # RS485：网关在一层电房 → 竖向引上点 → 本层各箱，就近一只接一只；导轨表在箱里，跟着本箱
+        for k_, fls in enumerate(BUS_FLOORS, 1):
+            devs = [e for e in elec if e["bld"] == bld and e["floor"] in fls]
+            if not devs:
+                continue
+            nodes = OrderedDict()
+            for e in devs:
+                nodes.setdefault(e["box"], []).append(e)
+            cur = SRC_POS[bld] if fls[0] == "1F" else RISE[bld]
+            zc = z(bld, fls[0])
+            L_ = (abs(RISE[bld][0] - SRC_POS[bld][0]) + abs(RISE[bld][1] - SRC_POS[bld][1]) + zc) if fls[0] != "1F" else 0.0
+            left = list(nodes)
+            order = []
+            if "1F 电房" in left:                                 # 低压柜总表就在网关旁边，排第一个
+                left.remove("1F 电房")
+                order.append("1F 电房")
+            while left:
+                nx = min(left, key=lambda i: abs(nodes[i][0]["pos"][0] - cur[0]) + abs(nodes[i][0]["pos"][1] - cur[1]) + abs(nodes[i][0]["z"] - zc))
+                e0 = nodes[nx][0]
+                L_ += abs(e0["pos"][0] - cur[0]) + abs(e0["pos"][1] - cur[1]) + abs(e0["z"] - zc)
+                cur, zc = e0["pos"], e0["z"]
+                left.remove(nx)
+                order.append(nx)
+            bid_ = "%s-%d" % (gws[bld]["id"], k_)
+            addr, ids = 0, []
+            for nd in order:
+                for e in sorted(nodes[nd], key=lambda e: {"main": 0, "box": 1, "rail": 2}[e["kind"]]):
+                    addr += 1
+                    e["bus"], e["addr"] = bid_, addr
+                    addr += e["n"] - 1
+                    ids.append(e["id"])
+            n_dev = sum(e["n"] for e in devs)
+            buses.append(dict(id=bid_, bld=bld, floors=fls, name="%s RS485" % "、".join(CN_FLOOR[f] for f in fls), boxes=order, meters=ids, n=n_dev,
+                              len=int(math.ceil(L_ * 1.1 + 3.0 * len(order))), cable="RVSP 2×1.0"))
+    water = []
+    for m in WS.floor_meters(WD):
+        water.append(dict(m, z=z(m["bld"], m["floor"])))
     stat = OrderedDict()
     for bld in ("26栋", "28栋"):
         for f in FLS4:
-            e = [x for x in elec if x["bld"] == bld and x["floor"] == f]
-            w = [x for x in water if x["bld"] == bld and x["floor"] == f and not x["total"]]
+            e = [x["id"] for x in elec if x["bld"] == bld and x["floor"] == f and x.get("top")]
+            w = [x["id"] for x in water if x["bld"] == bld and x["floor"] == f and not x["total"]]
             if e or w:
-                stat[bld + f] = dict(e=[x["id"] for x in e], w=[x["id"] for x in w])
-    D["meter"] = dict(elec=elec, water=water, buses=buses, gws=gws, stat=stat)
+                stat[bld + f] = dict(e=e, w=w)
+    n_box = sum(1 for e in elec if e["kind"] == "box")
+    n_rail = sum(e["n"] for e in elec if e["kind"] == "rail")
+    rail_boxes = sorted(set(e["box"] for e in elec if e["kind"] == "rail"))
+    D["meter"] = dict(elec=elec, water=water, buses=buses, gws=gws, stat=stat, n_box=n_box, n_rail=n_rail, rail_boxes=rail_boxes,
+                      n_main=sum(1 for e in elec if e["kind"] == "main"))
     return D["meter"]
 
 
 def stat_txt(key, st):
-    e = "本层用电 = %s" % " + ".join(st["e"]) if st["e"] else "本层用电：无单独计量"
-    w = ("本层用水 = %s" % " + ".join(st["w"])) if st["w"] else "本层没有给水点"
+    e = ("本层用电 = %s 进线表" % " + ".join(st["e"])) if st["e"] else "本层用电：无单独计量"
+    w = ("本层用水 = %s" % " + ".join(st["w"])) if st["w"] else "本层用水：没有装表的给水点"
     if key.endswith("楼顶"):
         e, w = e.replace("本层", "屋面公用"), w.replace("本层", "屋面公用")
     return e, w
@@ -2559,15 +2626,14 @@ def materials(D):
         mrows.append(["出线断路器", nm, "只", n, ""])
     mrows.append(["其中带剩余电流保护的", "30 mA（产线整线 100 mA）", "只", n_rcd, ""])
     mrows.append(["浪涌保护器 SPD", "T2", "套", len(boxes), "每只箱一套，带后备保护"])
-    MT = meter_design(D)                                         # 12-16 第三版：分层计量
-    n_e = len(MT["elec"])
-    mrows.append(["多功能电表（楼层计量）", "三相四线，有功 0.5S 级，3×1.5(6) A，RS485", "只", n_e, "每层一只，装在楼层总箱进线"])
-    for ct in sorted(set(e["ct"] for e in MT["elec"])):
-        mrows.append(["电流互感器", "%d/5 A，0.5S 级" % ct, "只", 3 * sum(1 for e in MT["elec"] if e["ct"] == ct), "每只表三只"])
-    mrows.append(["电能计量联合接线盒", "三相四线", "只", n_e, "校表、换表不停电"])
-    mrows.append(["计量通讯箱（采集网关）", "4 路 RS485 + 网口，含 DC 24 V 电源、信号浪涌保护器", "套", len(MT["gws"]), "每栋一套，在一层总柜旁"])
-    for cab in sorted(set(b_["cable"] for b_ in MT["buses"])):
-        mrows.append(["RS485 通讯线", cab + "，穿 JDG20", "m", sum(b_["len"] for b_ in MT["buses"] if b_["cable"] == cab), "估算长度；水表在水施材料表"])
+    MT = meter_design(D)                                         # 12-17 用户「完全按照同事的来」：材料行照同事的《计量补充》
+    mrows.append(["多功能电表", "带 RS485", "只", MT["n_box"], "每只箱进线一只（柱边箱除外）；63 A 以上随箱配互感器"])
+    mrows.append(["导轨电能表", "三相，经互感器接入，4G＋RS485", "只", MT["n_rail"], "我方供；回路见各箱系统图"])
+    mrows.append(["开口电流互感器", "配导轨电能表，每路 3 只", "只", 3 * MT["n_rail"], "我方供"])
+    mrows.append(["多功能电表", "电房低压柜总进线，带 RS485", "只", MT["n_main"], "我方供；两栋各一只"])
+    mrows.append(["计量电流互感器", "低压柜总进线，二次 5 A", "只", 3 * MT["n_main"], "我方供"])
+    mrows.append(["通信线", "RVSP 2×1.0 屏蔽双绞线", "m", sum(b_["len"] for b_ in MT["buses"]), "估算长度，走法见附注 2"])
+    mrows.append(["采集网关", "4 路 RS485＋4G", "台", len(MT["gws"]), "我方供；两栋一层电房各一台"])
     lights, socks = D.get("lights") or {}, D.get("socks") or {}
     wire = defaultdict(float)
     for LD in lights.values():
@@ -2788,20 +2854,20 @@ def write_xlsx(D, path):
                 x.fill = fill_a
         r += 1
     w5.freeze_panes = "A4"
-    MT = meter_design(D)                                         # 12-16 第三版：分层计量
+    MT = meter_design(D)                                         # 12-17 同事的计量补充
     wm = wb.create_sheet("计量")
-    wm["A1"] = "分层计量：每层一只电表（楼层总箱进线）、每根给水立管每层一只水表、每栋一只入户总表；每栋一台采集网关，三条 RS485 总线"
+    wm["A1"] = ("计量（同事的《计量补充》）：每只箱进线一只多功能电表（柱边箱除外）%d 只；产线、注塑机主机、充磁机出线另加导轨电能表 %d 只；电房低压柜总进线 %d 只；"
+                "水表 %d 块（无线）；两栋一层电房各一台采集网关" % (MT["n_box"], MT["n_rail"], MT["n_main"], len(MT["water"])))
     wm["A1"].font = f_b
     r = 3
     for title, heads, widths, rows in (
-            ("电表", ["表号", "楼栋", "楼层", "装在", "计量范围", "进线开关", "电流互感器", "装机 kW", "计算 kW", "总线", "地址"], [14, 8, 8, 10, 60, 16, 12, 10, 10, 10, 7],
-             [[e["id"], e["bld"], CN_FLOOR[e["floor"]], e["box"], e["scope"], breaker_txt(e["in_"], "3P", feeder=True), "%d/5 A" % e["ct"], round(e["pe"], 1), round(e["pj"], 1), e["bus"], e["addr"]]
-              for e in MT["elec"]]),
-            ("水表", ["表号", "楼栋", "楼层", "立管", "计量范围（用水点）", "设计流量 L/s", "表口径", "总线", "地址"], [16, 8, 8, 10, 60, 12, 9, 10, 7],
-             [[m["id"], m["bld"], CN_FLOOR[m["floor"]], m["riser"] or "入户", "本栋全部（入户总表）" if m["total"] else "、".join(p["name"] for p in m["pts"]), round(m["q"], 2), "DN%d" % m["dn"],
-               m["bus"], m["addr"]] for m in MT["water"]]),
-            ("通讯总线", ["总线", "名称", "接的表（按串接顺序）", "路由", "估长 m", "线材"], [12, 16, 60, 60, 9, 14],
-             [[b_["id"], b_["name"], "、".join(b_["meters"]), b_["how"], b_["len"], b_["cable"]] for b_ in MT["buses"]]),
+            ("电表", ["表号", "楼栋", "楼层", "装在", "计量对象", "表型", "互感器", "总线", "地址", "只数"], [18, 8, 8, 12, 50, 24, 22, 10, 7, 7],
+             [[e["id"], e["bld"], CN_FLOOR[e["floor"]], e["box"], e["obj"], e["typ"], e["ct"], e["bus"], e["addr"], e["n"]] for e in MT["elec"]]),
+            ("水表", ["表号", "楼栋", "楼层", "立管", "计量范围（用水点）", "设计流量 L/s", "表口径", "类型"], [16, 8, 8, 10, 60, 12, 9, 22],
+             [[m["id"], m["bld"], CN_FLOOR[m["floor"]], m["riser"] or "入户", "本栋全部（进楼总阀后）" if m["total"] else "、".join(p["name"] for p in m["pts"]), round(m["q"], 2), "DN%d" % m["dn"],
+               "无线远传，我方供"] for m in MT["water"]]),
+            ("RS485 总线（参考分法：每层一条）", ["总线", "名称", "串接的箱（顺序）", "表数", "估长 m", "线材"], [12, 16, 70, 8, 9, 14],
+             [[b_["id"], b_["name"], "、".join(b_["boxes"]), b_["n"], b_["len"], b_["cable"]] for b_ in MT["buses"]]),
             ("各层统计口径", ["楼层", "用电 =", "用水 ="], [12, 30, 60],
              [[k_, " + ".join(st["e"]) or "—", " + ".join(st["w"]) or "—"] for k_, st in MT["stat"].items()])):
         wm.cell(r, 1, title).font = f_b
