@@ -36,6 +36,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 os.environ["RT_CD"] = "1"
+from height_table import GRID_MM
 
 DATE = os.environ.get("RT_CAD_DATE") or __import__("datetime").date.today().isoformat()
 TAG = DATE.replace("-", "")
@@ -46,8 +47,8 @@ CN_FLOOR = {"1F": "一层", "2F": "二层", "3F": "三层", "楼顶": "屋面"}
 PLAN_NO0 = 9                    # 空调平面图起始图号：前面是 目录、说明、负荷对照表、舒适性空调系统图、净化空调原理图、排风一览表、新风系统表、主要设备材料表、安装说明和净空表
 PLAN_NO1 = PLAN_NO0 + 6         # 通风及净化风管平面图起始图号
 # 吊顶底标高 mm（《各层高度控制表》height_table.py，12-15 施工协调会）：None = 本层大部分不吊顶
-CEIL_H = {"26栋1F": 4250, "26栋2F": None, "26栋3F": 3000, "28栋1F": None, "28栋2F": 3000, "28栋3F": 3000}
-CEIL_TXT = {"26栋1F": "洁净区彩钢板吊顶底 4250，洁净区外不吊顶", "26栋2F": "不吊顶，风管明装", "26栋3F": "无尘车间吊顶，标高待定（暂按 3000）；其余不吊顶",
+CEIL_H = {"26栋1F": 4250, "26栋2F": None, "26栋3F": GRID_MM, "28栋1F": None, "28栋2F": GRID_MM, "28栋3F": GRID_MM}
+CEIL_TXT = {"26栋1F": "洁净区彩钢板吊顶底 4250，洁净区外不吊顶", "26栋2F": "不吊顶，风管明装", "26栋3F": "无尘车间吊顶底 %d，同 28栋2F。其余不吊顶" % GRID_MM,
             "28栋1F": "不吊顶（个别房间 3000）", "28栋2F": "吊顶的房间 3000，其余不吊顶", "28栋3F": "吊顶的房间 3000，其余不吊顶"}
 # 新风、排风风管允许的最大高度 mm：不吊顶的明装在梁下，取 320；吊顶 3000 的按梁底到吊顶的净空再扣保温和吊架
 HMAX = {"26栋1F": 400, "26栋2F": 320, "26栋3F": 320, "28栋1F": 320, "28栋2F": 320, "28栋3F": 200}
@@ -343,7 +344,7 @@ def design():
         h, bm, bs = M.HEIGHTS[key]
         ch, ctxt = CEIL_H[key], CEIL_TXT[key]
         if key == "26栋1F" and cz26["none"]:                             # 12-16 洁净区不吊顶
-            ch, ctxt = None, "洁净区不吊顶（甲方 12-16 定），风管和高效送风口明装在梁窝里；洁净区外不吊顶"
+            ch, ctxt = None, "不吊顶，板底及梁刷白色乳胶漆，洁净区风管和高效送风口在梁间明装"
         clear[key] = dict(h=h, main=bm, sub=bs, ceil=ch, txt=ctxt, low26=(cz26["low"] if key == "26栋1F" and cz26["none"] else None), gap_main=(bm - ch) if ch else None, gap_sub=(bs - ch) if ch else None, hmax=HMAX[key])
     return dict(M=M, W=W, PV=PV, COP=COP, clean=clean, floors=floors, exh=exh, fds=fds, win=win, ppl=ppl, fas=fas, cducts=cducts, comfort=comfort, checks=checks,
                 risers=risers, clear=clear, HL=HL, cz26=cz26)

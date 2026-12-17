@@ -359,7 +359,7 @@ def front_dxf(sets, sched, notes, path):
     T("    3. 门洞高度（2026-12-15 施工协调会）：普通门洞预留高 2100，完成面净高 2050。疏散门（楼梯间的门、外墙疏散门、房间通向疏散走道的门）完成后净高不应小于 2100（GB 55037-2022），", x0, y - 17, 2.2)
     T("       从门槛或完成面高点量至门框、闭门器等最低处，复核后再定过梁。人员风淋门净高≥2100。仓库卷帘门洞、快速卷帘门高 4000。", x0, y - 21, 2.2)
     # 建施-22 各层高度控制表（12-15 施工协调会待办「标注图纸高度」；内容见 height_table.py）
-    doc.layers.add("稔田-待定", color=1, lineweight=18)
+    doc.layers.add("稔田-会审建议", color=5, lineweight=18)
     head, hrows = HT.table()
     x0, y0, x1, y1 = sheet(4, "建施-22", HT.TITLE)
     T(HT.TITLE, (x0 + x1) / 2, y1 - 3, 5.0, TA.MIDDLE_CENTER)
@@ -396,14 +396,14 @@ def front_dxf(sets, sched, notes, path):
     for ri, (wr, rh) in enumerate(lay):
         for a, b, lines in wr:
             R(xs[a], y - rh, xs[b + 1], y)
-            red = ri > 0 and 0 < a < 7 and HT.TBD in "".join(lines)      # 待定的格子用红字
+            proposal = ri > 0 and 0 < a < 7 and HT.REVIEW in "".join(lines)
             for k, ln in enumerate(lines):
-                t = msp.add_text(ln, height=fh * (1.08 if ri == 0 or a == 0 else 1.0), dxfattribs=dict(layer="稔田-待定" if red else "稔田-说明", style="RT_HEI", width=0.8))
+                t = msp.add_text(ln, height=fh * (1.08 if ri == 0 or a == 0 else 1.0), dxfattribs=dict(layer="稔田-会审建议" if proposal else "稔田-说明", style="RT_HEI", width=0.8))
                 t.set_placement((xs[a] + pad, y - pad - fh * 1.25 - k * fh * 1.5), align=TA.BOTTOM_LEFT)
         y -= rh
     for k, ln in enumerate(HT.NOTES):
         T(ln, x0, y - 4.5 - k * 3.6, 2.1)
-    say("  高度控制表：%d 行，字高 %.2f mm，%s %d 格" % (len(hrows), fh, HT.TBD, sum(HT.TBD in c for _n, cells, _s in hrows for c in cells)))
+    say("  高度控制表：%d 行，字高 %.2f mm，%s %d 格" % (len(hrows), fh, HT.REVIEW, sum(HT.REVIEW in c for _n, cells, _s in hrows for c in cells)))
     import dxf_view
     dxf_view.fit_view(doc)                                 # 12-08 打开即显示全图
     doc.saveas(path + ".tmp")
