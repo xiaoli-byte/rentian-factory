@@ -86,8 +86,22 @@ def say(*a):
 # ---------------------------------------------------------------- 数据 → 统一的楼层描述（局部坐标，m）
 def _wms():
     ns = {"json": json}
-    exec(open(os.environ.get("RT_WMS_DATA") or os.path.join(HERE, "_wms_layout_data.py"), encoding="utf-8").read(), ns)   # RT_WMS_DATA：试跑时指到另一份布局数据
-    return ns["WMS"]
+    with open(os.environ.get("RT_WMS_DATA") or os.path.join(HERE, "_wms_layout_data.py"), encoding="utf-8") as src:
+        exec(src.read(), ns)
+    wms = ns["WMS"]
+    # 默认布局快照可能早于门型调整。与仓储端共用洞宽，保留南端门轴，房间与门表须同时更新。
+    sizes = os.path.join(ROOT, "无人仓储系统", "server", "src", "layout", "door_sizes.json")
+    seg = (wms.get("ESD28") or {}).get("pdoor")
+    if seg and seg[0] == seg[2] and not os.environ.get("RT_WMS_DATA") and os.path.exists(sizes):
+        with open(sizes, encoding="utf-8") as src:
+            width = json.load(src)["esdPersonnelWidth"]
+        for r in wms["ROOMS28"]:
+            if r["name"] == "电子仓防静电房":
+                for door in r["doors"]:
+                    if door == seg:
+                        door[3] = door[1] + width
+        seg[3] = seg[1] + width
+    return wms
 
 
 def clean26(W=None):
@@ -229,8 +243,7 @@ def floor_28_1f():
             continue
         for d in r["doors"]:
             w = math.hypot(d[2] - d[0], d[3] - d[1])
-            # 12-16 电子仓防静电房：只有南墙两樘（ESD28.doors，A42 巷道口）是快速卷帘门；西墙北头 2.0 m 是双扇平开人员门、兼房里疏散门，
-            # 开向电池仓通道（11-27「开2m」）。此前按「ly > 42 不算」排除旧北墙人员门，门挪到西墙（ly 40.8）后被画成了快速门
+            # 南墙 ESD28.doors 是快速卷帘门，西墙人员门兼作疏散门，按门段从南向北取西向法线。
             esd = [list(q) for q in (W.get("ESD28") or {}).get("doors", [])]
             if r["name"] == "电子仓防静电房":
                 fast = any(all(abs(a - b) < 0.05 for a, b in zip(d, q)) for q in esd) if esd else (abs(d[1] - d[3]) < 0.02 and d[1] < 30)
@@ -1337,6 +1350,47 @@ def aging_pair_tag(sh, rooms, items, layer):
     return set(openings)
 
 
+def corner_door_tags(sh, rooms, items, layer):
+    """转角相邻门分别引到空白处，给门弧和连续尺寸留出位置。偏移按楼层局部坐标（米）。"""
+    openings = {r["name"]: {tuple(s) for s in r["doors"]} for r in rooms
+                if r["name"] in ("包装车间", "电梯厅", "治具房", "电池仓", "电子仓防静电房")}
+    pack = openings.get("包装车间", set())
+    tagged = set()
+    for it in items:
+        seg = tuple(it["seg"])
+        if seg in pack and seg in openings.get("电梯厅", ()):
+            dx, dy = 0.94, -3.0
+        elif seg in pack and seg in openings.get("治具房", ()):
+            dx, dy = 0, 1.75
+        elif seg in openings.get("电池仓", ()):
+            dx, dy = 1.02, 3.05
+        elif seg in openings.get("电子仓防静电房", ()) and abs(seg[0] - seg[2]) < 0.01:
+            dx, dy = -0.58, -2.05
+        else:
+            continue
+        mx, my = it["mid"]
+        x, y = mx + dx, my + dy
+        for text, offset, height in [(it["code"], 0.28, 205), (wh_s(it["w"], it["h"]), 0, 185),
+                                     (door_elev(it["h"], it.get("sill")), -0.27, 155)]:
+            sh.text(text, *sh.P(x + offset, y), height, layer)
+        # 在门洞中线处转折，避开旁边的尺寸文字。
+        tip = sh.P(mx, my)
+        start = sh.P(x, y - math.copysign(0.93, dy))
+        if dx:
+            # 电池仓引线稍偏向仓内，避开与门洞平行的尺寸线。
+            jog = 0.24 if abs(seg[1] - seg[3]) < 0.01 else 0
+            sh.poly([start, sh.P(x, my + jog), tip], layer, closed=False)
+            length = math.hypot(dx, jog)
+            ux, uy = dx / length, jog / length
+        else:
+            sh.poly([start, tip], layer, closed=False)
+            ux, uy = 0, math.copysign(1, dy)
+        sh.poly([sh.P(mx + 0.12 * ux - 0.05 * uy, my + 0.12 * uy + 0.05 * ux), tip,
+                 sh.P(mx + 0.12 * ux + 0.05 * uy, my + 0.12 * uy - 0.05 * ux)], layer, closed=False)
+        tagged.add(seg)
+    return tagged
+
+
 def elev_tags(sh, key, fd, rooms):
     """门窗表里的每樘门、每段窗旁写两行（图层 稔田-门窗标高）：编号 宽×高；标高。
     位置：门在门扇的另一边、窗在楼中心远的一侧先试，再试沿墙前后错开、另一侧（门扇外）；挑不压已有的字、不压墙的（12-16 用户「细心点」）。"""
@@ -1346,6 +1400,7 @@ def elev_tags(sh, key, fd, rooms):
     inner = sbox(0.1, 0.1, s["W"] - 0.1, s["D"] - 0.1)
     items = DC.floor_items(key)
     paired = aging_pair_tag(sh, rooms, items, ELEV_LAYER)
+    paired.update(corner_door_tags(sh, rooms, items, ELEV_LAYER))
     texts = _text_boxes_local(sh, key)
     wl = fd["walls"] or walls_from_rooms(fd)
     solid = unary_union([LineString(w["seg"]).buffer(max(0.05, w.get("t", 0.1) / 2) + 0.02, cap_style=2) for w in wl] or [Polygon()])

@@ -2494,8 +2494,21 @@ def _mirror26_3f(floors):
     return floors
 
 
+def _packaging_swings(fl):
+    """按相邻房间识别包装车间的两樘相邻门。CAD 按 id 所在侧开，三维按 swing 开。"""
+    adjacent = {r["name"]: r["doors"] for r in fl["rooms"] if r["name"] in ("电梯厅", "治具房", "包装车间")}
+    for d in cad_doors(fl):
+        if d["seg"] not in adjacent.get("包装车间", []):
+            continue
+        if d["seg"] in adjacent.get("电梯厅", []):
+            d.update(id="电梯厅", swing="西")
+        elif d["seg"] in adjacent.get("治具房", []):
+            d.update(swing="南")  # 治具房门仍开向包装车间
+
+
 FLOORS = _mirror26_3f(_exit28_1204(_fire_fix_1203(_apply_cad({"26栋2F": floor_26_2f(), "26栋3F": floor_26_3f(), "28栋2F": floor_28_2f(), "28栋3F": floor_28_3f()}))))   # 11-17 起四层都按实测布置图还原；12-03 晚 消防改两部楼梯；12-16 晚 26栋3F 套用 28栋2F
 for _k, _fl in FLOORS.items():                       # 垂直输送机井道：楼上按实测布置图的位置（1F 和厂区三维页的井道还是原位置）
+    _packaging_swings(_fl)
     for _nm, _q in _fl.get("equip", []):
         if _nm == "垂直输送机" and _fl.get("source") == "cad":
             VLIFT[_k[:2]] = _q

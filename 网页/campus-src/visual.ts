@@ -16,7 +16,7 @@ type P2 = [number, number];
 export interface VRoom { name: string; name_en: string; rects: number[][]; area: number; kind: string; sub: boolean; dept: string; width?: number }
 export interface VFloor {
   lines: Array<{ n: string; r: number[]; head: 'n' | 's' | 'w' | 'e' }>;
-  doors: Array<{ id: string; s: number[]; t: string }>;
+  doors: Array<{ id: string; s: number[]; t: string; swing?: string }>;
   entries: Array<{ n: string; r: number[]; dir: string }>;
 }
 export interface VisSrc {

@@ -816,7 +816,7 @@ def door_leaves(mb, fl):
                 continue
             n = 2 if ("双" in typ or b - a >= 1.5) else 1
             w = (b - a - 0.1) / n
-            sw = next((s for (h2, at2, a2, b2), s in swings if h2 == h and max(abs(at2 - at), abs(a2 - a), abs(b2 - b)) < 0.02), "")
+            sw = dr.get("swing") or next((s for (h2, at2, a2, b2), s in swings if h2 == h and max(abs(at2 - at), abs(a2 - a), abs(b2 - b)) < 0.02), "")
             for k in range(n):
                 s0 = a + 0.05 + k * w
                 box(s0 + 0.01, s0 + w - 0.01, 0.02, DOOR_H - 0.01, "door_" + sw if sw else "door", 0.045)

@@ -481,7 +481,9 @@ def process_floor(doc, msp, key, picked, base):
         # 此前只写门型和宽度、字高 150（A3 上不到 1 mm），洞口（无门扇）和 1F 楼梯间的门没标。两行字写在门扇的另一边，不压门扇弧线。
         items = DC.floor_items(key)
         paired = M.aging_pair_tag(sh, fd["rooms"], items, "报建-门标注")
-        nl = int(bool(paired))
+        corners = M.corner_door_tags(sh, fd["rooms"], items, "报建-门标注")
+        nl = int(bool(paired)) + len(corners)
+        paired.update(corners)
         obst = dict(text=text_boxes(sh, list(msp)[n0:]), cores=[sbox(*q) for q in M.core_rects(key, fd)], inside=sbox(0.15, 0.15, Wd - 0.15, Dp - 0.15),
                     solid=unary_union([final, existing.difference(G["demo"].buffer(0.1)), G["cols"]]))
         moved = 0

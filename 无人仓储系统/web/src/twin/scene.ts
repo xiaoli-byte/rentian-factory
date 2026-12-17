@@ -597,6 +597,18 @@ export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { s
         B(x0 + 0.25, y0 + 0.1, 0, x0 + 1.55, y0 + 0.95, 0.3, 'dark');
       }
       const wallH = r.name === '电子仓防静电房' || r.name === '成品仓' ? 4.2 : 3.0;   // 11-17 防静电房的隔断在货架中缝、封到梁底（货架 3.4 m 高，3 m 的墙会埋在货架里）；11-18 成品仓隔墙到顶
+      // 西墙人员门南端为轴开向通道，电池仓双扇开向仓内。门段已经换成世界坐标。
+      const storageDoors = (r.doors ?? []).filter(([x0, y0, x1, y1]) =>
+        (r.name === '电子仓防静电房' && Math.abs(x1 - x0) < 0.01) || (r.name === '电池仓' && Math.abs(y1 - y0) < 0.01));
+      for (const [x0, y0, x1, y1] of storageDoors) {
+        if (r.name === '电子仓防静电房') {
+          B(x0 - 0.06, y0, 2.1, x0 + 0.06, y1, wallH, 'part');
+          B(x0 - (y1 - y0), y0, 0.02, x0, y0 + 0.045, 2.09, 'door');
+        } else {
+          B(x0, y0 - 0.06, 2.1, x1, y0 + 0.06, wallH, 'part');
+          for (const x of [x0, x1 - 0.045]) B(x, y0, 0.02, x + 0.045, y0 + (x1 - x0) / 2, 2.09, 'door');
+        }
+      }
       if (r.name === '成品仓' && r.kind === 'wall') for (const d of r.doors ?? []) {   // 11-18 成品仓快速门（南墙 2、东墙 AGV 门 1）：门头封板 + 卷帘箱 + 两边导轨，开着画
         const [a0, b0, a1, b1] = d;   // r.doors 已换成厂区坐标
         const rt = RACK_TOP(L);                          // 11-30 货架加到 9 层，隔断从货架顶起（原 3.4）
@@ -631,7 +643,14 @@ export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { s
         const hz = Math.abs(y0 - y1) < 1e-6, [a0, b0] = hz ? [x0, x1] : [y0, y1];
         const wins = (r.windows ?? []).filter((w) => (hz ? Math.abs(w[1] - y0) < 0.05 && Math.abs(w[3] - y0) < 0.05 : Math.abs(w[0] - x0) < 0.05 && Math.abs(w[2] - x0) < 0.05))
           .map((w): [number, number] => (hz ? [Math.max(w[0], a0), Math.min(w[2], b0)] : [Math.max(w[1], a0), Math.min(w[3], b0)])).filter(([w0, w1]) => w1 - w0 > 0.3);
-        if (!wins.length) { B(x0 - 0.06, y0 - 0.06, 0, x1 + 0.06, y1 + 0.06, wallH, 'part'); continue; }
+        if (!wins.length) {
+          // 两端的搭接只用在墙角，避免把这两樘门洞各缩窄 120 mm。
+          const left = storageDoors.some((d) => Math.hypot(d[2] - x0, d[3] - y0) < 0.01);
+          const right = storageDoors.some((d) => Math.hypot(d[0] - x1, d[1] - y1) < 0.01);
+          B(x0 - (hz && left ? 0 : 0.06), y0 - (!hz && left ? 0 : 0.06), 0,
+            x1 + (hz && right ? 0 : 0.06), y1 + (!hz && right ? 0 : 0.06), wallH, 'part');
+          continue;
+        }
         const W = (s0: number, s1: number, z0: number, z1: number, m: keyof Mats, t = 0.06) => (hz ? B(s0, y0 - t, z0, s1, y0 + t, z1, m) : B(x0 - t, s0, z0, x0 + t, s1, z1, m));
         for (const [s0, s1] of subtract(a0, b0, wins)) W(s0 - (s0 === a0 ? 0.06 : 0), s1 + (s1 === b0 ? 0.06 : 0), 0, wallH, 'part');
         for (const [w0, w1] of wins) {

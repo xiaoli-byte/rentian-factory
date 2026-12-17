@@ -100,7 +100,8 @@ if(fromHead){
     .filter(f=>f&&wanted(f)&&existsSync(fromRoot(f)));
   for(const file of files)content.set(file,readFileSync(fromRoot(file)));
 }
-for(const file of ['网页/campus-src/industrialDetails.tsx','网页/campus-src/exteriorDetails.tsx',
+// 门开向在本地生成的楼层数据中，随当前模型读取。
+for(const file of ['网页/campus-src/campus_data.json','网页/campus-src/industrialDetails.tsx','网页/campus-src/exteriorDetails.tsx',
   '网页/campus-src/documentary.tsx','无人仓储系统/web/src/twin/warehouseDetails.tsx']) {
   content.set(file,readFileSync(fromRoot(file)));
 }

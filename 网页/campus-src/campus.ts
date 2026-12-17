@@ -135,7 +135,8 @@ const parse = (buf: ArrayBuffer) => new Promise<THREE.Group>((ok, bad) => loader
 //     build_floors_upper.DOOR_SWING_FIXED：28栋2F、26栋3F 老化房角上两间小房的门，开向老化房）只试那一边（两头门轴都试），不换边；记 doorLog.fix。
 const DOOR_Y0 = 0.05, DOOR_Y1 = 2.1, DOOR_CELL = 0.05, DOOR_STEP = 3;
 type DoorLog = { lx: number; ly: number; w: number; pair: boolean; deg: number; moved: boolean; tries: string[]; fix?: string };
-function openDoorLeaves(root: THREE.Object3D) {
+type FixedSwing = { x: number; y: number; swing: string };
+function openDoorLeaves(root: THREE.Object3D, fixed: FixedSwing[] = []) {
   const groups: THREE.Object3D[] = [];
   root.traverse((o) => { if (/门扇/.test(o.name) && !o.userData.doorsOpen && !/门扇/.test(o.parent?.name || '')) groups.push(o); });
   if (!groups.length) return;
@@ -282,7 +283,11 @@ function openDoorLeaves(root: THREE.Object3D) {
         ? [{ side: defSide, ends: [0, 1] }, { side: -defSide, ends: [0, 1] }]
         : [{ side: defSide, ends: [0] }, { side: defSide, ends: [1] }, { side: -defSide, ends: [0] }, { side: -defSide, ends: [1] }];
       // 模型里定了开向（局部 +x = 东、+z = 南，ly = −z）：只留那一边
-      const fix = un.map((l) => /开向([东南西北])/.exec(matName(l.m))?.[1]).find(Boolean);
+      // 楼层布置图指定的开向也用于已有模型，避免旧模型自动把相邻两门都转进包装车间。
+      const l0 = un[0], l1 = un[un.length - 1], mid = (l0.a0 + l1.a1) / 2;
+      const x = ax ? mid : l0.at, y = -(ax ? l0.at : mid);
+      const fix = fixed.find((d) => Math.hypot(d.x - x, d.y - y) < 0.06)?.swing
+        ?? un.map((l) => /开向([东南西北])/.exec(matName(l.m))?.[1]).find(Boolean);
       const fixSide = fix && (ax ? '南北' : '东西').includes(fix) ? ({ 南: 1, 北: -1, 东: 1, 西: -1 } as Record<string, number>)[fix] : 0;
       if (fixSide) cands = cands.filter((c) => c.side === fixSide);
       let best = cands[0], bestDeg = -1, bestEach: number[] = [];
@@ -304,8 +309,7 @@ function openDoorLeaves(root: THREE.Object3D) {
           }
         }
       });
-      const l0 = un[0], l1 = un[un.length - 1], mid = (l0.a0 + l1.a1) / 2;
-      log.push({ lx: +(ax ? mid : l0.at).toFixed(2), ly: +(-(ax ? l0.at : mid)).toFixed(2), w: +(l1.a1 - l0.a0).toFixed(2), pair: un.length === 2, deg: bestDeg, moved: best !== cands[0], tries, ...(fix ? { fix } : {}) });
+      log.push({ lx: +x.toFixed(2), ly: +y.toFixed(2), w: +(l1.a1 - l0.a0).toFixed(2), pair: un.length === 2, deg: bestDeg, moved: best !== cands[0], tries, ...(fix ? { fix } : {}) });
     }
     for (const m of meshes.filter((q) => /卷帘/.test(matName(q)))) {   // 卷帘门：帘子卷到门头，只留最上面 0.3 m
       const pos = m.geometry.attributes.position as THREE.BufferAttribute;
@@ -316,7 +320,7 @@ function openDoorLeaves(root: THREE.Object3D) {
   }
 }
 function prep(root: THREE.Object3D, texts?: THREE.Object3D[]) {
-  openDoorLeaves(root);   // 12-03 门扇转开
+  openDoorLeaves(root, root.userData.fixedSwings);   // 12-03 门扇转开
   root.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
@@ -402,6 +406,9 @@ function loadUp(b: Bld, lv: Lv) {
   const k = `${b}-${lv}`;
   ups[k] ??= fetchGlb(`floors/${k}.json`).then(parse).then((root) => {
     const texts: THREE.Object3D[] = [];
+    const [ox, oy] = ORG(b);
+    root.userData.fixedSwings = (D.vis?.[k]?.doors ?? []).flatMap(({ s, swing }) => swing
+      ? [{ x: (s[0] + s[2]) / 2 - ox, y: (s[1] + s[3]) / 2 - oy, swing }] : []);
     prep(root, texts);
     // 模型地面上的楼层标题（字_题）、房间名（字_房）不显示，房间名改用浮动标签；产线名、风淋、传递窗这类小字保留，中英按语言显示一份
     for (const t of texts) {
@@ -414,7 +421,6 @@ function loadUp(b: Bld, lv: Lv) {
     root.traverse((o) => { if (/设备占位/.test(o.name)) { phObjs.push(o); o.visible = show.ph; } });   // 12-01 占位框：顶栏「占位框」开关
     const g = new THREE.Group();
     g.add(root);
-    const [ox, oy] = ORG(b);
     g.position.set(ox, LVB(lv, b), -oy);
     g.userData = { b, lv };
     g.visible = false;
