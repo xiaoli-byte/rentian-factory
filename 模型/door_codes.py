@@ -36,6 +36,8 @@ WH_ROLL_NOTE = "仓库卷帘门洞高 %d（仓储机器人高 3570，甲方 12-1
 LINK_NOTE = "外墙开洞，结构复核；洞口高 %d（甲方 12-15 定）。输送线按底下净高 %d 算箱顶约 %d，%s"
 
 _CACHE = {}
+# 12-17 按原门洞大小做的门：(楼层, 宽 mm) 照原洞口宽记、不取整到 50（「两个门都按照原来未拆的大小来！」，实测原门洞 910）
+EXACT_W = {("26栋1F", 910)}
 
 
 def _mods():
@@ -133,7 +135,8 @@ def _floor(key):
     fire_rooms = {"原材料仓", "原料暂存间", "中央供料区"}
     if key == "26栋1F" and W.get("FIRE26"):
         fire_rooms.add(W["FIRE26"]["name"])
-    off_rooms = {"会议室防火隔墙", "办公室（南）防火隔墙", "会议室", "办公室（南）", "注塑车间办公室"}
+    off_rooms = {"会议室防火隔墙", "办公室（南）防火隔墙", "会议室", "办公室（南）", "注塑车间办公室",
+                 "品质办公室防火隔墙", "注塑办公室防火隔墙", "品质办公室", "注塑办公室"}   # 12-17 南头还原成两间
     f26 = (W.get("FIRE26") or {}) if key == "26栋1F" else {}
     out, seen = [], []
     doors = [dict(d) for d in fd["doors"]]
@@ -184,7 +187,9 @@ def _floor(key):
         if t == "电梯门":                                   # 货梯门是现有电梯自带的，不进门窗表（12-16 记下宽度，给底图「原门洞」标注配宽）
             _CACHE.setdefault("lift", {}).setdefault(key, []).append(dict(mid=m, w=int(round(w * 1000 / 50.0) * 50)))
             continue
-        w = round(w * 1000 / 50.0) * 50
+        # 12-17「两个门都按照原来未拆的大小来！」：按原门洞大小做的门照原洞口宽（取到 10 mm）记，不取整到 50（26栋1F 品质办公室、注塑办公室 910）
+        w10 = int(round(w * 1000 / 10.0) * 10)
+        w = w10 if (key, w10) in EXACT_W else round(w * 1000 / 50.0) * 50
         kind = ("门洞" if ("洞" in t or "敞开" in t) else "卷帘门" if "卷" in t else "快速卷帘门" if "快速" in t else "推拉门" if "推拉" in t
                 else "双扇平开门" if ("双" in t or (w >= 1200 and not t.startswith("单"))) else "单扇平开门")   # 类型写明单开的按单扇（图上也画一扇），此前 ≥ 1200 一律算双扇
         seg = LineString([(s[0], s[1]), (s[2], s[3])])

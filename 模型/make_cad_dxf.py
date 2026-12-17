@@ -73,6 +73,7 @@ LAYERS = [  # 名称, 颜色(ACI), 线型, 线宽(1/100 mm)
     ("稔田-行车", 210, "DASHED", 18), ("稔田-管廊", 32, "DASHED", 18),
     ("稔田-防火墙", 1, "Continuous", 50),             # 12-03 26栋1F 原料暂存间（丙类中间仓库）的防火墙
     ("稔田-井道隔墙", 6, "Continuous", 35), ("稔田-楼板开洞", 1, "Continuous", 25),
+    ("稔田-卫生间", 8, "Continuous", 13),             # 12-17 用户「我们的图纸卫生间都没标注好，蹲位、隔板、吊顶 高度这些」：蹲位、小便斗、洗手台、厕位隔板 + 标注（export_toilets.py）
     ("稔田-门窗标高", 3, "Continuous", 13),           # 12-16 用户「全部图纸这些门窗的标高都要标出来」：每樘门、每段窗旁的标高   # 12-04 用户「打垂直提升机的楼板需要体现吗？」「跨楼层的」→「加进图纸」：垂直输送机井道防火隔墙、楼上楼板开洞
 ]
 WALL_LAYER = {"隔墙": "稔田-新建隔墙", "装配式": "稔田-装配式隔墙", "玻璃": "稔田-玻璃隔断", "其它": "稔田-其它隔断"}
@@ -488,7 +489,8 @@ def floor_26_1f():
                 plines.append(("稔田-玻璃隔断", [(xm, w0 - oy), (xm, w1 - oy)], False))
                 wins.append(dict(seg=[xm, w0 - oy, xm, w1 - oy], kind="观察窗", fire="", sill=ws_, top=wt_, where=pt["name"]))
                 if not win_done:
-                    texts.append(("洁净隔墙（彩钢板到%s）· 观察窗 窗台 1.0 m / 窗顶 2.2 m（A 门南边 3 樘窗台 0.8 m）" % ("梁底 / 楼板底" if cl.get("none") else "吊顶"), xm + 0.42, (w0 + w1) / 2 - oy - 6.0, 150, "稔田-洁净区"))
+                    # 12-17「观察窗要从离地800mm开始，然后窗户要1.8m的竖向高度」：窗台 / 窗顶取这樘窗的（现在都是 0.8 / 2.6）。此前写死「窗台 1.0 m / 窗顶 2.2 m」
+                    texts.append(("洁净隔墙（彩钢板到%s）· 观察窗 窗台 %.1f m / 窗顶 %.1f m" % ("梁底 / 楼板底" if cl.get("none") else "吊顶", ws_, wt_), xm + 0.42, (w0 + w1) / 2 - oy - 6.0, 150, "稔田-洁净区"))
                     win_done = True
             else:
                 ym = (q[1] + q[3]) / 2
@@ -735,8 +737,9 @@ def floor_26_1f():
                         "；模仓 / 模具保养维修用移动式龙门架 %g t（带脚轮、电动葫芦，跨度约 %.2f m，不靠建筑结构）" % (gts[0]["t"], gts[0]["span"]) if gts else ""))
     if fr:
         # 12-04「行车方案」会话指出这段写死 ly 11.02–25.02（12-03 上午的位置），连门位、窗距、「南边供料区不砌墙」都过时 → 按 FIRE26 现状改写、读数据
-        notes.append("原料暂存间（原材料仓，东南角 L 形 ly %.2f–%.2f，约 %.0f ㎡）放原料托盘 %d 托和色母 / 嵌件架，按丙类中间仓库（GB 55037-2022 第 4.2.3 条、GB 50016 第 3.3.6 条）："
-                     "防火墙 200 厚砌块、耐火极限 ≥ 3.00 h，地面做基础、砌到主梁底 / 二层楼板底（6.1.1）；西南角 %d 宽双扇甲级防火门通中央供料间，东外墙另开进料门；常开的防火门火灾时自动关闭（6.1.5）；"
+        # 12-17 品质室并进原材料仓、东外墙进料门取消：说明按现状改（「L 形」「西南角门」「东外墙另开进料门」都过时）
+        notes.append("原料暂存间（原材料仓，东南角 ly %.2f–%.2f，约 %.0f ㎡）放原料托盘 %d 托和色母 / 嵌件架，按丙类中间仓库（GB 55037-2022 第 4.2.3 条、GB 50016 第 3.3.6 条）："
+                     "防火墙 200 厚砌块、耐火极限 ≥ 3.00 h，地面做基础、砌到主梁底 / 二层楼板底（6.1.1）；北墙 %d 宽双扇甲级防火门通中央供料间，原料经东北出口、东侧通道、供料间进仓，不另开外门；常开的防火门火灾时自动关闭（6.1.5）；"
                      "不足 100 ㎡ 设 1 个通车间方向的门（3.8.2）；管道不穿防火墙。北边是中央供料间（干燥、除湿、真空泵、分配站），也砌防火墙成间，北墙 %d 宽双扇甲级防火门（往供料间里开）。"
                      "喷淋、报警按消防设计；做法以消防设计单位为准"
                      % (fr["rect"][1] - oy, fr["rect"][3] - oy, fr["area"], len((W.get("RAW26") or {}).get("pallets", [])), round(fr["doorW"] * 1000), round((fr.get("feedDoorW") or 2.0) * 1000)))
@@ -1421,6 +1424,41 @@ ROOM_NOTE = {("26栋3F", "治具房"): "兼弱电机房",            # 12-16 晚
              ("26栋3F", "带电池半成品间"): "带电池半成品存放、充电"}   # 12-16 老化架 AC110V 约 40 kW（floors_upper.XFMR28）
 
 
+_TOILETS = None
+
+
+def toilets():
+    """各层卫生间（模型/卫生间_匠芯1128.json，export_toilets.py 从匠芯 11-28 平面布置图取出）：{楼层: dict(segs, fixtures, rooms, ceil, part)}；没有文件返回 {}"""
+    global _TOILETS
+    if _TOILETS is None:
+        p = os.path.join(HERE, "卫生间_匠芯1128.json")
+        _TOILETS = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {}
+    return _TOILETS
+
+
+def toilet_lines(key, r):
+    """一间卫生间的标注：名字、蹲位 / 小便斗个数、厕位隔板高度、顶棚做法和高度。"""
+    wc = toilets()[key]
+    c, p, n = wc["ceil"], wc["part"], r.get("count") or {}
+    fx = "、".join(s for s in ("蹲位 %d" % n["蹲便器"] if n.get("蹲便器") else "", "小便斗 %d" % n["小便斗"] if n.get("小便斗") else "") if s)
+    return ([r["name"]] if r.get("name") else []) + ([fx] if fx else []) + ["隔板高 %d 离地 %d" % (round(p["h"] * 1000), round(p["gap"] * 1000)),
+                                                 "%s %s" % (c["text"], elev_s(c["h"])) if c.get("h") else c["text"]]
+
+
+def draw_toilets(sh, key):
+    """12-17 用户「我们的图纸卫生间都没标注好，蹲位、隔板、吊顶 高度这些」：实测底图的卫生间里是空的，
+    按匠芯 11-28 平面布置图画蹲位、小便斗、洗手台、厕位隔板（稔田-卫生间），每间在过道空处标名字、蹲位数、隔板高度、顶棚做法和高度。"""
+    wc = toilets().get(key)
+    if not wc:
+        return
+    for s in wc["segs"]:
+        sh.poly([sh.P(x, y) for x, y in s], "稔田-卫生间", closed=False)
+    for r in wc["rooms"]:
+        if r.get("label"):
+            cx, cy, w, h = sh.srect(r["label"])
+            fit_label(sh, toilet_lines(key, r), cx, cy, w, h, "稔田-卫生间", 160, hmin=70)
+
+
 def draw_floor(doc, msp, key, src_ents):
     sh = Sheet(doc, msp, key, SHEET_BOX[key], src_ents)
     fd = floor_data(key)
@@ -1459,6 +1497,7 @@ def draw_floor(doc, msp, key, src_ents):
     for s in fd["segs"]:
         x0, y0, x1, y1 = s["seg"]
         sh.poly([sh.P(x0, y0), sh.P(x1, y1)], "稔田-设备", closed=False)
+    draw_toilets(sh, key)
     # 楼外的房子（28栋 化学品仓）
     for o in fd.get("outb", []):
         sh.poly(sh.rect_pts(o["out"]), "稔田-说明")

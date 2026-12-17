@@ -210,6 +210,7 @@ DXF_EN = {   # 图框、底图和平面布置图上的注记（整句对整句�
     "不吊顶，隔墙封到梁底 / 楼板底，点划线内": "No suspended ceiling; partitions sealed to beam / slab soffit; inside the dash-dot line",
     "洁净隔墙（东）到梁底 / 楼板底 · 外侧是非洁净区": "Cleanroom partition (east) to beam / slab soffit · non-clean area outside",
     "洁净隔墙（彩钢板到梁底 / 楼板底）· 观察窗 窗台 1.0 m / 窗顶 2.2 m": "Cleanroom partition (sandwich panel to beam / slab soffit) · viewing window, sill 1.0 m / head 2.2 m",
+    "洁净隔墙（彩钢板到梁底 / 楼板底）· 观察窗 窗台 0.8 m / 窗顶 2.6 m": "Cleanroom partition (sandwich panel to beam / slab soffit) · viewing window, sill 0.8 m / head 2.6 m",   # 12-17
     "彩钢板吊顶底 4.25 m，点划线内": "Sandwich-panel ceiling at 4.25 m, inside the dash-dot line",
     "洁净隔墙（东）到吊顶 · 外侧是非洁净区": "Cleanroom partition (east) to ceiling · non-clean area outside",
     "洁净隔墙（彩钢板到吊顶）· 观察窗 窗台 1.0 m / 窗顶 2.2 m": "Cleanroom partition (sandwich panel to ceiling) · viewing window, sill 1.0 m / head 2.2 m",

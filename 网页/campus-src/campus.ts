@@ -621,37 +621,32 @@ if (L.FIRE26) {   // 12-03 原料暂存间（防火墙小间）：房名、面�
   const fd = (F as { feedDoor?: number[]; feedDoorW?: number }).feedDoor, fw = (F as { feedDoorW?: number }).feedDoorW;   // 12-03 晚 中央供料区砌墙：北墙那樘门
   if (fd && fw) addLab(['供料区防火墙', `甲级门 ${wfmt(fw)} m`], ['Feed room fire wall', `class A door ${wfmt(fw)} m`], ...at(fd), 3.2, '1F', '26', 451, 'room', 'room sub');
 }
-{ // 12-03 晚 用户截图（办公室（南）北墙西头）「1.5米的门」：办公室（南）通车间那樘门的标签
-  const w = (L.WALL26 ?? []).find((r) => r.name.startsWith('办公室（南）')), d = w?.doors?.[0];
-  // 12-03 晚 用户「常闭只疏散」→ 同晚用户截图「这个是要用于通行的」：改成日常通行门（兼作疏散），带闭门器、过人后自己关上（洁净区保压，不做常开），去掉推杠 + 开门报警
-  // 同晚用户「我们办公室是只从风淋门进入的，通向楼栋外的那个门不要」：南外墙门去掉，这樘是办公室唯一的门；办公室并进洁净区
-  if (d) addLab(['办公室门', `乙级门 ${wfmt(Math.abs(d[2] - d[0]))} m`], ['Office door', `class B door ${wfmt(Math.abs(d[2] - d[0]))} m`], (d[0] + d[2]) / 2, d[1] + 0.8, 2.6, '1F', '26', 450, 'room', 'room sub');
-  // 同晚用户「注塑车间的办公室都是要加观察窗」：北墙两樘观察窗（layout.ts WALL26 win）
+// 12-03 晚 用户截图（办公室（南）北墙西头）「1.5米的门」：办公室（南）通车间那樘门的标签
+// 12-03 晚 用户「常闭只疏散」→ 同晚用户截图「这个是要用于通行的」：改成日常通行门（兼作疏散），带闭门器、过人后自己关上（洁净区保压，不做常开），去掉推杠 + 开门报警
+// 同晚用户「注塑车间的办公室都是要加观察窗」→「改用原洞口」：北墙观察窗用原洞口（layout.ts WALL26 win）
+// 12-17「这里还原回去原来的两间布局」：南头拆成品质办公室（西）、注塑办公室（东）两间，各标自己的门和窗。此前按一间「办公室（南）」标：门「办公室门」、窗「观察窗 × 2 原洞口 0.91 + 2.08 m」
+for (const [nm, en] of [['品质办公室', 'QA office'], ['注塑办公室', 'Molding office']] as const) {
+  const w = (L.WALL26 ?? []).find((r) => r.name.startsWith(nm)), d = w?.doors?.[0];
+  if (d) addLab([`${nm}门`, `乙级门 ${wfmt(Math.abs(d[2] - d[0]))} m`], [`${en} door`, `class B door ${wfmt(Math.abs(d[2] - d[0]))} m`], (d[0] + d[2]) / 2, d[1] + 0.8, 2.6, '1F', '26', 450, 'room', 'room sub');
   const ws = (w as { win?: number[][] } | undefined)?.win ?? [];
   if (ws.length) { const x0 = Math.min(...ws.map((q) => Math.min(q[0], q[2]))), x1 = Math.max(...ws.map((q) => Math.max(q[0], q[2])));
-    // 同晚用户「改用原洞口」：原门洞改窗 + 原窗洞，两樘宽度不同
     const wd = ws.map((q) => wfmt(Math.abs(q[2] - q[0]))).join(' + ');
-    addLab([`观察窗 × ${ws.length}`, `原洞口 ${wd} m`], [`Windows × ${ws.length}`, `existing openings ${wd} m`], (x0 + x1) / 2, ws[0][1] + 0.8, 3.4, '1F', '26', 449, 'room', 'room sub'); }
+    addLab([ws.length > 1 ? `观察窗 × ${ws.length}` : '观察窗', `原洞口 ${wd} m`], [ws.length > 1 ? `Windows × ${ws.length}` : 'Window', `existing opening ${wd} m`], (x0 + x1) / 2, ws[0][1] + 0.8, 3.4, '1F', '26', 449, 'room', 'room sub'); }
 }
-{ // 12-04 下午 用户截图东南角「品质」「观察窗」「1.2疏散门」：品质室西墙（对东侧人行道）南段 1.2 m 疏散门、北段观察窗（layout.ts WALL26 品质室隔墙），标签放在墙西边的人行道上方。
-  // 此前这里是注塑车间办公室的门、观察窗标签（办公室 12-04 下午去掉）
-  const w = (L.WALL26 ?? []).find((r) => r.name.startsWith('品质室')), d = w?.doors?.[0];
-  if (d) addLab(['疏散门', `${wfmt(Math.abs(d[3] - d[1]))} m · 往车间开`], ['Exit door', `${wfmt(Math.abs(d[3] - d[1]))} m · opens to the hall`], d[0] - 0.8, (d[1] + d[3]) / 2, 2.6, '1F', '26', 448, 'room', 'room sub');
-  const ws = (w as { win?: number[][] } | undefined)?.win ?? [];
-  if (ws.length) { const wd = ws.map((q) => wfmt(Math.abs(q[3] - q[1]))).join(' + ');
-    addLab([ws.length > 1 ? `观察窗 × ${ws.length}` : '观察窗', `固定窗 ${wd} m`], [ws.length > 1 ? `Windows × ${ws.length}` : 'Window', `fixed ${wd} m`], ws[0][0] - 0.8, (ws[0][1] + ws[ws.length - 1][3]) / 2, 3.4, '1F', '26', 447, 'room', 'room sub'); }
-}
+// 12-04 下午 用户截图东南角「品质」「观察窗」「1.2疏散门」：品质室西墙疏散门、观察窗的标签。12-17 品质室并进原材料仓，门封掉、窗并进原材料仓西墙那一排（FIRE26.win），这组标签去掉
 { // 12-16 用户「是观察窗，不是普通窗户」：中央供料间西墙（防火墙）的观察窗（layout.ts FIRE26.win），开在防火墙上所以是甲级防火、固定式。标签放在墙西边人行道上方
   // 12-17「这里全部都要开观察窗，离地面80的距离开始装」：原材料仓西墙也开了（共 6 樘），窗台 0.8 写进标签。此前 `甲级防火 · 固定 ${wd} m`
-  const ws = L.FIRE26?.win ?? [], sill = wfmt(L.FIRE26?.winSill ?? 1.0);
-  if (ws.length) { const wd = wfmt(Math.abs(ws[0][3] - ws[0][1])), y0 = Math.min(...ws.map((q) => Math.min(q[1], q[3]))), y1 = Math.max(...ws.map((q) => Math.max(q[1], q[3])));
-    addLab([ws.length > 1 ? `观察窗 × ${ws.length}` : '观察窗', `甲级防火 · ${wd} m · 窗台 ${sill} m`], [ws.length > 1 ? `Windows × ${ws.length}` : 'Window', `fire-rated · ${wd} m · sill ${sill} m`], ws[0][0] - 0.8, (y0 + y1) / 2, 3.4, '1F', '26', 444, 'room', 'room sub'); }
+  // 同日「观察窗要从离地800mm开始，然后窗户要1.8m的竖向高度」+ 防火墙挪到壁柱北面后两间窗宽不同（1.95 / 2.25 m）：标签写窗台和窗高，不写宽。此前 `甲级防火 · ${wd} m · 窗台 ${sill} m`
+  const ws = L.FIRE26?.win ?? [], sill = L.FIRE26?.winSill ?? 1.0, hh = (L.FIRE26?.winHead ?? 2.2) - sill;
+  if (ws.length) { const y0 = Math.min(...ws.map((q) => Math.min(q[1], q[3]))), y1 = Math.max(...ws.map((q) => Math.max(q[1], q[3])));
+    addLab([ws.length > 1 ? `观察窗 × ${ws.length}` : '观察窗', `甲级防火 · 窗台 ${wfmt(sill)} · 高 ${wfmt(hh)} m`], [ws.length > 1 ? `Windows × ${ws.length}` : 'Window', `fire-rated · sill ${wfmt(sill)} · ${wfmt(hh)} m high`], ws[0][0] - 0.8, (y0 + y1) / 2, 3.4, '1F', '26', 444, 'room', 'room sub'); }
 }
-{ // 12-17 同上：东隔墙 A 门南边那 3 樘（layout.ts WIN_E26 带窗台 / 窗顶的那几樘，窗台 0.8），标签放在墙西边人行道上方。东隔墙每段都带全部窗位，按起止去重
+{ // 12-17 同上：东隔墙的观察窗（layout.ts WIN_E26，第 3、4 位 = 窗台 / 窗顶），标签放在墙西边人行道上方。东隔墙每段都带全部窗位，按起止去重
+  // 同日「观察窗要从离地800mm开始…1.8m的竖向高度」：东隔墙 5 樘都是 0.8–2.6，标签写窗台和窗高。此前只标 A 门南边 3 樘「2.1 m · 窗台 0.8 m」
   const e = (L.PART26 ?? []).find((p) => p.name === '洁净隔墙（东）' && p.rect[3] - p.rect[1] > p.rect[2] - p.rect[0]), seen = new Set<string>();
   const ws = (L.PART26 ?? []).filter((p) => p.name === '洁净隔墙（东）').flatMap((p) => p.win).filter((w) => w.length > 2 && !seen.has(`${w[0]},${w[1]}`) && !!seen.add(`${w[0]},${w[1]}`));
-  if (e && ws.length) { const wd = wfmt(ws[0][1] - ws[0][0]);
-    addLab([`观察窗 × ${ws.length}`, `${wd} m · 窗台 ${wfmt(ws[0][2])} m`], [`Windows × ${ws.length}`, `${wd} m · sill ${wfmt(ws[0][2])} m`], e.rect[0] - 0.8, (ws[0][0] + ws[ws.length - 1][1]) / 2, 3.4, '1F', '26', 443, 'room', 'room sub'); }
+  if (e && ws.length) { const s = ws[0][2], hh = ws[0][3] - s;
+    addLab([`观察窗 × ${ws.length}`, `窗台 ${wfmt(s)} · 高 ${wfmt(hh)} m`], [`Windows × ${ws.length}`, `sill ${wfmt(s)} · ${wfmt(hh)} m high`], e.rect[0] - 0.8, (ws[0][0] + ws[ws.length - 1][1]) / 2, 3.4, '1F', '26', 443, 'room', 'room sub'); }
 }
 if (L.BAND26) addLab(['货梯前通道', '非洁净'], ['Lift lobby', 'non-clean'], 7.0, 14.95, 2.6, '1F', '26', 445, 'room', 'room sub');   // 12-02 北头划出洁净区（同晚撤回，BAND26 = null）   // 12-02 夜 北头横隔墙以北
 if (L.LIFTFAST26) { const q = L.LIFTFAST26.rect; addLab([L.LIFTFAST26.name, `${L.LIFTFAST26.note} · 门 ${wfmt(q[2] - q[0])} × ${wfmt(L.LIFTFAST26.h)} m`], [L.LIFTFAST26.name_en, `${L.LIFTFAST26.note_en} · ${wfmt(q[2] - q[0])} × ${wfmt(L.LIFTFAST26.h)} m`], (q[0] + q[2]) / 2, q[1] - 0.3, L.LIFTFAST26.h + 0.7, '1F', '26', 446, 'room', 'room sub'); }   // 12-02 晚 货梯加快速门

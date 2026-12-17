@@ -170,8 +170,8 @@ function observation(batch: Frames, pane: Section) {
   const { c,s } = pane, alongX = s.x > s.z, w = Math.max(s.x,s.z), t = Math.min(s.x,s.z);
   const bottom = c.y-s.y/2, top = c.y+s.y/2;
   // 仅取固定观察窗及整段玻璃隔断，排除设备护罩、人员门和镜面。
-  // 12-17 26栋1F 东隔墙南段、供料间 / 原材料仓西墙的观察窗窗台 0.8、窗顶 2.2（「离地面80的距离开始装」），按这个尺寸单独放行，别的仍要底 ≥ 0.84
-  const fixed = t >= .05 && (bottom >= .84 || (Math.abs(bottom-.8)<.005 && Math.abs(top-2.2)<.005)) && top <= 2.5;
+  // 12-17 26栋1F 注塑车间的观察窗（洁净隔墙、供料间 / 原材料仓西墙）窗台 0.8、窗顶 2.6（「从离地800mm开始」「1.8m的竖向高度」），按这个尺寸单独放行，别的仍要底 ≥ 0.84、顶 ≤ 2.5
+  const fixed = t >= .05 && ((bottom >= .84 && top <= 2.5) || (Math.abs(bottom-.8)<.005 && Math.abs(top-2.6)<.005));
   const partition = Math.abs(t-.02)<.002 && (Math.abs(bottom-1.25)<.005 || Math.abs(bottom-.17)<.005);
   const inset = t < .018 && Math.abs(bottom-.95)<.005 && Math.abs(top-2.35)<.005;
   if (!(fixed || partition || inset) || s.y < .85 || w < .55) return;

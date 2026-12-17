@@ -62,7 +62,8 @@ MANUAL_DEMO = M.MANUAL_DEMO   # 12-04 晚 挪到 make_cad_dxf（新建墙体图�
 # 定版门窗取 layout.ts WALL26「办公室（南）防火隔墙」的 doors / win，模型改了这里跟着变；win 第 5、6 位 = 窗台 / 窗顶（缺省 sill / head）。
 # 12-03 22:5x 用户定「改用原洞口」：门在原窗洞里，窗 1 = 原门洞改窗，窗 2 = 原窗洞原样换防火窗。
 # ex = (类型, 起, 止, 洞底, 洞顶)：原窗 LD 880 + CH 1900 → 0.88–2.78；原门洞顶按 2.1 估（待现场核）
-EXIST_OPEN = {"26栋1F": [dict(room="办公室（南）防火隔墙", wall=(3.98, 4.10), name="办公室（南）北墙", sill=1.0, head=2.2,
+# 12-17 南头还原成两间（品质办公室 / 注塑办公室），这道北墙上的门窗分在两个 WALL26 房间里：rooms 列出来一起比；注塑办公室东头新开 0.9 m 门 = 「新开门洞」。此前 room="办公室（南）防火隔墙"
+EXIST_OPEN = {"26栋1F": [dict(rooms=("品质办公室防火隔墙", "注塑办公室防火隔墙"), wall=(3.98, 4.10), name="品质办公室 / 注塑办公室北墙", sill=1.0, head=2.2,
                               ex=[("窗", 9.48, 11.59, 0.88, 2.78), ("门", 12.12, 13.03, 0.0, 2.1), ("窗", 13.55, 15.63, 0.88, 2.78)])]}
 FLOOR_NOTES = {
     "demo": {"26栋3F": ["车间（中）东南那段 L 形原有墙：本方案那里是开敞车间，按拆除画；装修公司 11-30 拆除图没标这段，拆前请现场核实是不是实墙。"],
@@ -312,15 +313,16 @@ def open_edits(key):
     """原有洞口 vs 定版洞口，逐段 → [(墙名, 类别, a, b, wall, info)]，info = 原有 / 定版的洞底、洞顶；相邻同类合并，< 0.1 m 的碎段不算。"""
     out = []
     for w in EXIST_OPEN.get(key, []):
-        r = next((r for r in M._wms().get("WALL26") or [] if r.get("name") == w["room"]), None)
-        if not r:
-            say("  ! %s 布局数据里没有「%s」，原有洞口不比了" % (key, w["room"]))
+        names = w.get("rooms") or (w["room"],)
+        rs = [r for r in M._wms().get("WALL26") or [] if r.get("name") in names]
+        if len(rs) != len(names):
+            say("  ! %s 布局数据里没有「%s」，原有洞口不比了" % (key, "、".join(n for n in names if n not in [r.get("name") for r in rs])))
             continue
         y0, y1 = w["wall"]
         on = lambda s: abs(s[1] + 30.0 - (y0 + y1) / 2) < 0.2 and abs(s[3] + 30.0 - (y0 + y1) / 2) < 0.2
-        fin = [("门", min(s[0], s[2]), max(s[0], s[2]), 0.0, 2.1) for s in r.get("doors") or [] if on(s)] + \
+        fin = [("门", min(s[0], s[2]), max(s[0], s[2]), 0.0, 2.1) for r in rs for s in r.get("doors") or [] if on(s)] + \
               [("窗", min(s[0], s[2]), max(s[0], s[2]), s[4] if len(s) > 5 else w["sill"], s[5] if len(s) > 5 else w["head"])
-               for s in r.get("win") or [] if on(s)]
+               for r in rs for s in r.get("win") or [] if on(s)]
         at = lambda lst, x: next((o for o in lst if o[1] - 1e-6 <= x <= o[2] + 1e-6), None)
         xs = sorted({v for o in w["ex"] + fin for v in (o[1], o[2])})
         segs = []
