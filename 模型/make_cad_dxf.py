@@ -391,10 +391,11 @@ def floor_26_1f():
             if wl.get("win"):                                           # 12-16 窗台下 / 窗顶上两截：平面图画窗，不画墙
                 continue
             plines.append(("稔田-防火墙", RP(L(wl["rect"])), True))
-        for w in fr.get("win") or []:
+        win_rooms = fr.get("winRooms") or []                            # 12-17 原材料仓西墙也开了窗：每樘在哪道墙（和 win 一一对应）
+        for k, w in enumerate(fr.get("win") or []):
             plines.append(("稔田-玻璃隔断", [(w[0], w[1] - oy), (w[2], w[3] - oy)], False))
             fire_wins.append(dict(seg=[w[0], w[1] - oy, w[2], w[3] - oy], kind="防火观察窗", fire="甲级", sill=fr.get("winSill", 1.0), top=fr.get("winHead", 2.2),   # 12-16 用户「是观察窗，不是普通窗户」。此前 kind 防火窗
-                                  where="中央供料区西墙", note="固定式观察窗，开在防火墙上（GB 50016 第 6.1.5 条：不可开启的甲级防火窗）"))
+                                  where=win_rooms[k] if k < len(win_rooms) else "中央供料区西墙", note="固定式观察窗，开在防火墙上（GB 50016 第 6.1.5 条：不可开启的甲级防火窗）"))
         fq = L(fr["rect"])
         texts.append(("防火墙 ≥3.00h（200 厚砌块，砌到梁底 / 楼板底）", fq[0] + 0.55, (fq[1] + fq[3]) / 2 - 2.6, 140, "稔田-防火墙"))
         texts.append(("甲级防火门 %d 双扇（常开，火灾时自动关闭）" % round(fr["doorW"] * 1000), L(fr["door"])[0] + 0.1, (fr["door"][1] + fr["door"][3]) / 2 - oy - 0.55, 120, "稔田-防火墙"))   # 12-03 晚 门挪到西南角，字跟着门
@@ -473,18 +474,26 @@ def floor_26_1f():
             texts.append(("输送线穿墙口（分段）", (q[0] + q[2]) / 2 - 1.4, q[1] - 0.5, 110, "稔田-设备文字"))
             continue
         plines.append(("稔田-洁净隔墙", RP(q), True))
-        for w0, w1 in pt.get("win", []):                                # 观察窗段（沿长边，窗台 1.0、窗顶 2.2）
-            if q[2] - q[0] < q[3] - q[1]:
+        along = q[2] - q[0] < q[3] - q[1]
+        a0, a1 = (q[1] + oy, q[3] + oy) if along else (q[0], q[2])      # 这段墙沿长边的起止（世界坐标，和 win 同一套）
+        for wv in pt.get("win", []):                                    # 观察窗段（沿长边）[起, 止, 窗台?, 窗顶?]，窗台缺省 1.0、窗顶 2.2
+            # 12-17 东隔墙 A 门南边 3 樘窗台 0.8（第 3、4 位）。同一道隔墙被门洞断成几段时每段都带全部窗位，按这段的起止裁（同 scene.ts），不在这段上的跳过。
+            # 此前不裁：东隔墙、北隔墙每段都把整道墙的窗画一遍、记一遍
+            w0, w1 = max(a0, wv[0]), min(a1, wv[1])
+            if w1 <= w0 + 0.1:
+                continue
+            ws_, wt_ = (wv[2] if len(wv) > 2 else 1.0), (wv[3] if len(wv) > 3 else 2.2)
+            if along:
                 xm = (q[0] + q[2]) / 2
                 plines.append(("稔田-玻璃隔断", [(xm, w0 - oy), (xm, w1 - oy)], False))
-                wins.append(dict(seg=[xm, w0 - oy, xm, w1 - oy], kind="观察窗", fire="", sill=1.0, top=2.2, where=pt["name"]))
+                wins.append(dict(seg=[xm, w0 - oy, xm, w1 - oy], kind="观察窗", fire="", sill=ws_, top=wt_, where=pt["name"]))
                 if not win_done:
-                    texts.append(("洁净隔墙（彩钢板到%s）· 观察窗 窗台 1.0 m / 窗顶 2.2 m" % ("梁底 / 楼板底" if cl.get("none") else "吊顶"), xm + 0.42, (w0 + w1) / 2 - oy - 6.0, 150, "稔田-洁净区"))
+                    texts.append(("洁净隔墙（彩钢板到%s）· 观察窗 窗台 1.0 m / 窗顶 2.2 m（A 门南边 3 樘窗台 0.8 m）" % ("梁底 / 楼板底" if cl.get("none") else "吊顶"), xm + 0.42, (w0 + w1) / 2 - oy - 6.0, 150, "稔田-洁净区"))
                     win_done = True
             else:
                 ym = (q[1] + q[3]) / 2
                 plines.append(("稔田-玻璃隔断", [(w0, ym), (w1, ym)], False))
-                wins.append(dict(seg=[w0, ym, w1, ym], kind="观察窗", fire="", sill=1.0, top=2.2, where=pt["name"]))
+                wins.append(dict(seg=[w0, ym, w1, ym], kind="观察窗", fire="", sill=ws_, top=wt_, where=pt["name"]))
     for r in W.get("WALL26") or []:                                     # 12-03 晚「注塑车间的办公室都是要加观察窗」：防火隔墙上的观察窗（win = 墙线上一段 [x0, y, x1, y]）
         ws = r.get("win") or []
         for w in ws:

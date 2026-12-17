@@ -642,9 +642,16 @@ if (L.FIRE26) {   // 12-03 原料暂存间（防火墙小间）：房名、面�
     addLab([ws.length > 1 ? `观察窗 × ${ws.length}` : '观察窗', `固定窗 ${wd} m`], [ws.length > 1 ? `Windows × ${ws.length}` : 'Window', `fixed ${wd} m`], ws[0][0] - 0.8, (ws[0][1] + ws[ws.length - 1][3]) / 2, 3.4, '1F', '26', 447, 'room', 'room sub'); }
 }
 { // 12-16 用户「是观察窗，不是普通窗户」：中央供料间西墙（防火墙）的观察窗（layout.ts FIRE26.win），开在防火墙上所以是甲级防火、固定式。标签放在墙西边人行道上方
-  const ws = L.FIRE26?.win ?? [];
+  // 12-17「这里全部都要开观察窗，离地面80的距离开始装」：原材料仓西墙也开了（共 6 樘），窗台 0.8 写进标签。此前 `甲级防火 · 固定 ${wd} m`
+  const ws = L.FIRE26?.win ?? [], sill = wfmt(L.FIRE26?.winSill ?? 1.0);
   if (ws.length) { const wd = wfmt(Math.abs(ws[0][3] - ws[0][1])), y0 = Math.min(...ws.map((q) => Math.min(q[1], q[3]))), y1 = Math.max(...ws.map((q) => Math.max(q[1], q[3])));
-    addLab([ws.length > 1 ? `观察窗 × ${ws.length}` : '观察窗', `甲级防火 · 固定 ${wd} m`], [ws.length > 1 ? `Windows × ${ws.length}` : 'Window', `fire-rated · fixed ${wd} m`], ws[0][0] - 0.8, (y0 + y1) / 2, 3.4, '1F', '26', 444, 'room', 'room sub'); }
+    addLab([ws.length > 1 ? `观察窗 × ${ws.length}` : '观察窗', `甲级防火 · ${wd} m · 窗台 ${sill} m`], [ws.length > 1 ? `Windows × ${ws.length}` : 'Window', `fire-rated · ${wd} m · sill ${sill} m`], ws[0][0] - 0.8, (y0 + y1) / 2, 3.4, '1F', '26', 444, 'room', 'room sub'); }
+}
+{ // 12-17 同上：东隔墙 A 门南边那 3 樘（layout.ts WIN_E26 带窗台 / 窗顶的那几樘，窗台 0.8），标签放在墙西边人行道上方。东隔墙每段都带全部窗位，按起止去重
+  const e = (L.PART26 ?? []).find((p) => p.name === '洁净隔墙（东）' && p.rect[3] - p.rect[1] > p.rect[2] - p.rect[0]), seen = new Set<string>();
+  const ws = (L.PART26 ?? []).filter((p) => p.name === '洁净隔墙（东）').flatMap((p) => p.win).filter((w) => w.length > 2 && !seen.has(`${w[0]},${w[1]}`) && !!seen.add(`${w[0]},${w[1]}`));
+  if (e && ws.length) { const wd = wfmt(ws[0][1] - ws[0][0]);
+    addLab([`观察窗 × ${ws.length}`, `${wd} m · 窗台 ${wfmt(ws[0][2])} m`], [`Windows × ${ws.length}`, `${wd} m · sill ${wfmt(ws[0][2])} m`], e.rect[0] - 0.8, (ws[0][0] + ws[ws.length - 1][1]) / 2, 3.4, '1F', '26', 443, 'room', 'room sub'); }
 }
 if (L.BAND26) addLab(['货梯前通道', '非洁净'], ['Lift lobby', 'non-clean'], 7.0, 14.95, 2.6, '1F', '26', 445, 'room', 'room sub');   // 12-02 北头划出洁净区（同晚撤回，BAND26 = null）   // 12-02 夜 北头横隔墙以北
 if (L.LIFTFAST26) { const q = L.LIFTFAST26.rect; addLab([L.LIFTFAST26.name, `${L.LIFTFAST26.note} · 门 ${wfmt(q[2] - q[0])} × ${wfmt(L.LIFTFAST26.h)} m`], [L.LIFTFAST26.name_en, `${L.LIFTFAST26.note_en} · ${wfmt(q[2] - q[0])} × ${wfmt(L.LIFTFAST26.h)} m`], (q[0] + q[2]) / 2, q[1] - 0.3, L.LIFTFAST26.h + 0.7, '1F', '26', 446, 'room', 'room sub'); }   // 12-02 晚 货梯加快速门

@@ -2033,3 +2033,13 @@ NOTES.update({
         "The southern ~8 m is left clear for staging moulds and mould trolleys. The feeding room's north wall is to the south and mould maintenance directly north; crane 3's runway extends south to the pilaster at y 25.02, so it reaches the whole mould store except the last metre or so. Bay count, levels and load per the mould list",
 })
 
+
+# 12-17「这里全部都要开观察窗，离地面80的距离开始装」：供料间西墙整段 4 樘观察窗、原材料仓西墙新开 2 樘，窗台 0.8（layout.ts FIRE26 / RAW26 note）
+_derive("砌墙成间（200 厚砌块到楼板底），西墙同时是洁净区的边；南墙是原材料仓北墙",
+        "砌墙成间（200 厚砌块到楼板底），西墙同时是洁净区的边，西墙整段 4 樘观察窗（固定式甲级防火窗 2400 × 1400，窗台 0.8 m，12-17）；南墙是原材料仓北墙",
+        "Walled in (200 mm blockwork to the slab soffit); the west wall is also the edge of the clean zone. ",
+        "Walled in (200 mm blockwork to the slab soffit); the west wall is also the edge of the clean zone and has 4 observation windows along its whole length (fixed class A fire windows 2400 × 1400, sill 0.8 m, 17 Dec). ")
+_derive("墙 200 厚砌块到楼板底，西墙同时是洁净区的边。北墙一樘",
+        "墙 200 厚砌块到楼板底，西墙同时是洁净区的边，12-17 西墙开 2 樘观察窗（固定式甲级防火窗 2400 × 1400，窗台 0.8 m，同供料间西墙）。北墙一樘",
+        "the west wall also being the edge of the clean zone. ",
+        "the west wall also being the edge of the clean zone and, since 17 Dec, having 2 observation windows (fixed class A fire windows 2400 × 1400, sill 0.8 m, as in the feeding room's west wall). ")

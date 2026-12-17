@@ -793,11 +793,12 @@ export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { s
       P(f0 + 0.06, f1 - 0.06, fh - 0.1, fh, 'pvc');
     }
     if (p.h <= 0) continue;
-    const wins = p.win.map(([w0, w1]) => [Math.max(a0, w0), Math.min(a1, w1)] as [number, number]).filter(([w0, w1]) => w1 > w0 + 0.1);
-    for (const [s0, s1] of subtract(a0, a1, wins)) P(s0, s1, p.z0 ?? 0, p.h, 'part');   // 12-03 z0：门、风淋室、货淋室上面那截
-    for (const [w0, w1] of wins) {
-      P(w0, w1, 0, 1.0, 'part'); P(w0, w1, 2.2, p.h, 'part'); P(w0, w1, 1.0, 2.2, 'glass');
-      for (let s = w0; s <= w1 + 1e-6; s += Math.max(1.2, (w1 - w0) / Math.round((w1 - w0) / 1.5))) P(s - 0.03, s + 0.03, 1.0, 2.2, 'frame');   // 窗框竖挺
+    // 12-17 win 第 3、4 位 = 窗台 / 窗顶（东隔墙 A 门南边那 3 樘窗台 0.8），缺省 1.0 / 2.2
+    const wins = p.win.map(([w0, w1, zs = 1.0, zh = 2.2]) => [Math.max(a0, w0), Math.min(a1, w1), zs, zh] as [number, number, number, number]).filter(([w0, w1]) => w1 > w0 + 0.1);
+    for (const [s0, s1] of subtract(a0, a1, wins.map(([w0, w1]) => [w0, w1] as [number, number]))) P(s0, s1, p.z0 ?? 0, p.h, 'part');   // 12-03 z0：门、风淋室、货淋室上面那截
+    for (const [w0, w1, zs, zh] of wins) {
+      P(w0, w1, 0, zs, 'part'); P(w0, w1, zh, p.h, 'part'); P(w0, w1, zs, zh, 'glass');
+      for (let s = w0; s <= w1 + 1e-6; s += Math.max(1.2, (w1 - w0) / Math.round((w1 - w0) / 1.5))) P(s - 0.03, s + 0.03, zs, zh, 'frame');   // 窗框竖挺
     }
   }
   for (const e of L.EXIT26 ?? []) {   // 12-02 平时关闭的疏散门：两扇门（关着）、推杠、门上封板到原门洞高、门头绿色安全出口灯
