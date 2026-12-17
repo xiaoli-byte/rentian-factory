@@ -479,13 +479,17 @@ def process_floor(doc, msp, key, picked, base):
             stat[lay] = round(part.area, 1)
         # 门的编号、洞口宽×高（12-15 施工协调会「将所有门的位置与参数在图纸上明确标出」）：编号同门窗表（door_codes.py）。
         # 此前只写门型和宽度、字高 150（A3 上不到 1 mm），洞口（无门扇）和 1F 楼梯间的门没标。两行字写在门扇的另一边，不压门扇弧线。
-        nl = 0
+        items = DC.floor_items(key)
+        paired = M.aging_pair_tag(sh, fd["rooms"], items, "报建-门标注")
+        nl = int(bool(paired))
         obst = dict(text=text_boxes(sh, list(msp)[n0:]), cores=[sbox(*q) for q in M.core_rects(key, fd)], inside=sbox(0.15, 0.15, Wd - 0.15, Dp - 0.15),
                     solid=unary_union([final, existing.difference(G["demo"].buffer(0.1)), G["cols"]]))
         moved = 0
-        for it in DC.floor_items(key):
+        for it in items:
             if it["ext"]:
                 continue                                   # 外墙新开门、连廊门洞单独标
+            if tuple(it["seg"]) in paired:
+                continue
             x0, y0, x1, y1 = it["seg"]
             w = math.hypot(x1 - x0, y1 - y0)
             ux, uy = (x1 - x0) / w, (y1 - y0) / w
@@ -698,6 +702,7 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
             out.append((min(cs), max(cs)))
         return out
 
+    paired = M.aging_openings(fd["rooms"])
     groups = []                                            # 相距 15 cm 以内的平行中心线 = 同一道墙
     for ax_ in ("ly", "lx"):
         cs = sorted(c for (a_, _k), c in lines.items() if a_ == ax_)
@@ -733,6 +738,16 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
             if a1 - a0 < 0.6:
                 continue
             vs = [v for p0, p1 in ch for v in (p0, p1)]
+            # 变压房门东侧的短墙垛扣掉原墙后可能不足 80 mm，pieces 会漏掉
+            # 最后一樘门。用门段补齐两端，短墙垛有剩余时仍量到外墙内面。
+            south = [seg for seg in paired if ax_ == "lx" and abs(seg[1] - c) < 0.05
+                     and a0 - 0.03 <= seg[0] <= a1 + 0.03]
+            if south:
+                vs.extend(x for seg in south for x in (seg[0], seg[2]))
+                a1 = min(Wd - ts, max(a1, max(vs)))
+                if 0 <= Wd - ts - a1 < 0.4:
+                    a1 = Wd - ts
+                vs = [min(v, a1) for v in vs] + [a1]
             for w in wins:                                 # 这道墙上的窗：两头进连续尺寸
                 (wx0, wy0), (wx1, wy1) = w["seg"]
                 if ax_ == "ly" and abs(wx0 - wx1) < 0.05 and abs((wx0 + wx1) / 2 - c) < 0.2:
@@ -747,6 +762,8 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
             best = None
             for off, pen in ((0.45, 0.0), (1.25, 0.5), (1.95, 1.0)):     # 离墙 0.45 m；那边有门窗标注（四行到 1.4 m）就挪到 1.25 / 1.95 m
                 for side in (1, -1):
+                    if south and (side > 0 or off < 1.2):
+                        continue                          # 两道门扇外连续标注，避开门弧及室内文字
                     st = strip(ax_, c + side * off, a0, a1)
                     sc = pen + st.intersection(walls_all).area * 20 + st.intersection(occ).area * 30 + st.difference(inside).area * 50
                     if best is None or sc < best[0]:
@@ -754,7 +771,14 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
             _sc, side, off = best
             ang = 0 if ax_ == "ly" else 90
             P = [sh.P(*L(ax_, c, v)) for v in pts]
-            msp.add_multi_point_linear_dim(base=sh.P(*L(ax_, c + side * off, (a0 + a1) / 2)), points=P, angle=ang, dimstyle="RT_WDIM",
+            # 末端窄墙垛的数字放到外墙外侧，避免压在窗线上。
+            short_end = bool(south) and pts[-1] - pts[-2] < 0.4
+            if short_end:
+                msp.add_linear_dim(base=sh.P(a1, c - off), p1=P[-2], p2=P[-1], angle=ang, dimstyle="RT_WDIM",
+                                   location=sh.P(Wd + 0.55, c - off + 0.22), override={"dimrnd": 0},
+                                   dxfattribs=dict(layer="报建-墙体尺寸")).render()
+            msp.add_multi_point_linear_dim(base=sh.P(*L(ax_, c + side * off, (a0 + a1) / 2)), points=P[:-1] if short_end else P,
+                                           angle=ang, dimstyle="RT_WDIM", override={"dimrnd": 0} if south else None,
                                            dxfattribs=dict(layer="报建-墙体尺寸"))
             placed.append(strip(ax_, c + side * off, a0, a1))
             n += len(P) - 1
@@ -778,8 +802,16 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
             if abs(rf - c) > 8:
                 continue
             at = min(max(at if at is not None else a0 + 0.3, a0 + 0.15), a1 - 0.15)
+            # 两道隔墙的定位尺寸分层移至北侧，不穿过门洞共用引线。
+            location = None
+            for room in paired.values():
+                x0, y0, _, y1 = room["rects"][0]
+                if ax_ == "ly" and abs(c - x0) < 0.01 and abs(a0 - y0) < 0.2:
+                    at = y1 + (1.25 if room["name"] == "带电池半成品间" else 0.72)
+                    if room["name"] == "老化房变压房":
+                        location = sh.P(c + (rf - c) / 3, at - 0.15)  # 避柱边定位线
             d = msp.add_linear_dim(base=sh.P(*L(ax_, (rf + c) / 2, at)), p1=sh.P(*L(ax_, rf, at)), p2=sh.P(*L(ax_, c, at)),
-                                   angle=90 if ax_ == "ly" else 0, dimstyle="RT_WDIM", dxfattribs=dict(layer="报建-墙体尺寸"))
+                                   angle=90 if ax_ == "ly" else 0, location=location, dimstyle="RT_WDIM", dxfattribs=dict(layer="报建-墙体尺寸"))
             d.render()
             n += 1
     return n

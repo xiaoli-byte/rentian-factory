@@ -1301,6 +1301,42 @@ def _text_boxes_local(sh, key):
     return out
 
 
+def aging_openings(rooms):
+    """从最终房间取门段。26 栋三层套用 28 栋二层后，原始 XFMR26 坐标已不适用。"""
+    return {tuple(seg): r for r in rooms if r["name"] in ("带电池半成品间", "老化房变压房")
+            for seg in r["doors"] if abs(seg[1] - seg[3]) < 0.001
+            and abs(seg[1] - r["rects"][0][1]) < 0.001}
+
+
+def aging_pair_tag(sh, rooms, items, layer):
+    """老化房内两樘同规格南门共用一个标注。任一规格不同时，回退到逐樘标注。"""
+    openings = aging_openings(rooms)
+    pair = sorted((it for it in items if tuple(it["seg"]) in openings), key=lambda d: d["mid"])
+    fields = ("code", "kind", "fire", "w", "h", "sill", "out")
+    if len(openings) != 2 or len(pair) != 2 or any(pair[0].get(k) != pair[1].get(k) for k in fields):
+        return set()
+    it, other = pair
+    room = openings[tuple(it["seg"])]
+    x0, y0, _, y1 = room["rects"][0]
+    if (room["name"] != "带电池半成品间" or openings[tuple(other["seg"])]["name"] != "老化房变压房"
+            or abs(other["mid"][1] - y0) > 0.001):
+        return set()
+    # 文字放在半成品间内，避开沿东、南墙的房间尺寸。两支箭头各指洞口中点。
+    y = (y0 + y1) / 2 + 0.26
+    for text, offset, height in [
+            (it["code"] + "  2樘同", 1.06, 195),
+            ("洞口" + wh_s(it["w"], it["h"]), 0.76, 210),
+            (door_elev(it["h"], it.get("sill")), 0.46, 165)]:
+        sh.text(text, *sh.P(x0 + offset, y), height, layer)
+    sh.poly([sh.P(x0 + 0.76, y0 + 0.78), sh.P(x0 + 0.76, y0 + 0.30),
+             sh.P(other["mid"][0], y0 + 0.30)], layer, closed=False)
+    for door in pair:
+        mx, my = door["mid"]
+        sh.poly([sh.P(mx, my + 0.30), sh.P(mx, my)], layer, closed=False)
+        sh.poly([sh.P(mx - 0.055, my + 0.13), sh.P(mx, my), sh.P(mx + 0.055, my + 0.13)], layer, closed=False)
+    return set(openings)
+
+
 def elev_tags(sh, key, fd, rooms):
     """门窗表里的每樘门、每段窗旁写两行（图层 稔田-门窗标高）：编号 宽×高；标高。
     位置：门在门扇的另一边、窗在楼中心远的一侧先试，再试沿墙前后错开、另一侧（门扇外）；挑不压已有的字、不压墙的（12-16 用户「细心点」）。"""
@@ -1308,6 +1344,8 @@ def elev_tags(sh, key, fd, rooms):
     s = fd["shell"]
     cx0, cy0 = s["W"] / 2, s["D"] / 2
     inner = sbox(0.1, 0.1, s["W"] - 0.1, s["D"] - 0.1)
+    items = DC.floor_items(key)
+    paired = aging_pair_tag(sh, rooms, items, ELEV_LAYER)
     texts = _text_boxes_local(sh, key)
     wl = fd["walls"] or walls_from_rooms(fd)
     solid = unary_union([LineString(w["seg"]).buffer(max(0.05, w.get("t", 0.1) / 2) + 0.02, cap_style=2) for w in wl] or [Polygon()])
@@ -1359,7 +1397,9 @@ def elev_tags(sh, key, fd, rooms):
             sh.text(txt, tx, ty, h, ELEV_LAYER, rot=rot)
             texts.append(bx)
 
-    for it in DC.floor_items(key):
+    for it in items:
+        if tuple(it["seg"]) in paired:
+            continue
         x0, y0, x1, y1 = it["seg"]
         w = math.hypot(x1 - x0, y1 - y0)
         if w < 0.3:
@@ -1535,10 +1575,19 @@ def draw_floor(doc, msp, key, src_ents):
         cx, cy = sh.P(x, y)
         sh.text(t, cx, cy, 200, "稔田-设备文字", rot=90)
     # 房间名称 + 面积
+    small_rooms = list(aging_openings(rooms).values())
     for r in rooms:
         if r.get("core") or r.get("wallonly"):
             continue
         u = unary_union([sbox(*q) for q in r["rects"]])
+        if r in small_rooms:
+            x0, y0, x1, y1 = r["rects"][0]
+            battery = r["name"] == "带电池半成品间"
+            x = x0 + 1.78 if battery else (x0 + x1) / 2
+            y = (y0 + y1) / 2 + (0.26 if battery else -0.10)
+            sh.text("%s  %.1f㎡" % (r["name"], u.area), *sh.P(x + 0.16, y), 205, "稔田-房间名称")
+            sh.text(ROOM_NOTE[key, r["name"]], *sh.P(x - 0.16, y), 165, "稔田-房间名称")
+            continue
         big = r.get("lab") or max(r["rects"], key=lambda q: (q[2] - q[0]) * (q[3] - q[1]))
         if not r.get("lab") and r["walled"] and 1.5 <= min(big[2] - big[0], big[3] - big[1]) < 4.0:
             # 12-16 窄房间：下面画的开间 / 进深尺寸在东边 x1 − 0.5、南边 y0 + 0.6 处（同下面 add_dim），房名让开这两条，免得字压字
