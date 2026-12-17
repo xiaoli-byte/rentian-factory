@@ -7,12 +7,16 @@ from shapely.ops import unary_union
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fitlib import *          # noqa: F401,F403  transform / lamps / ac_units / ac_pipes / rail_dist / F / DPI / ROUTES / JOBS / FU / fitz / Image / ImageDraw
 
-OUT = sys.argv[1]
-OLD = json.load(open(sys.argv[2], encoding="utf-8"))["floors"] if len(sys.argv) > 2 else {}     # 可选：原来的路线 json，画成灰色虚线对比
+MAIN = __name__ == "__main__"     # 12-16 也给 adjust_current.py 当库用（plan_moves、render2 等），只有直接运行时才读参数、出图
+OUT = sys.argv[1] if MAIN else None
+OLD = json.load(open(sys.argv[2], encoding="utf-8"))["floors"] if MAIN and len(sys.argv) > 2 else {}     # 可选：原来的路线 json，画成灰色虚线对比
 SHORT_KEY = {"28栋2F": "28-2F", "26栋3F": "26-3F", "26栋2F": "26-2F"}
-os.makedirs(OUT, exist_ok=True)
+if MAIN:
+    os.makedirs(OUT, exist_ok=True)
 BAND = 0.35                    # 轨道中心线两边各 0.35 m（轨道 + 小车 + 吊挂件）内不放灯
 GRID = 0.6                     # 天花模数
+AC_CLR = 1.0                   # 12-16 天花机中心离轨道中心线最小距离（同 make_overhead_routes.py）
+AC_HALF = 0.42                 #       天花机面板半宽（约 840 见方）
 
 
 def rails_geom(rails):
@@ -50,6 +54,43 @@ def nearest_dir(p, rails):
             if best is None or d < best[0]:
                 best = (d, "x" if abs(b[0] - a[0]) > abs(b[1] - a[1]) else "y")
     return best[1]
+
+
+def plan_ac_moves(key, acs, rails, lm):
+    """12-16 离轨道中心线不到 AC_CLR 的天花机（避开人流方案里用户同意挪的；现行路线没有）：按 600 模数挪，同样挪的格数里取离轨道远的，
+    挪后离轨道 ≥ AC_CLR + 0.05，不出原房间、不压柱、不压墙、不压留着的灯，离别的天花机 ≥ 2 m。返回 (挪位清单, 挪后的天花机位置)"""
+    RG = rails_geom(rails)
+    cols = unary_union([box(*c).buffer(0.1) for c in FU.CAD_UPPER[key]["columns"]])
+    wl = []
+    for h_, at, a_, b_, t_, k_ in FU.cad_walls(FU.FLOORS[key]):
+        wl.append(LineString([(a_, at), (b_, at)] if h_ else [(at, a_), (at, b_)]).buffer(max(t_, 0.1) / 2 + 0.1))
+    walls = unary_union(wl)
+    keep = [lamp_rect(l[0], l[1], l[3], l[4]) for l in lm if lamp_rect(l[0], l[1], l[3], l[4]).distance(RG) >= BAND - 0.01]
+    out, new = [], []
+    for i, (x, y) in enumerate(acs):
+        d0 = Point(x, y).distance(RG)
+        if d0 >= AC_CLR - 1e-6:
+            new.append((x, y))
+            continue
+        rname, room = room_of(key, x, y)
+        others = [a for j, a in enumerate(acs) if j != i]
+        cand = []
+        for k in range(1, 5):
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, ny = x + dx * k * GRID, y + dy * k * GRID
+                cand.append((k, -Point(nx, ny).distance(RG), nx, ny))
+        chosen = None
+        for k, nd, nx, ny in sorted(cand):
+            R = box(nx - AC_HALF, ny - AC_HALF, nx + AC_HALF, ny + AC_HALF)
+            if -nd < AC_CLR + 0.05 or (room is not None and not room.buffer(0.01).contains(R)):
+                continue
+            if R.intersects(cols) or R.intersects(walls) or any(R.intersects(q) for q in keep) or any(math.dist((nx, ny), a) < 2.0 for a in others):
+                continue
+            chosen = (round(nx, 2), round(ny, 2), round(-nd, 2))
+            break
+        out.append(dict(x=round(x, 2), y=round(y, 2), dist=round(d0, 2), room=rname, to=chosen))
+        new.append((chosen[0], chosen[1]) if chosen else (x, y))
+    return out, new
 
 
 def plan_moves(key, lm, rails, acs):
@@ -178,39 +219,44 @@ PG_NAME = {("28栋2F", 22): "28栋施工图1128 第 22 页「二楼天花布置�
 AC_NAME = {"28栋2F": "凯颜空调布置图261124 第 2 页（28栋二层）", "26栋3F": "26栋凯颜空调布置图261124 第 3 页（26栋三层）",
            "26栋2F": "26栋凯颜空调布置图261124 第 2 页（26栋二层）"}
 SHORT = {"28栋2F": "28-2F", "26栋3F": "26-3F", "26栋2F": "26-2F"}
-data = {}
-for fk, key, cpdf, cp, apdf, ap in JOBS:
-    route = ROUTES[fk]
-    rails = route["rails"]
-    RG = rails_geom(rails)
-    # 空调
-    pa = fitz.open(apdf)[ap - 1]
-    Pa, Linva, _, _, Ma = transform(pa, key)
-    acs = ac_units(pa, Linva, Ma)
-    pipes = sorted(ac_pipes(pa, Linva, Ma, rails), key=lambda u: (-u[1], u[0]))
-    # 天花 / 灯
-    pc = fitz.open(cpdf)[cp - 1]
-    Pc, Linvc, _, _, Mc = transform(pc, key)
-    lm = lamps(pc, Linvc, Mc, key)
-    moves = plan_moves(key, lm, rails, acs)
-    for i, m in enumerate(moves, 1):
-        m["no"] = "L%d" % i
-    acl = sorted([(x, y, round(Point(x, y).distance(RG), 2)) for x, y in acs], key=lambda u: u[2])
-    pipel = [dict(no="G%d" % i, x=round(x, 2), y=round(y, 2)) for i, (x, y) in enumerate(pipes, 1)]
-    data[key] = dict(rail_len=round(sum(LineString(r).length for r in rails), 1), stations=len(route["stations"]),
-                     pick=route["pick"], lamps_total=len(lm), moves=moves, ac=acl, pipes=pipel,
-                     page_ceiling=PG_NAME[(key, cp)], page_ac=AC_NAME[key])
-    render2(pc, Pc, rails, route, moves, [], [], "%s · 天车轨道 × 天花灯具：要挪的灯和挪到哪里" % key,
-            [("天车轨道（中心高 2.85 m）", (214, 96, 0)), ("轨道带 0.7 m，不放灯", (240, 200, 160)), ("接料台", (40, 120, 200)),
-             ("原来的轨道", (110, 110, 110)), ("要挪的灯", (220, 30, 30)), ("挪到的位置", (0, 150, 60))],
-            os.path.join(OUT, "%s_天花灯具调整.png" % key))
-    render2(pa, Pa, rails, route, [], [], [(p["no"], p["x"], p["y"]) for p in pipel], "%s · 天车轨道 × 空调：要调整的管线" % key,
-            [("天车轨道（中心高 2.85 m）", (214, 96, 0)), ("轨道带 0.7 m", (240, 200, 160)), ("接料台", (40, 120, 200)),
-             ("原来的轨道", (110, 110, 110)), ("空调管和轨道交叉", (150, 40, 200))],
-            os.path.join(OUT, "%s_空调调整.png" % key))
-json.dump(data, open(os.path.join(OUT, "adjust.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-for k, v in data.items():
-    print("==", k, "灯", v["lamps_total"], "要挪", len(v["moves"]), "挪不了", sum(1 for m in v["moves"] if not m["to"]),
-          "空调最近", v["ac"][0], "管交叉", len(v["pipes"]))
-    for m in v["moves"]:
-        print("  ", m["no"], m["typ"], (m["x"], m["y"]), m["w"], m["h"], m["room"], "边距", m["edge"], "->", m["to"])
+if MAIN:
+    data = {}
+    for fk, key, cpdf, cp, apdf, ap in JOBS:
+        route = ROUTES[fk]
+        rails = route["rails"]
+        RG = rails_geom(rails)
+        # 空调
+        pa = fitz.open(apdf)[ap - 1]
+        Pa, Linva, _, _, Ma = transform(pa, key)
+        acs = ac_units(pa, Linva, Ma)
+        pipes = sorted(ac_pipes(pa, Linva, Ma, rails), key=lambda u: (-u[1], u[0]))
+        # 天花 / 灯
+        pc = fitz.open(cpdf)[cp - 1]
+        Pc, Linvc, _, _, Mc = transform(pc, key)
+        lm = lamps(pc, Linvc, Mc, key)
+        ac_moves, acs = plan_ac_moves(key, acs, rails, lm)      # 12-16 先挪天花机（现行路线没有要挪的），灯再按挪后的机位避让
+        for i, m in enumerate(ac_moves, 1):
+            m["no"] = "K%d" % i
+        moves = plan_moves(key, lm, rails, acs)
+        for i, m in enumerate(moves, 1):
+            m["no"] = "L%d" % i
+        acl = sorted([(x, y, round(Point(x, y).distance(RG), 2)) for x, y in acs], key=lambda u: u[2])
+        pipel = [dict(no="G%d" % i, x=round(x, 2), y=round(y, 2)) for i, (x, y) in enumerate(pipes, 1)]
+        data[key] = dict(rail_len=round(sum(LineString(r).length for r in rails), 1), stations=len(route["stations"]),
+                         pick=route["pick"], lamps_total=len(lm), moves=moves, ac=acl, ac_moves=ac_moves, pipes=pipel,
+                         page_ceiling=PG_NAME[(key, cp)], page_ac=AC_NAME[key])
+        render2(pc, Pc, rails, route, moves, [], [], "%s · 天车轨道 × 天花灯具：要挪的灯和挪到哪里" % key,
+                [("天车轨道（中心高 2.85 m）", (214, 96, 0)), ("轨道带 0.7 m，不放灯", (240, 200, 160)), ("接料台", (40, 120, 200)),
+                 ("原来的轨道", (110, 110, 110)), ("要挪的灯", (220, 30, 30)), ("挪到的位置", (0, 150, 60))],
+                os.path.join(OUT, "%s_天花灯具调整.png" % key))
+        render2(pa, Pa, rails, route, [], [(m["no"], m["x"], m["y"]) for m in ac_moves] + [(m["no"] + " 挪到", m["to"][0], m["to"][1]) for m in ac_moves if m["to"]],
+                [(p["no"], p["x"], p["y"]) for p in pipel], "%s · 天车轨道 × 空调：要调整的%s管线" % (key, "天花机和" if ac_moves else ""),
+                [("天车轨道（中心高 2.85 m）", (214, 96, 0)), ("轨道带 0.7 m", (240, 200, 160)), ("接料台", (40, 120, 200)),
+                 ("原来的轨道", (110, 110, 110)), ("空调管和轨道交叉", (150, 40, 200))] + ([("要挪的天花机 / 挪到的位置", (0, 110, 230))] if ac_moves else []),
+                os.path.join(OUT, "%s_空调调整.png" % key))
+    json.dump(data, open(os.path.join(OUT, "adjust.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    for k, v in data.items():
+        print("==", k, "灯", v["lamps_total"], "要挪", len(v["moves"]), "挪不了", sum(1 for m in v["moves"] if not m["to"]),
+              "空调最近", v["ac"][0], "管交叉", len(v["pipes"]), "要挪的天花机", [(m["no"], m["x"], m["y"], m["dist"], m["to"]) for m in v["ac_moves"]])
+        for m in v["moves"]:
+            print("  ", m["no"], m["typ"], (m["x"], m["y"]), m["w"], m["h"], m["room"], "边距", m["edge"], "->", m["to"])

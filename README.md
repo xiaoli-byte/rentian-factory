@@ -38,6 +38,7 @@ node 网页/serve_preview.mjs
 
 - 厂区三维页：`python 模型/make_campus_data.py && node 网页/campus-src/build.mjs`，写出 `网页/稔田厂区三维.html` 和 `网页/data/`。读工作区里的源码，楼上 2F / 3F 用 `网页/楼上各层/model/` 的现行模型，所以楼上改完要先在 Blender 里重新导出。外景和设备模型、渲染图取自本地素材包 `网页/campus-src/三维素材.zip`（不提交，别删）。打包用 `无人仓储系统/web/node_modules` 里的 esbuild 和 three，第一次先在 `无人仓储系统/web` 里执行 `npm install`。12-16 以前的 V5 / V6 和旧总览页在 `网页/_旧版本/`。
 - 无人仓储演示页：`node 网页/demo-src/build.mjs`。
+- 天车（空轨）路线：12-16 起按「避开人流」排（主轨不沿主通道、走廊走，只垂直横穿），躲的天花设备、管线按现行设计。楼上布局、暖施或管综改了以后依次跑 `python -X utf8 模型/天车装修调整/export_current_items.py`（导出现行的灯、天花机、净化送风口、管线）→ `python -X utf8 模型/make_overhead_routes.py`（写 `网页/campus-src/overhead_routes.json`）→ `python -X utf8 模型/check_overhead.py` → 在 `模型/天车装修调整/` 里 `python -X utf8 adjust_current.py <输出目录> [原路线 json]`、`python -X utf8 make_xlsx.py <输出目录>/adjust.json <清单.xlsx> 避开人流`（标注图画在现行全套图纸上），再重建厂区三维页；给厂家的询价包是 `python -X utf8 模型/make_rfq_overhead.py`。交付的 xlsx、dxf 要另存明文。
 - 建模脚本在 Blender 里运行，生成的 `.blend` 不提交。
 - 图纸脚本用 `python -X utf8 模型/<脚本>.py` 运行，用法写在每个脚本开头。
 - `_preview*.html` 是构建脚本写出的本地预览页，不提交。`campus-src/make_static_site.mjs` 打静态站：首页取 `稔田厂区三维.html` 和 `data/`，楼上各层取 `楼上各层/_preview.html`，运行前先构建一次。

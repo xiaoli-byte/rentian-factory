@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-type Ceil = { h: number; rects: number[][]; hepa: number[][]; grilles: number[][]; colWraps: number[][] };
+type Ceil = { none?: boolean; h: number | null; low?: number; rects: number[][]; hepa: number[][]; grilles: number[][]; colWraps: number[][] };
 
 export function createCleanCeiling(C: Ceil | null | undefined) {
   const g = new THREE.Group(); g.name = '装修·洁净吊顶';
@@ -21,8 +21,9 @@ export function createCleanCeiling(C: Ceil | null | undefined) {
   const mHepa = new THREE.MeshStandardMaterial({ color: 0x9fb4c2, roughness: 0.5, metalness: 0.2 });
   const mGrille = new THREE.MeshStandardMaterial({ color: 0x4a555c, roughness: 0.7 });
   const mWrap = new THREE.MeshStandardMaterial({ color: 0xf2f4f3, roughness: 0.7 });
-  const H = C.h;
-  for (const [x0, y0, x1, y1] of C.rects) {
+  // 12-16 用户「注塑车间不做吊顶了」（CEIL26.none）：不画吊顶板和收边；高效送风口明装在梁窝里，出风面在 low（4.35 m，行车主梁顶以上）
+  const H = C.none ? (C.low ?? 4.35) : (C.h ?? 4.25);
+  if (!C.none) for (const [x0, y0, x1, y1] of C.rects) {
     box(mPanel, x0, y0, H, x1, y1, H + 0.05);                                    // 吊顶板（彩钢板，半透明画，看得见下面）
     for (const [a0, b0, a1, b1] of [[x0, y0, x1, y0 + 0.05], [x0, y1 - 0.05, x1, y1], [x0, y0, x0 + 0.05, y1], [x1 - 0.05, y0, x1, y1]]) box(mEdge, a0, b0, H - 0.04, a1, b1, H);   // 收边
   }

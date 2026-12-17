@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """天车（空中输送小车）示意路线核对：网页/campus-src/overhead_routes.json 对 floors_upper.py 的楼上各层布局。
 
-用法：python -X utf8 模型/check_overhead.py        有问题时退出码 1
+用法：python -X utf8 模型/check_overhead.py [路线 json，默认现行路线]        有问题时退出码 1
 核对：① 取箱点在垂直输送机出箱口上方；② 小车路线都落在画出来的轨道上；③ 放箱点在线头台面上（箱子整个落在台面内、离台面端头不超过 0.6 m）；
 ④ 轨道离柱子的间隙；⑤ 不穿墙、不进别的房间（无尘车间那层不出无尘车间）；⑥ 除了放箱点附近，不从产线台面上方过。
 改了楼上布局（floors_upper.py）或路线后跑一遍。
@@ -14,7 +14,7 @@ import sys
 import floors_upper as F
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(HERE, "..", "网页", "campus-src", "overhead_routes.json")
+SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "网页", "campus-src", "overhead_routes.json")
 KEY = {"26-2F": "26栋2F", "26-3F": "26栋3F", "28-2F": "28栋2F", "28-3F": "28栋3F"}
 HALF = 0.22          # 小车、箱子垂直于行进方向的半宽（箱 0.4、车身 0.42）
 TOTE = (0.6, 0.4)    # 箱子沿行进方向 × 垂直方向
@@ -182,6 +182,32 @@ def check_floor(k, rt):
         bad.append("小车从「%s」的工位上方过：例如 (%.2f, %.2f)" % (name, p[0], p[1]))
     if not hit and any(s.get("stub") for s in rt["stations"]):
         info.append("小车不经过工位上方" + ("（%s 除外：线头外面被堵，照旧放在线头台面上）" % "、".join(s_["line"] for s_ in tbl) if tbl else ""))
+    # ⑨ 12-16「天车好像是必须避开人流的」：轨道不沿通道走，通道只垂直横穿。每段轨道在一块通道里走的长度不超过这块通道的宽 + 0.5 m 算横穿；
+    #    沿公共走廊、电梯厅走算错，沿车间里的主通道、横通道走只提示（线头外的横通道本来就要走支线）
+    walk_rooms = [r for r in fl["rooms"] if r["kind"] in ("passage", "corridor")] + list(F.corridors(fl))
+    public = ("走廊", "电梯厅")
+    cross, along = [], []
+    for a, b in segs:
+        horiz = abs(b[1] - a[1]) < 1e-6
+        for r in walk_rooms:
+            for q in r["rects"]:
+                if horiz and q[1] - 1e-6 <= a[1] <= q[3] + 1e-6:
+                    run = min(max(a[0], b[0]), q[2]) - max(min(a[0], b[0]), q[0])
+                elif not horiz and q[0] - 1e-6 <= a[0] <= q[2] + 1e-6:
+                    run = min(max(a[1], b[1]), q[3]) - max(min(a[1], b[1]), q[1])
+                else:
+                    continue
+                if run <= 0.05:
+                    continue
+                width = (q[3] - q[1]) if horiz else (q[2] - q[0])
+                (cross if run <= width + 0.5 else along).append((r["name"], round(run, 2), a, b))
+    for name, run, a, b in along:
+        msg = "轨道沿「%s」走 %.1f m（%s → %s），通道只能横穿" % (name, run, a, b)
+        if name in public or any(r["name"] == name and r["kind"] == "corridor" for r in walk_rooms):
+            bad.append(msg)
+        elif run > 3.0:
+            info.append("提示：" + msg)
+    info.append("横穿通道 %d 处（%s）" % (len(cross), "、".join("%s %.1f m" % (n, w) for n, w, _, _ in cross) or "无"))
     served = {s["line"] for s in rt["stations"]}
     rest = [l["name"] for l in fl["lines"] if l["name"] not in served and not l["name"].startswith("包装")]   # 包装线在包装车间里，包材坐货梯，不走天车
     return bad, info, length, rest

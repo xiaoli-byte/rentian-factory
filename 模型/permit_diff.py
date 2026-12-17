@@ -30,9 +30,9 @@ import make_cad_dxf as M  # noqa: E402
 
 OUT = sys.argv[1]
 os.makedirs(OUT, exist_ok=True)
-BJ = os.path.join(ROOT, "布局规划", "报建施工图")
+BJ = os.path.join(ROOT, "模型", "_出图", "报建施工图")
 OLD = os.path.join(BJ, "旧版")
-PW = os.path.join(ROOT, "布局规划", "报建墙体图")
+PW = os.path.join(ROOT, "模型", "_出图", "报建墙体图")
 
 
 def trio(d, sfx):

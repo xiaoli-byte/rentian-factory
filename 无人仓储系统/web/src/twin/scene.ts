@@ -60,7 +60,7 @@ export interface Layout {
   /** 12-02 平时关闭的疏散门：rect 门扇那一条、face 门在哪个方向的墙上、h 门扇高、hOpen 原门洞高（上面封板）、sign 安全出口灯位置 */
   EXIT26?: Array<{ name: string; name_en: string; at: string; at_en: string; rect: number[]; face: string; h: number; hOpen: number; sign: number[]; push?: number }>;
   /** 12-02 洁净吊顶：h 吊顶底面高、rects 范围、hepa 高效送风口中心、grilles 低位回风口 [x0, y0, x1, y1]、colWraps 包成回风柱的柱子 */
-  CEIL26?: { cls: string; cls_en: string; h: number; rects: number[][]; area: number; hepa: number[][]; grilles: number[][]; colWraps: number[][] } | null;
+  CEIL26?: { cls: string; cls_en: string; none?: boolean; h: number | null; top?: number; low?: number; rects: number[][]; area: number; hepa: number[][]; grilles: number[][]; colWraps: number[][] } | null;
   /** 12-02 洁净隔墙（彩钢板到吊顶）：rect 墙体、h 高、win 观察窗段 [起, 止]（沿长边，窗台 1.0、窗顶 2.2） */
   PART26?: Array<{ name: string; rect: number[]; h: number; z0?: number; win: number[][]; fast?: number[][] }>;   // 12-03 z0 底高（门、风淋室、货淋室上面那截）
   /** 12-02 北头物流区（非洁净）：货梯门前、垂直输送机、北端通道 */
@@ -88,7 +88,7 @@ export interface Layout {
   DOCK26?: { rect: number[]; amrX: number; amrY: number };
   /** 12-03 26栋1F 原料暂存间（防火墙小间，layout.ts FIRE26，世界坐标） */
   VLIFT26_LINK?: { lifter: number[]; h: number; bridge: number[]; z: number[]; bay: number[]; dock: number[] };   // 12-03 晚「无尘车间方案还需要加上垂直输送机，你自己找合适的位置放」
-  FIRE26?: { name: string; name_en: string; rect: number[]; t: number; walls: Array<{ side: string; rect: number[]; top: number; z0?: number }>; leaves?: number[][]; door: number[]; doorW: number; doorH: number; feedDoor?: number[]; feedDoorW?: number;
+  FIRE26?: { name: string; name_en: string; rect: number[]; t: number; walls: Array<{ side: string; rect: number[]; top: number; z0?: number }>; leaves?: number[][]; door: number[]; doorW: number; doorH: number; feedDoor?: number[]; feedDoorW?: number; feedDoorOut?: boolean; win?: number[][]; winSill?: number; winHead?: number;
     doorX: number[]; room: Room; area: number; note: string };
   /** 11-17 26栋 注塑原料 / 中央供料区（建议，待注塑部确认；世界坐标）：原料托盘、色母 / 嵌件架、干燥桶 [x, y, 半径]、除湿机组、真空泵、分配站、管道（离地 pipeH） */
   RAW26?: { name: string; rect: number[]; pallets: number[][]; shelf: number[]; dryers: number[][]; dehum: number[]; pumps: number[][]; station: number[]; pipesLow?: number[][];
@@ -651,9 +651,10 @@ export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { s
   };
   rooms(L.ROOMS28, (q) => [q[0] + b28.ox, q[1] + b28.oy, q[2] + b28.ox, q[3] + b28.oy], b28);
   if (L.ESD28) for (const [x0, y0, x1] of L.ESD28.doors) {   // 11-17 防静电房两头的快速卷帘门：门头封板 + 卷帘箱 + 两边导轨（门开着画，机器人照常进出）
-    const [a, b, y] = [x0 + b28.ox, x1 + b28.ox, y0 + b28.oy];
-    B(a, y - 0.06, 3.8, b, y + 0.06, 4.2, 'part'); B(a, y - 0.2, 3.8, b, y + 0.2, 4.1, 'dark');
-    B(a - 0.08, y - 0.1, 0, a, y + 0.1, 3.8, 'steel'); B(b, y - 0.1, 0, b + 0.08, y + 0.1, 3.8, 'steel');
+    // 12-16 两樘合成一樘 3.69 × 4.0 m（wh28_unmanned.ts ESD28）：门洞净高 3.8 → 4.0（导轨到 4.0，门头封板 4.0 到隔墙顶 4.2，卷帘箱贴在门头外面）。此前门洞按 3.8 画
+    const [a, b, y] = [x0 + b28.ox, x1 + b28.ox, y0 + b28.oy], dh = 4.0;
+    B(a, y - 0.06, dh, b, y + 0.06, 4.2, 'part'); B(a, y - 0.2, dh, b, y + 0.2, 4.2, 'dark');
+    B(a - 0.08, y - 0.1, 0, a, y + 0.1, dh, 'steel'); B(b, y - 0.1, 0, b + 0.08, y + 0.1, dh, 'steel');
   }
   if (L.CHEM28) {   // 化学品间门外的洗眼器（11-16）：立柱 + 白色洗眼盆
     const [ex, ey] = [L.CHEM28.eyewash[0] + b28.ox, L.CHEM28.eyewash[1] + b28.oy];
@@ -788,7 +789,7 @@ export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { s
     const [x0, y0, x1, y1] = p.rect, alongY = y1 - y0 > x1 - x0, [a0, a1] = alongY ? [y0, y1] : [x0, x1];
     const P = (s0: number, s1: number, z0: number, z1: number, m: keyof Mats) => (alongY ? B(x0, s0, z0, x1, s1, z1, m) : B(s0, y0, z0, s1, y1, z1, m));
     for (const [f0, f1, fh] of p.fast ?? []) {   // 快速卷帘门（AMR 联动，开着画）：门洞上面的墙到吊顶、卷帘箱、两边导轨
-      P(f0, f1, fh, 4.25, 'part'); P(f0 - 0.05, f1 + 0.05, fh, fh + 0.3, 'dark'); P(f0, f0 + 0.06, 0, fh, 'dark'); P(f1 - 0.06, f1, 0, fh, 'dark');
+      P(f0, f1, fh, L.CEIL26?.none ? (L.CEIL26.top ?? 5.32) : 4.25, 'part');   /* 12-16 不吊顶：门洞上面的墙封到楼板底 */ P(f0 - 0.05, f1 + 0.05, fh, fh + 0.3, 'dark'); P(f0, f0 + 0.06, 0, fh, 'dark'); P(f1 - 0.06, f1, 0, fh, 'dark');
       P(f0 + 0.06, f1 - 0.06, fh - 0.1, fh, 'pvc');
     }
     if (p.h <= 0) continue;
@@ -1118,6 +1119,17 @@ export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { s
     const F = L.FIRE26;
     for (const w of F.walls) B(w.rect[0], w.rect[1], w.z0 ?? 0, w.rect[2], w.rect[3], w.top, 'fireW');
     for (const l of F.leaves ?? []) B(l[0], l[1], 0, l[2], l[3], l[4], 'fireD');   // 12-03 门不在西墙上时，开着的门扇位置直接给
+    // 12-16 用户「为什么现在还只是看着像开了洞但是没有窗户」：供料间西墙的窗（win，墙中线上的线段）此前只画了窗台下 / 窗顶上两截墙，洞里是空的。
+    // 同日用户「是观察窗，不是普通窗户」：按本项目观察窗画（同 WALL26 / PART26 的观察窗）——玻璃填满墙厚、两头和中间细竖挺，
+    // windowsV6（campus-src）认出这种固定玻璃后补铝合金压条、密封条和窗台板。甲级防火是因为开在防火墙上（固定、不可开启）。此前画成红色钢框 + 竖挺，像普通钢窗
+    for (const w of F.win ?? []) {
+      const zs = F.winSill ?? 1.0, zh = F.winHead ?? 2.2, alongX = Math.abs(w[1] - w[3]) < 1e-6, c = alongX ? w[1] : w[0], d = F.t / 2;
+      const [a0, a1] = alongX ? [Math.min(w[0], w[2]), Math.max(w[0], w[2])] : [Math.min(w[1], w[3]), Math.max(w[1], w[3])];
+      const Q = (s0: number, s1: number, z0: number, z1: number, m: keyof Mats) => (alongX ? B(s0, c - d, z0, s1, c + d, z1, m) : B(c - d, s0, z0, c + d, s1, z1, m));
+      Q(a0, a1, zs, zh, 'glass');
+      const n = Math.max(1, Math.round((a1 - a0) / 1.5));
+      for (let i = 0; i <= n; i++) { const s = a0 + (a1 - a0) * i / n; Q(s - 0.03, s + 0.03, zs, zh, 'frame'); }   // 窗框竖挺（两头 + 中间等分，同 WALL26）
+    }
     if (F.doorX?.length === 2) {
       const [d0, d1] = [F.door[1], F.door[3]], [xa, xb] = F.doorX, top = Math.max(...F.walls.filter((w) => w.side === 'W').map((w) => w.top));
       B(xa, d0, F.doorH, xb, d1, top, 'fireW');

@@ -62,10 +62,13 @@ const FG = {
 // 11-19 26栋3F 包装车间2 → 28栋1F 成品仓。楼上用楼内局部坐标（装修公司实测布置图，floors_upper CAD_PACK）：码垛位 1 lx 21.0–22.2、ly 33.0–34.0，
 // 缠膜机 lx 21.0–22.7、ly 35.2–36.9；包装车间2 西墙北头的门 ly 43.6–45.4 通电梯厅，货梯门 lx 10.22–11.82（ly 46.04）。
 // 1F（11-19「改走连廊」）按 ctx.PASS.route 走：26栋 货梯 → 连廊西边的地牛道 → 28栋 原 AMR 间 → 北墙检修门 → 地牛道（11-27 晚起，不再走南侧通道南车道）→ 出货装卸区（同平面图「26栋成品」那条线）
+// 12-16 晚 26栋3F 套用 28栋2F 布局（floors_upper._mirror26_3f）：码垛位 1 lx 21.3–22.5、ly 33.08–34.08，缠膜机 lx 21.3–23.0、ly 35.52–37.22；
+// 电梯厅南墙伸到 lx 20.9（ly 43.0），门在电梯厅东墙 lx 20.96、ly 43.63–45.31 → 地牛从缠膜机往北走到 ly 44.47，再往西穿这樘门到货梯（离墙、设备都 ≥ 0.4 m）。
+// 此前 pallet [21.6, 33.5]、缠膜 [21.85, 36.05]、toLift 经 [19.6, 36.05] → [19.6, 44.5] → [11.02, 44.5] → [11.02, 47.4]（新布局里穿电梯厅南墙）
 const FG26 = {
-  pallet: [21.6, 33.5] as P,
-  toWrap: [[21.6, 33.5], [21.85, 36.05]] as P[],
-  toLift: [[21.85, 36.05], [19.6, 36.05], [19.6, 44.5], [11.02, 44.5], [11.02, 47.4]] as P[],
+  pallet: [21.9, 33.58] as P,
+  toWrap: [[21.9, 33.58], [22.15, 36.37]] as P[],
+  toLift: [[22.15, 36.37], [22.15, 44.47], [11.04, 44.47], [11.04, 47.34]] as P[],
   link: 3,                                                   // route 里第 3 个点（0 起）在 28栋 原 AMR 间里检修门南边（ly 3.0），前面一段连廊、后面一段 28栋 里
 };
 const HOT = 0xe5532d;
@@ -348,7 +351,7 @@ export function createStory(ctx: StoryCtx) {
     const agvPos = () => { const a = agv(); return a ? V().set(a.x, ctx.level('1F') + 1.2, -a.y) : wp(p1.g, 0.5); };
     const holdPos = () => (hd ? w1(hd.x, hd.ly, 0.8) : wp(p1.g, 0.5));
     return [
-      { zh: '26栋 3F 包装车间2：两条包装台下来的成品封箱、过 FQC 抽检后，在码垛位码托', en: 'Bldg 26 3F packaging workshop 2: cartons from the two packing benches are sealed, pass the FQC sample check and are stacked on a pallet at the palletizing spot',
+      { zh: '26栋 3F 包装车间：两条包装台下来的成品封箱、过 FQC 抽检后，在码垛位码托', en: 'Bldg 26 3F packaging workshop: cartons from the two packing benches are sealed, pass the FQC sample check and are stacked on a pallet at the palletizing spot',
         enter() { k = 0; void ctx.view('26', '3F').then(() => ctx.fly(wp(p3.g, 0.5))); },
         tick(dt) { k += dt; p3.set(Math.min(8, Math.floor(k / 0.8))); return k > 8; }, pos: () => wp(p3.g, 0.5) },
       { zh: '推到缠膜机缠膜（托盘稳，过连廊、进成品仓不散）', en: 'Pushed to the stretch wrapper and wrapped (keeps the pallet stable through the link and into the FG room)',
@@ -358,7 +361,7 @@ export function createStory(ctx: StoryCtx) {
           return wait(dt);
         },
         pos: () => wp(p3.g, 0.5) },
-      { zh: '地牛拉托盘，经包装车间2 西墙北头的门、电梯厅进货梯', en: "A pallet truck takes it through packaging workshop 2's north-west door and the lift lobby into the freight lift",
+      { zh: '地牛拉托盘，经包装车间西墙北头的门、电梯厅进货梯', en: "A pallet truck takes it through the packaging workshop's north-west door and the lift lobby into the freight lift",
         enter() { move = mover(p3.g, FG26.toLift, 1.1, loc2); }, tick: (dt) => move!(dt), pos: () => wp(p3.g, 0.5) },
       { zh: '货梯下到 1F', en: 'The freight lift goes down to 1F',
         enter() { p3.g.visible = false; wait = hold(9); void ctx.view('26', '1F'); }, tick: (dt) => wait(dt), pos: liftDoor },

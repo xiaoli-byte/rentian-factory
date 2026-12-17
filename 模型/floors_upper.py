@@ -728,6 +728,10 @@ CAD_META = {
         ("刷胶房", 0): dict(dept="生产部", kind="room"),
         ("更衣区", 0): dict(dept="生产部", kind="rest", note="经双人双吹风淋室进车间；更衣柜靠墙"),
         ("老化房", 0): dict(dept="品质部", kind="lab", req="品质部/老化房"),
+        ("老化房变压房", 0): dict(dept="公共", kind="room", note="12-16 新砌（群里史经理「变压房5平方够了」）：老化架 AC110V 用的降压变压器 + 110V 配电箱；约 5.0 ㎡，和带电池半成品间之间隔墙；"
+                                 "200 厚砌块墙到楼板底，乙级防火门 1.0 m 向老化房开。变压器容量、散热排风以电气设计为准"),
+        ("带电池半成品间", 0): dict(dept="生产部", kind="store", note="12-16 新砌（群里史经理「带电池半成品要给15平方放」，用户随后定两间合计 15 ㎡）：放带电池的半成品、充电，北墙、西墙各一个充电架，门在南墙靠隔墙；约 10.0 ㎡，"
+                                 "和变压房之间隔墙；200 厚砌块墙到楼板底，乙级防火门 1.0 m 向老化房开；锂电池存放、充电的消防措施以消防设计为准"),
         ("包装车间", 0): dict(dept="生产部", kind="work", req="生产部/包装车间①", need=350, note="2 条包装台"),
         ("治具房", 0): dict(dept="PE部", kind="store", note="治具存放；11-28 西头约 10 ㎡ 按装修公司图隔成茶水间"),
         ("茶水间", 0): dict(dept="公共", kind="rest", note="11-28 按装修公司 11-28 图：治具房西头隔出约 10 ㎡（lx 17.73–20.69），对电梯厅东延的那段敞开；电梯厅往东接长到 lx 20.69，通包装车间的双开门挪到新墙上；给排水待装修公司确认"),
@@ -929,7 +933,10 @@ AGV_HEAD, AGV_LANE = 2.4, 1.6   # 线头区进深（双通道）、其余 AGV �
 #   省下的平分成中间横过道和北过道（接料台外各约 3.4 m）
 # - 28栋2F 线5–8：先排 16 m（线6 / 8 贴墙放不下天车接料台，南移后接料台两头只剩约 0.96 m）→ 同日用户「也改 14 米」：和 26栋3F 一样都 14 m，
 #   线5 / 7 线尾离返工区 1.2 不动，线6 / 8 线尾不动、线头退 2 m；接料台外：横过道 2.96 m、北过道 2.66 m（线6 / 8 接料台避灯长 0.95）
-LINE_Y = {"26栋3F": {"线1": (9.662, 23.662), "线3": (9.662, 23.662), "线2": (26.502, 40.502), "线4": (26.502, 40.502),
+# 12-16 用户三维页截图（26栋3F，框住线1、线3，箭头指刷胶房门）「再挪一些，但不要遮挡住门」→ 问过选「过道留 1.6 m」：线1、线3 南移 0.922（长度 14 m 不变），
+#   线尾到刷胶房北墙墙面（墙中线 ly 7.09、厚 0.1，墙面 7.14）净 2.522 → 1.6 m（同 28栋2F 刷胶房前）；刷胶房 1.88 m 双开门（lx 3.63–5.51）在两条线中间，
+#   门扇往车间开约 0.94 m，开足离线尾约 0.66 m。线头 23.662 → 22.74，线头前横过道 2.84 → 3.76 m。此前 (9.662, 23.662)
+LINE_Y = {"26栋3F": {"线1": (8.74, 22.74), "线3": (8.74, 22.74), "线2": (26.502, 40.502), "线4": (26.502, 40.502),
                      "线5": (6.902, 20.902), "线7": (6.902, 20.902), "线6": (25.012, 39.012), "线8": (25.012, 39.012)},
           "28栋2F": {"线1": (8.11, 22.11), "线3": (8.11, 22.11), "线2": (24.86, 38.86), "线4": (24.86, 38.86),
                      "线5": (7.902, 21.902), "线7": (7.902, 21.902), "线6": (24.712, 38.712), "线8": (24.712, 38.712)}}
@@ -1021,7 +1028,7 @@ CAD_DEV = {
         at={"包装台1": [("包装过膜机（小）", 0.3), ("在线检重称", 9.2)], "包装台2": [("包装过膜机（大）", 0.3)]},   # 11-28 按设备尺寸表，同 26栋3F
         place=[("高周波熔接机", [0.6, 43.7, 1.9, 44.7]), ("高周波熔接机", [2.3, 43.7, 3.6, 44.7]),   # 车间西北角（垂直输送机西边，前段工序）
                ("高精密调压充磁机", [0.6, 41.7, 1.6, 42.5]), ("冰水机", [3.9, 43.9, 4.5, 44.4])]   # 12-04 充磁机北移 0.1：线 2 接料台外端到它留够 1.6 m
-              + _ageing([19.6, 21.9, 24.2], [2.6, 4.6, 6.4, 8.2], 10, 0.5, 18.6),               # 老化房
+              + _ageing([19.6, 21.9, 24.2], [2.6, 4.2, 5.8], 9, 0.5, 18.6) + [("老化架", [18.2, 7.7, 18.8, 9.5])],   # 老化房（12-16 东北角让给变压房、带电池半成品间：排距收到 1.0 m，第 10 架转南北向靠西墙，见 XFMR28）
         note="车间设备清单里的设备，按工序摆（11-24 重排；尺寸、位置示意，工序要生产部确认）：线头在北（天车接料位；11-30 起放箱点在线头外接的接料台上），往南依次 镭雕 → 等离子 → 点胶 → UV 炉固化 → 超声波 → 螺丝；"
              "线1、线3 全套（镭雕、等离子、视觉流水线点胶、三轴点胶、UV 炉、超声波、螺丝），线6 镭雕、自动等离子、五轴点胶、三轴点胶、UV 炉、超声波，线5 镭雕、等离子 2、五轴点胶、点胶 3，线7 镭雕、自动等离子、五轴点胶、点胶 3，线8 镭雕、自动等离子、五轴点胶、点胶，线2、线4 镭雕、等离子、点胶。"
              "装修图上中间两列南边是 7 m + 7 m 两段首尾相接（只隔约 0.2 m），12-01 并成一条连续的线（线5、线7，两段的设备都留着；12-04 起线长只取 14 / 16 m，见说明），线由 10 条变 8 条。"
@@ -1229,7 +1236,7 @@ def _door_dropped(d, drops):
 
 CAD_TITLES = {
     "26栋2F": "26栋 2F · 车间、车缝车间、裁切 / 绣花车间（治疗垫 / 控制盒）",
-    "26栋3F": "26栋 3F · 塑料包胶类组装车间（无尘）+ 包装车间2、老化房",
+    "26栋3F": "26栋 3F · 塑料包胶类组装车间（无尘）+ 包装车间、老化房",      # 12-16 晚 布局同 28栋2F（_mirror26_3f）
     "28栋2F": "28栋 2F · 塑料包胶类组装车间（无尘）+ 包装车间、老化房",
     "28栋3F": "28栋 3F · 试产车间、实验室、办公区",
 }
@@ -1488,7 +1495,8 @@ def _door_align_edit(key, src):
 # 坐标取自匠芯 11-30 平面布置图矢量线（穿模问题调查会话按柱子配准量的，残差 26栋 ≤ 0.04 m、28栋 ≤ 0.004 m）
 BJ26_CHG_N = 3.84                    # 26栋3F 更衣区北墙（风淋室东边）
 BJ26_PANTRY_X = 20.93                # 26栋3F 茶水间 / 治具房
-BJ26_PANTRY_DOOR = [17.98, 46.36, 17.98, 47.17]   # 茶水间门：卫生间前室东墙上，单开 0.82 m
+BJ26_PANTRY_DOOR = [17.98, 46.36, 17.98, 47.17]   # 茶水间门：卫生间前室东墙上，单开 0.82 m（12-16 取消）
+BJ26_LOBBY_DOOR = [18.19, 43.595, 18.19, 45.395]   # 电梯厅 → 包装车间2 双开 1.8 m（匠芯）；12-16 挪到 lx BJ26_PANTRY_X 同一 ly（同 28栋2F）
 BJ28_CHG_N = 3.75                    # 28栋2F 更衣区北墙
 BJ28_SHOWER = [11.21, 3.75, 12.61, 5.75]          # 28栋2F 双人双吹风淋室（图注 1400 × 2000）
 
@@ -1496,7 +1504,8 @@ BJ28_SHOWER = [11.21, 3.75, 12.61, 5.75]          # 28栋2F 双人双吹风淋�
 def _bj26_3f_edit(src):
     """26栋3F：① 更衣区按匠芯（确认页 26-3F-4）：北墙在 ly 3.84（风淋室东边），不再北扩到 ly 5.74，那块并回组装车间（中），约 23.6 → 16 ㎡；风淋室位置两边一样，不动。
     ② 茶水间按匠芯（26-3F-2）：治具房西头隔出茶水间（lx 17.98–20.93），门在西墙（卫生间前室东墙）；前室东北角那个小间匠芯没有，拆掉。
-       （12-04 2F 茶水间改成不做南墙和门；3F 南面是包装车间2，用户定保留墙和门。）
+       （12-04 2F 茶水间改成不做南墙和门；3F 南面是包装车间2，用户定保留墙和门。12-16 用户三维页截图「这里茶水间没有门，也不需要砌墙」：
+       3F 也改成南面不砌墙、西墙不开门，对包装车间2 敞开，只留茶水间 / 治具房隔墙和治具房南墙西段，同 2F。）
     ③ 老化房防火按匠芯（26-3F-3，门位按我们）：西墙两段内窗做防火观察窗；朝组装车间那樘双开门做防火门见 _cad_edit。"""
     import copy
     src = copy.deepcopy(src)
@@ -1510,12 +1519,16 @@ def _bj26_3f_edit(src):
         elif r["name"] == "治具房":
             r.update(rects=[[XP, 46.13, 26.87, 49.89]], label_area=None)
     # 12-04 用户先说「3F 也去掉」，看到 3F 茶水间南面是包装车间2（GMP 饮食区要和生产区隔开）后改回「3F 恢复墙和门」：3F 保持匠芯做法，只有 2F 敞开
-    src["rooms"].append(dict(name="茶水间", label_area=None, rects=[[17.98, 46.13, XP, 49.89]], enclosed=True, doors=[list(PD)], door_types=["单开"]))
+    # 12-16 用户截图「这里茶水间没有门，也不需要砌墙」→ 3F 也敞开：没有门（西墙卫生间前室这边不开洞），南墙不砌（治具房南墙只留 XP 往东到治具房门那段）
+    src["rooms"].append(dict(name="茶水间", label_area=None, rects=[[17.98, 46.13, XP, 49.89]], enclosed=False, doors=[], door_types=[]))
     walls = []
     for w in src["walls"]:
         a, b = w["a"], w["b"]
         if _seg_dropped(a, b, [((10.64, 5.74), (13.36, 5.74)),                                  # 更衣区北扩的北墙
                                ((17.25, 46.13), (17.25, 46.27)), ((17.25, 46.87), (17.25, 47.26))]):   # 前室东北角小间的隔板
+            continue
+        if _seg_dropped(a, b, [((18.25, 46.13), (21.735, 46.13))]):                             # 12-16 茶水间南墙不砌：只留治具房南墙西段
+            walls.append(dict(w, a=[XP, 46.13], b=[21.735, 46.13], note="治具房南墙西段（12-16 茶水间南面不砌墙）"))
             continue
         if _seg_dropped(a, b, [((13.36, 0.22), (13.36, 5.74))]):
             w = dict(w, b=[13.36, N], note="更衣区东墙（12-03 按匠芯 11-30 收到 ly 3.84）")
@@ -1525,8 +1538,36 @@ def _bj26_3f_edit(src):
     walls += [{"a": [10.64, N], "b": [13.36, N], "t": 0.1, "type": "隔墙", "src": "新建", "note": "更衣区北墙（12-03 按匠芯 11-30）"},
               {"a": [XP, 46.19], "b": [XP, 49.89], "t": 0.1, "type": "隔墙", "src": "新建", "note": "茶水间 / 治具房（12-03 按匠芯 11-30）"}]
     src["walls"] = walls
-    src["door_list"] = [d for d in src.get("door_list", []) if d.get("id") != "小间门"] + [
-        dict(id="茶水间门", seg=list(PD), type="单开", w=0.82, note="匠芯 11-30：卫生间前室东墙上，向东开入茶水间")]
+    src["door_list"] = [d for d in src.get("door_list", []) if d.get("id") != "小间门"]    # 12-16 茶水间门（匠芯 11-30 在卫生间前室东墙 PD）取消
+    # 12-16 用户「26栋3楼不应该和（28栋）2楼布局是一样的吗」（截图是 28栋2F，两层同为无尘组装 + 包装 + 老化）→ 茶水间这一角照 28栋2F（_pantry_edit）：
+    # 电梯厅往东接到茶水间门口（lx 18.19–XP，ly 43.08–46.13），电梯厅南墙接长到 XP；电梯厅进包装车间2 的双开 1.8 m 门从 lx 18.19 挪到 XP 那道新墙上（ly 不变）；
+    # lx 18.19 那道墙只到电梯厅南墙（ly 43.08）为止。茶水间对着电梯厅东延的那段敞开，不对着包装车间2；治具房门仍开向包装车间2（同 28栋2F）。
+    old, new = BJ26_LOBBY_DOOR, [XP, BJ26_LOBBY_DOOR[1], XP, BJ26_LOBBY_DOOR[3]]
+    near = lambda d, q: all(abs(a - b) < 0.02 for a, b in zip(d, q))
+    for r in src["rooms"]:
+        if r["name"] in ("包装车间2", "电梯厅"):
+            r["doors"] = [list(new) if near(d, old) else d for d in r["doors"]]
+            r["label_area"] = None
+        if r["name"] == "包装车间2":
+            r["rects"] = [[18.19, 11.17, 26.87, 43.08], [XP, 43.08, 26.87, 46.13]]
+        if r["name"] == "电梯厅":
+            r["rects"] = list(r["rects"]) + [[18.19, 43.08, XP, 46.13]]
+    for d in src["door_list"]:
+        if near(d["seg"], old):
+            d.update(seg=list(new), note="两扇各 0.9 m，向西开入电梯厅；12-16 同 28栋2F：电梯厅往东接到茶水间门口，门从 lx 18.19 挪到接出来那道墙上（lx %.2f）" % XP)
+    walls = []
+    for w in src["walls"]:
+        a, b = w["a"], w["b"]
+        if _seg_dropped(a, b, [((18.19, 45.395), (18.19, 45.85))]):
+            continue
+        if _seg_dropped(a, b, [((18.19, 39.25), (18.19, 43.595))]):
+            w = dict(w, b=[18.19, 43.08], note="组装车间（中）/ 包装车间2（12-16 北头收到电梯厅南墙）")
+        elif _seg_dropped(a, b, [((11.14, 43.08), (18.19, 43.08))]):
+            w = dict(w, b=[XP, 43.08], note="电梯厅南墙（12-16 往东接长到茶水间 / 治具房隔墙，同 28栋2F）")
+        walls.append(w)
+    walls.append({"a": [XP, 43.08], "b": [XP, 46.19], "t": 0.12, "type": "隔墙", "src": "新建",
+                  "note": "电梯厅东延 / 包装车间2（12-16 新砌，同 28栋2F；中间双开 1.8 m 门）"})
+    src["walls"] = walls
     for f in src["furniture"]:
         if f.get("type") == "更衣柜" and abs(f["rect"][0] - 12.84) < 0.02:
             f.update(rect=[12.84, 0.25, 13.28, round(N - 0.1, 3)], name="更衣柜 ×5（沿东墙，每格约 0.67 m）")
@@ -1622,8 +1663,80 @@ def _chg28_1204_edit(src):
     return src
 
 
+# 新开的门（读图数据里原来没有门的墙上开洞）：(楼层, 门段, 类型, 往哪个房间开（显示名）, 说明)。
+# 门段所在的墙由 _cut_doors 切开；门段两边的房间（墙线贴着门段的）都记上这樘门。
+DOOR_ADD = [
+    # 12-16 用户三维页截图（红框在车间（中）/ 裁切、绣花车间隔墙东头）「这里开一个门」：线 5（lx 19.3–20.7）东边、冲磁房西墙（lx 23.21）西边，
+    # 北面线 5 线头在 ly 26.5、南面花样机在 ly 22.7 以南，门扇两边都碰不到；双开 1.5 m 同本层冲磁房、预留房间的门，向车间（中）开（裁切 / 绣花往外走的方向）
+    # 12-16 下午用户先说「开2米」、随后「这个还是不用动了」→ 保持 1.5 m
+    ("26栋2F", [21.45, 25.12, 22.95, 25.12], "双开", "车间（中）", "车间（中）↔ 裁切 / 绣花车间：12-16 新开，双开 1.5 m，向车间（中）开"),
+]
+
+
+def _door_add_edit(key, src):
+    import copy
+    items = [it for it in DOOR_ADD if it[0] == key]
+    if not items:
+        return src
+    src = copy.deepcopy(src)
+    for _k, seg, typ, room, note in items:
+        h = abs(seg[1] - seg[3]) < 0.02
+        at = seg[1] if h else seg[0]
+        a, b = sorted((seg[0], seg[2])) if h else sorted((seg[1], seg[3]))
+        hit = 0
+        for r in src["rooms"]:
+            for q in r.get("rects", []):
+                edge = (abs(q[1] - at) < 0.06 or abs(q[3] - at) < 0.06) and q[0] <= a + 0.02 and q[2] >= b - 0.02 if h else \
+                       (abs(q[0] - at) < 0.06 or abs(q[2] - at) < 0.06) and q[1] <= a + 0.02 and q[3] >= b - 0.02
+                if edge:
+                    types = list(r.get("door_types") or [""] * len(r.get("doors", [])))
+                    r["doors"] = list(r.get("doors", [])) + [list(seg)]
+                    r["door_types"] = types + [typ]
+                    hit += 1
+                    break
+        assert hit >= 2, (key, seg, "门段两边没找到两个房间")
+        if src.get("door_list"):                           # 没有 door_list 的层门由房间 doors 合并（同 _xfmr28_edit 的说明）
+            src["door_list"] = list(src["door_list"]) + [dict(id=room, seg=list(seg), type=typ, w=round(b - a, 3), h=2.1, note=note)]
+    return src
+
+
+# 12-16 用户三维页截图框 28栋3F 走廊西边一排（实验室、留样室、文控/法规室、培训室/活动室对走廊那道墙 lx 6.59）「这里要做一些玻璃」——
+# 先按墙上开窗做了，用户随后更正「我不是要窗户，我是说要玻璃隔断墙啊」→ 这道墙（ly 8.06–39.52）门以外整段改落地玻璃隔断，
+# 同本层其它玻璃隔断（落地、顶到吊顶底 3.0，吊顶以上轻钢龙骨石膏板封到楼板底，见 make_cad_dxf.upper_wins）；门不动。
+# 和横墙交接处（两边各 0.1 m；只留 0.1 m 的话两边玻璃画墙带时方头各伸出 0.05 m 碰上，连成一整条）、门边不到 0.6 m 的短墙垛仍是实墙。
+GLASS28_3F_X, GLASS28_3F_Y = 6.59, (8.06, 39.53)
+GLASS28_3F_CROSS = [15.62, 20.315, 27.042]                  # 四间之间的横墙（墙中线）
+
+
+def _glass28_3f_walls(walls):
+    """墙段元组 [(h, at, a, b, 厚, 类型)]（已按门洞切开）里，28栋3F 走廊西墙那几段改「玻璃」。"""
+    X, (Y0, Y1) = GLASS28_3F_X, GLASS28_3F_Y
+    out = []
+    for w in walls:
+        h, at, lo, hi, t, k = w
+        lo, hi = min(lo, hi), max(lo, hi)
+        if h or abs(at - X) > 0.02 or k != "隔墙" or lo < Y0 - 0.01 or hi > Y1:
+            out.append(w)
+            continue
+        cuts = [lo] + [v for c in GLASS28_3F_CROSS if lo < c < hi for v in (c - 0.1, c + 0.1)] + [hi]
+        for j in range(len(cuts) - 1):
+            y0, y1 = cuts[j], cuts[j + 1]
+            if y1 - y0 > 0.01:                               # 偶数段 = 横墙之间（够 0.6 m 才做玻璃，门边短墙垛留实墙）；奇数段 = 横墙交接那 0.2 m
+                out.append((h, at, y0, y1, t, "玻璃" if j % 2 == 0 and y1 - y0 >= 0.6 else k))
+    return out
+
+
+# 三维建模脚本（build_floors_upper.py）12-16 下午按「墙上开窗」引用过这几个名字；现在是落地玻璃隔断，没有窗了，留空壳让它照本层其它玻璃隔断画
+WIN28_3F, WIN28_3F_SILL, WIN28_3F_TOP = [], 0.0, 3.0
+
+
+def win28_3f(*_a):
+    return None
+
+
 def _cad_edit(key, src):
-    src = _door_align_edit(key, _cad_edit0(key, src))
+    src = _door_add_edit(key, _door_align_edit(key, _cad_edit0(key, src)))
+
     if key == "26栋3F":   # 12-03 确认页 26-3F-3：老化房朝组装车间那樘双开 1.6 m（门位已由 DOOR_ALIGN 按匠芯挪好）按匠芯做防火门
         for d in src.get("door_list", []):
             if all(abs(a - b) < 0.02 for a, b in zip(d["seg"], [18.19, 4.32, 18.19, 5.92])):
@@ -1631,13 +1744,81 @@ def _cad_edit(key, src):
     return src
 
 
+# 12-16 施工单位（煜华装饰）微信要「老化房变压房」；用户三维页截图框 28栋2F 老化房东北角「按照实际需求给平方」「也要建门让人进出」「还要考虑一个设备充电的空间」。
+# 同日群里定：史经理「变压房5平方够了！带电池半成品要给15平方放」，煜华「变压房、带电池半成品这两个房间若在一起的话要用隔墙隔开」。
+# → 老化房东北角做两间，中间隔墙：变压房 lx 24.79–26.49（1.7 × 3.4 ≈ 5.8 ㎡，放老化架 AC110V 用的降压变压器 + 110V 配电箱）、
+#   带电池半成品间 lx 20.29–24.79（4.5 × 3.4 ≈ 15.3 ㎡，南北墙各两个架子 1.8 × 0.6 放带电池的半成品、充电，中间通道 2.0 m）；ly 7.51–10.91（墙中线）。
+#   墙都是 200 厚砌块砌到楼板底；两樘乙级防火门 1.0 m 向老化房开：半成品间在西墙（ly 8.6–9.6），变压房在南墙（lx 25.29–26.29），不用穿过另一间。
+# 老化架让位（AGE28_ROWS）：三排排距收到 1.0 m 通道（ly 2.6 / 4.2 / 5.8，最北一排到南墙面 1.0 m），第 10 个架子转成南北向靠西墙（西墙门北边），仍是 10 架。
+# 同日下午用户在新建墙体图上框这两间「这里电池半成品+变压房一共15平米就足够了」→ 两间合计 15 ㎡：北墙仍贴 ly 10.49–11.01 那排柱子，东边是外墙，
+#   西墙从 lx 20.29 往东挪到 22.08：带电池半成品间 lx 22.08–25.02（2.94 × 3.4 ≈ 10.0 ㎡，北墙一个 2.4 × 0.6、西墙一个 2.2 × 0.6 充电架）、
+#   变压房 lx 25.02–26.49（1.47 × 3.4 ≈ 5.0 ㎡，变压器靠北头、110V 配电箱挂隔墙）；让出来的 lx 20.29–22.08 一块（约 6.1 ㎡）还给老化房。
+# 同日用户截图框半成品间南墙靠隔墙那一头「这里开门」：半成品间的门从西墙（ly 8.6–9.6）挪到南墙 lx 23.77–24.77（离隔墙面 0.15 m），
+#   和变压房门在同一道墙上、隔墙两边各一樘，都向老化房开（门外是 1.0 m 老化架通道）；西墙不再开门。
+XFMR28 = dict(rect=[22.08, 7.51, 26.49, 10.91], split=25.02,
+              door_bat=[23.77, 7.51, 24.77, 7.51], door_xf=[25.29, 7.51, 26.29, 7.51])
+
+
+def _xfmr_edit(src, cfg):
+    """老化房角上隔出带电池半成品间 + 老化房变压房（两间中间隔墙，200 厚砌块到楼板底，两樘乙级防火门向老化房开）。cfg = XFMR28 / XFMR26。"""
+    import copy
+    src = copy.deepcopy(src)
+    x0, y0, x1, y1 = cfg["rect"]
+    xs, yn = cfg["split"], cfg["north"]
+    db, dx = cfg["door_bat"], cfg["door_xf"]
+    ft = "单开（乙级防火门）"
+    for r in src["rooms"]:
+        if r["name"] == "老化房":
+            r["rects"] = [list(q) for q in cfg["age_rects"]]
+            r["doors"] = list(r.get("doors", [])) + [list(db), list(dx)]
+            r["door_types"] = list(r.get("door_types") or [""] * (len(r["doors"]) - 2)) + [ft, ft]
+            r["label_area"] = None
+    src["rooms"].append(dict(name="带电池半成品间", label_area=None, rects=[[x0, y0, xs, y1]], enclosed=True, doors=[list(db)], door_types=[ft]))
+    src["rooms"].append(dict(name="老化房变压房", label_area=None, rects=[[xs, y0, x1, y1]], enclosed=True, doors=[list(dx)], door_types=[ft]))
+    src["walls"] += [{"a": [x0, y0], "b": [x0, yn], "t": 0.2, "type": "隔墙", "src": "新建", "note": "带电池半成品间西墙（12-16，200 厚砌到楼板底）"},
+                     {"a": [x0, y0], "b": [x1, y0], "t": 0.2, "type": "隔墙", "src": "新建", "note": "半成品间 / 变压房南墙（12-16，200 厚砌到楼板底）"},
+                     {"a": [xs, y0], "b": [xs, yn], "t": 0.2, "type": "隔墙", "src": "新建", "note": "半成品间 / 变压房隔墙（12-16，200 厚砌到楼板底）"}]
+    # 读图数据有 door_list 的层门只取它（26栋3F 有）；28栋2F 没有 door_list，门由各房间的 doors 合并 —— 这里不能新建 door_list，否则本层原有的门全丢
+    # （12-16 12:30 出图就丢了 11 樘，变更-02 会话 permit_diff 查出来的）。上面老化房和两间新房的 doors / door_types 已经带上这两樘
+    if src.get("door_list"):
+        src["door_list"] = list(src["door_list"]) + [
+            dict(id="老化房", seg=list(db), type=ft, w=1.0, h=2.1, note="带电池半成品间门：乙级防火门，向老化房开（12-16）"),
+            dict(id="老化房", seg=list(dx), type=ft, w=1.0, h=2.1, note="老化房变压房门：乙级防火门，向老化房开（12-16）")]
+    src["equip"] = list(src.get("equip", [])) + [dict(name=n_, rect=list(q)) for n_, q in cfg["equip"]]
+    return src
+
+
+XFMR28.update(north=10.85, age_rects=[[17.75, 0.2, 26.49, 3.9], [18.02, 3.9, 26.49, XFMR28["rect"][1]], [18.02, XFMR28["rect"][1], XFMR28["rect"][0], 10.91]],
+              equip=[("降压变压器 380/110V", [25.45, 9.8, 26.35, 10.75]), ("110V 配电箱", [25.12, 8.3, 25.37, 9.1]),
+                     ("半成品充电架", [22.3, 10.2, 24.7, 10.8]), ("半成品充电架", [22.18, 7.7, 22.78, 9.9])])
+
+# 12-16 用户三维页截图（28栋2F 的两间）「另外一层没有加吗？」：施工单位要的是「两栋……老化房变压房」，26栋3F 老化房（和 28栋2F 同一格局）也要。
+# 按 28栋2F 的做法放东北角：北墙是老化房 / 包装车间2 之间那道（ly 11.17，贴 ly 10.81–11.23 那排柱子），东边是外墙（lx 26.87）；
+# 南墙 ly 8.0（离最北一排老化架 ly 6.3–6.9 留 1.0 m 通道）；两间合计约 15 ㎡：带电池半成品间 lx 22.14–25.29（3.15 × 3.17 ≈ 10.0 ㎡，
+# 北墙一个 2.4 × 0.6、西墙一个 2.0 × 0.6 充电架）、变压房 lx 25.29–26.87（1.58 × 3.17 ≈ 5.0 ㎡，变压器靠北头、110V 配电箱挂隔墙）；
+# 两樘乙级防火门都在南墙向老化房开，半成品间的门靠隔墙（同 28栋2F 用户截图定的位置）。第 10 个老化架（ly 8.1–8.7，lx 19.9–21.7）在西墙外 0.34 m，不动。
+XFMR26 = dict(rect=[22.14, 8.0, 26.87, 11.17], split=25.29, north=11.11,
+              door_bat=[24.04, 8.0, 25.04, 8.0], door_xf=[25.54, 8.0, 26.54, 8.0],
+              age_rects=[[18.19, 0.22, 26.87, 8.0], [18.19, 8.0, 22.14, 11.17]],
+              equip=[("降压变压器 380/110V", [25.85, 10.05, 26.75, 11.0]), ("110V 配电箱", [25.39, 8.9, 25.64, 9.7]),
+                     ("半成品充电架", [22.4, 10.45, 24.8, 11.05]), ("半成品充电架", [22.24, 8.3, 22.84, 10.3])])
+
+
+def _xfmr28_edit(src):
+    return _xfmr_edit(src, XFMR28)
+
+
+def _xfmr26_edit(src):
+    return _xfmr_edit(src, XFMR26)
+
+
 def _cad_edit0(key, src):
     if key == "26栋3F":
-        return _bj26_3f_edit(_age26_door_edit(src))
+        return _xfmr26_edit(_bj26_3f_edit(_age26_door_edit(src)))       # 12-16 老化房东北角加带电池半成品间 + 变压房（同 28栋2F）
     if key == "26栋2F":    # 12-03 用户在施工图对比页上标「不要这个」：AGV 通道（_agv26_edit）撤掉
         return _res26_edit(_stage26_edit(_pantry_edit(key, src)))     # 12-04 线 5 改南北向，预留自动化产线东边让到柱子
     if key == "28栋2F":
-        return _chg28_1204_edit(_bj28_2f_edit(_glue28_edit(_pantry_edit(key, src))))
+        return _xfmr28_edit(_chg28_1204_edit(_bj28_2f_edit(_glue28_edit(_pantry_edit(key, src)))))
     if key != "28栋3F":
         return src
     import copy
@@ -1892,6 +2073,8 @@ def floor_cad(key):
             walls.append(hv + (float(w.get("t", 0.1)), w.get("type", "隔墙")))
     walls = _cut_doors(walls, doors)
     walls = _mark_modular(walls, [q for r in rooms if r.get("modular") for q in r["rects"]])   # 11-19 装配式可拆装隔墙
+    if key == "28栋3F":                                    # 12-16 走廊西边四间对走廊的墙改落地玻璃隔断（门洞切开以后再分，门边短墙垛留实墙）
+        walls = _glass28_3f_walls(walls)
     lines = []
     for i, t in enumerate(sorted(src.get("tables", []), key=lambda t: (round(t["rect"][0]), t["rect"][1]))):
         q = [round(v, 3) for v in t["rect"]]
@@ -2068,7 +2251,7 @@ def _fire_fix_1203(floors):
 
 
 # 12-03 晚 报建差异确认页上按匠芯 11-30 改的几处（_bj26_3f_edit / _bj28_2f_edit）：房间说明、每层备注
-CAD_META["26栋3F"][("茶水间", 0)] = dict(dept="公共", kind="rest", note="12-03 按匠芯 11-30：治具房西头隔出约 10.9 ㎡（lx 17.98–20.93），门在西墙卫生间前室这边（ly 46.36–47.17，单开 0.82 m）；前室东北角原来的小间拆掉；给排水待装修公司确认")
+CAD_META["26栋3F"][("茶水间", 0)] = dict(dept="公共", kind="rest", note="12-03 按匠芯 11-30：治具房西头隔出约 10.9 ㎡（lx 17.98–20.93）；前室东北角原来的小间拆掉；12-16 同 28栋2F：不装门、南面不砌墙，对电梯厅东延的那段敞开；给排水待装修公司确认")
 CAD_META["26栋3F"][("更衣区", 0)]["note"] = "经双人双吹风淋室进出：南门进更衣区、北门到主通道；更衣柜沿东墙、南墙；12-03 按匠芯 11-30 北墙收到 ly 3.84（风淋室东边不再北扩），约 16 ㎡"
 CAD_META["28栋2F"][("更衣区", 0)]["note"] = ("12-04：北墙在 ly 5.65，双人双吹风淋室（lx 11.21–12.61，匠芯 11-30 的位置）嵌在北墙上，出风淋室就是车间主通道南头；"
                                             "风淋室西边一樘双开 1.6 m 疏散门（lx 9.31–10.91），平时关闭、向更衣区开，只出不进；更衣柜沿东墙、南墙")
@@ -2111,6 +2294,32 @@ CAD_NOTES["28栋2F"][1].append("4 Dec: line lengths are only 14 m or 16 m: west 
                               "the magnetiser in the NW corner moves 0.1 m north so line 2's receiving stub keeps 1.6 m; per the user, middle lines 5–8 are 14 m as well "
                               "(as in 26-3F): tails of lines 5 and 7 stay 1.2 m from the rework area and the spare length is kept as aisles, about 2.96 m beyond the receiving stubs "
                               "in the middle cross aisle and about 2.66 m in the north aisle.")
+# 12-16 用户三维页截图：26栋2F 车间（中）/ 裁切、绣花车间之间开门（DOOR_ADD）；26栋3F 茶水间不要门、不砌墙（_bj26_3f_edit）
+CAD_NOTES["26栋2F"][0].append("12-16 车间（中）和裁切 / 绣花车间之间的原有隔墙（ly 25.12）东头新开一樘双开 1.5 m 门（lx 21.45–22.95），在线 5 东边、冲磁房西墙西边，向车间（中）开。")
+CAD_NOTES["26栋2F"][1].append("16 Dec: a new 1.5 m double door is cut in the existing wall between the middle workshop and the cutting / embroidery workshop (y 25.12, x 21.45–22.95), east of line 5 and west of the magnetising room, opening into the middle workshop.")
+CAD_NOTES["26栋3F"][0].append("12-16 茶水间这一角照 28栋2F：茶水间不装门、不砌墙（卫生间前室东墙不开门洞，南墙取消）；电梯厅往东接到茶水间门口（约 2.7 × 3.1 m），"
+                              "电梯厅南墙接长、东头新砌一道墙，电梯厅进包装车间2 的双开 1.8 m 门挪到这道墙上；茶水间对着电梯厅东延的那段敞开，治具房门不变。包装车间2 约少 8 ㎡。")
+CAD_NOTES["26栋3F"][1].append("16 Dec, the pantry corner now follows 28-2F: the pantry gets no door and no walls of its own; the lift lobby extends east to the pantry front (about 2.7 x 3.1 m), "
+                              "its south wall is extended and a new wall closes its east end, where the 1.8 m double door to packing workshop 2 now sits; the pantry opens onto the lobby extension, the fixture room's door is unchanged. Packing workshop 2 loses about 8 m2.")
+# 12-16 用户「再挪一些，但不要遮挡住门」（26栋3F 线1、线3，LINE_Y 上面的说明）
+CAD_NOTES["26栋3F"][0].append("12-16 用户截图（线 1、线 3，箭头指刷胶房门）「再挪一些，但不要遮挡住门」→ 问过选「过道留 1.6 m」：线 1、线 3 南移 0.92 m（仍 14 m），线尾到刷胶房北墙 2.52 → 1.6 m（同 28栋2F）；刷胶房 1.88 m 双开门在两条线中间，门扇开足离线尾约 0.66 m；线头前横过道 2.84 → 3.76 m，但天车支轨被 ly 23.52 那排灯卡在灯北边（ly 24.14）不动，线 1、线 3 的接料台约 0.8 → 1.7 m，接料台外端到线 2、线 4 线尾仍约 2.06 m。")
+CAD_NOTES["26栋3F"][1].append("16 Dec, per the user's screenshot (lines 1 and 3, arrow to the glue room door: “move them a bit more, but don't block the door”), after choosing “keep a 1.6 m aisle”: lines 1 and 3 move 0.92 m south (still 14 m), leaving 1.6 m from their tails to the glue room's north wall (down from 2.52 m; same as on 28-2F); the glue room's 1.88 m double door sits between the two lines and its leaves, fully open, stay about 0.66 m clear of the tails; the cross aisle at the line heads grows from 2.84 to 3.76 m, but the overhead branch has to stay north of the light row at ly 23.52 (at ly 24.14), so the receiving stubs of lines 1 and 3 grow from about 0.8 to 1.7 m and about 2.06 m remains beyond them to the tails of lines 2 and 4.")
+# 12-16 老化房变压房（XFMR28 / _xfmr28_edit）
+CAD_NOTES["28栋2F"][0].append("12-16 老化房东北角隔出两间（lx 22.08–26.49、ly 7.51–10.91，中间隔墙，两间合计约 15 ㎡，北墙贴柱子）：带电池半成品间约 10.0 ㎡（放带电池半成品、充电）、老化房变压房约 5.0 ㎡（老化架 AC110V 用的降压变压器、110V 配电箱）；"
+                              "200 厚砌块墙砌到楼板底，两樘乙级防火门 1.0 m 向老化房开；老化架排距收到 1.0 m、第 10 架靠西墙，仍 10 架；老化房约 92 → 77 ㎡。")
+CAD_NOTES["28栋2F"][1].append("16 Dec: two rooms are walled off in the burn-in room's NE corner (x 22.08–26.49, y 7.51–10.91, with a partition, about 15 m2 together, north wall along the columns): a room for battery-fitted semi-finished goods "
+                              "(about 10.0 m2, storage and charging) and the transformer room (about 5.0 m2, step-down transformer and 110 V board for the AC110V burn-in racks); 200 mm block walls to the slab, "
+                              "two 1.0 m Class B fire doors opening into the burn-in room; burn-in rack aisles tightened to 1.0 m and the 10th rack moved to the west wall (still 10 racks); the burn-in room goes from about 92 to 77 m2.")
+# 12-16 26栋3F 老化房也加两间（XFMR26 / _xfmr26_edit；用户「另外一层没有加吗？」）
+CAD_META["26栋3F"][("老化房变压房", 0)] = dict(CAD_META["28栋2F"][("老化房变压房", 0)])
+CAD_META["26栋3F"][("带电池半成品间", 0)] = dict(CAD_META["28栋2F"][("带电池半成品间", 0)])
+CAD_NOTES["26栋3F"][0].append("12-16 老化房东北角隔出两间（同 28栋2F，lx 22.14–26.87、ly 8.0–11.17，中间隔墙，两间合计约 15 ㎡，北墙贴柱子）：带电池半成品间约 10.0 ㎡（放带电池半成品、充电）、"
+                              "老化房变压房约 5.0 ㎡（老化架 AC110V 用的降压变压器、110V 配电箱）；200 厚砌块墙砌到楼板底，两樘乙级防火门 宽1000×高2100 都在南墙、往外开（开向老化房，小房间里不占地方）；"
+                              "南墙离最北一排老化架留 1.0 m 通道，老化架不动（仍 10 架）；老化房约 95 → 80 ㎡。")
+CAD_NOTES["26栋3F"][1].append("16 Dec: as on 28栋2F, two rooms are walled off in the burn-in room's NE corner (x 22.14–26.87, y 8.0–11.17, with a partition, about 15 m2 together, north wall along the columns): "
+                              "a room for battery-fitted semi-finished goods (about 10.0 m2, storage and charging) and the transformer room (about 5.0 m2, step-down transformer and 110 V board for the AC110V burn-in racks); "
+                              "200 mm block walls to the slab; two 1000 × 2100 Class B fire doors, both in the south wall and opening outwards into the burn-in room; 1.0 m aisle left to the northernmost rack row, racks unchanged (still 10); "
+                              "the burn-in room goes from about 95 to 80 m2.")
 # 12-04 晚 用户「不要让这些门被挡住」（LINE_Y、DOOR_ALIGN 上面的说明）
 CAD_NOTES["28栋2F"][0].append("12-04 晚 用户「不要让这些门被挡住」（线长仍 14 m）：线 5、线 7 北移 1.0 m，线尾离老化房西墙门北边 0.5 m、离返工区 2.2 m；"
                               "组装车间 ↔ 包装车间的门（匠芯 11-30 在 ly 24.83，正对线 8 线尾）挪到同一根柱的南边 ly 22.61–24.21，正对横过道（和匠芯图不同，要通知匠芯）；"
@@ -2132,7 +2341,160 @@ def _exit28_1204(floors):
     return floors
 
 
-FLOORS = _exit28_1204(_fire_fix_1203(_apply_cad({"26栋2F": floor_26_2f(), "26栋3F": floor_26_3f(), "28栋2F": floor_28_2f(), "28栋3F": floor_28_3f()})))   # 11-17 起四层都按实测布置图还原；12-03 晚 消防改两部楼梯
+# ------------------------------------------------------------------ 12-16 晚 26栋3F 套用 28栋2F 布局
+# 用户「现在26栋3楼要按照28栋2楼的布局完全一致，图纸也是」。两层是姊妹楼：楼梯 / 货梯 / 卫生间位置相同，26栋 外形 27.05 × 50.07（墙 0.18 / 南 0.22），
+# 28栋 26.69 × 49.07（墙 0.2），柱距 26栋 7.0 m、28栋 6.88 m。做法：28栋2F 的布局（隔墙、房间、门、产线、设备、家具）按柱网分段线性映射到 26栋3F——
+# 墙、房间边线跟着柱子走（贴柱的仍贴柱），产线、设备、门、家具只平移中心、尺寸不变；外墙、柱子、楼梯 / 货梯 / 卫生间（核心筒）和贴着它们的墙、门、
+# 实测图上的管井 / 立管 / 外墙吊装口、垂直输送机（井道要和 1F、2F 对齐）用 26栋3F 自己的；28栋 房间压到 26栋 核心筒的那块切掉。
+MIR26_X = [(0.0, 0.0), (0.2, 0.18), (8.89, 8.98), (17.77, 17.98), (26.35, 26.75), (26.49, 26.87), (26.69, 27.05)]     # (28栋 lx, 26栋 lx)：外墙内面、柱中心
+MIR26_Y = [(0.0, 0.0), (0.2, 0.22), (3.9, 4.0), (10.75, 11.02), (17.63, 18.02), (24.51, 25.02), (31.39, 32.04), (38.27, 39.04),
+           (45.16, 46.06), (48.87, 49.89), (49.07, 50.07)]                                                         # (28栋 ly, 26栋 ly)
+MIR26_NOTES = [["12-16 甲方定：本层布局与 28栋2F 完全一致（套用 28栋2F 平面：隔墙、房间、门、产线、设备、家具；墙按本栋柱网对齐，柱距 7.0 m 比 28栋 的 6.88 m 大，"
+                "房间面积略大；产线、设备、门的尺寸不变只平移）。楼梯、货梯、卫生间、外墙原有洞口、管井立管、垂直输送机井道按本栋实测图。",
+                "老化房东北角两间同 28栋2F：带电池半成品间约 10 ㎡、老化房变压房约 5 ㎡，两樘乙级防火门 宽1000×高2100 在南墙、往外开（开向老化房）。"],
+               ["16 Dec, client decision: this floor's layout is exactly the same as Bldg 28 2F (its partitions, rooms, doors, lines, equipment and furniture are copied; walls follow this "
+                "building's column grid, whose 7.0 m bays are slightly larger than Bldg 28's 6.88 m, so rooms are slightly larger; lines, equipment and doors keep their sizes and are only shifted). "
+                "Stairs, lift, toilets, existing openings in the outer walls, shafts and risers and the vertical-conveyor shaft follow this building's survey.",
+                "The two rooms in the burn-in room's NE corner are as on Bldg 28 2F: battery semi-finished goods room about 10 m2, transformer room about 5 m2, two 1000 × 2100 Class B fire doors "
+                "in the south wall opening outwards into the burn-in room."]]
+_MIR_OWN = ("未标名", "小圆", "吊装口", "管井")                 # 实测图上跟着楼走的东西：用 26栋3F 自己的
+SW26_STAIR_DOOR = (9.01, 1.513, 9.01, 3.013)                    # 南楼梯门挪到楼梯间东墙（同 28栋2F 位置，映射过来），通更衣区
+
+
+def _pl(v, pts):
+    """分段线性映射（两头按端段外推）。"""
+    for (a0, b0), (a1, b1) in zip(pts, pts[1:]):
+        if v <= a1 or (a1, b1) == pts[-1]:
+            return b0 + (v - a0) * (b1 - b0) / (a1 - a0)
+    return v
+
+
+def mir26(x, y):
+    """28栋2F 局部坐标 → 26栋3F 局部坐标。"""
+    return round(_pl(x, MIR26_X), 3), round(_pl(y, MIR26_Y), 3)
+
+
+def _mirror26_3f(floors):
+    import copy
+    from shapely.geometry import LineString, Point, box as sbox
+    from shapely.ops import unary_union
+    src, own = floors["28栋2F"], floors["26栋3F"]
+    fl = copy.deepcopy(src)
+    c28 = unary_union([sbox(*q) for c in src["cores"] for q in c["rects"]])
+    c26 = unary_union([sbox(*q) for c in own["cores"] for q in c["rects"]])
+    c26in = c26.buffer(-0.05)
+    near28, near26 = c28.buffer(0.15), c26.buffer(0.15)
+    R = lambda q: [*mir26(q[0], q[1]), *mir26(q[2], q[3])]
+
+    def keep(q):                                           # 尺寸不变、中心平移
+        cx, cy = mir26((q[0] + q[2]) / 2, (q[1] + q[3]) / 2)
+        hx, hy = (q[2] - q[0]) / 2, (q[3] - q[1]) / 2
+        return [round(cx - hx, 3), round(cy - hy, 3), round(cx + hx, 3), round(cy + hy, 3)]
+
+    def in26(q):
+        return c26in.contains(Point((q[0] + q[2]) / 2, (q[1] + q[3]) / 2))
+
+    def cut(q):                                            # 矩形减去 26栋 核心筒（核心筒都是矩形）
+        out = [q]
+        for c in own["cores"]:
+            for k in c["rects"]:
+                nxt = []
+                for r in out:
+                    if k[2] <= r[0] or k[0] >= r[2] or k[3] <= r[1] or k[1] >= r[3]:
+                        nxt.append(r)
+                        continue
+                    if r[0] < k[0]:
+                        nxt.append([r[0], r[1], k[0], r[3]])
+                    if k[2] < r[2]:
+                        nxt.append([k[2], r[1], r[2], r[3]])
+                    x0, x1 = max(r[0], k[0]), min(r[2], k[2])
+                    if r[1] < k[1]:
+                        nxt.append([x0, r[1], x1, k[1]])
+                    if k[3] < r[3]:
+                        nxt.append([x0, k[3], x1, r[3]])
+                out = nxt
+        return [r for r in out if r[2] - r[0] >= 0.3 and r[3] - r[1] >= 0.3]
+
+    # 墙：28栋 贴核心筒的不要，换 26栋3F 自己贴核心筒的；其余映射，压进 26栋 核心筒的那段切掉
+    walls = []
+    for h, at, a, b, t, k in src["walls"]:
+        seg = LineString([(a, at), (b, at)] if h else [(at, a), (at, b)])
+        if seg.within(near28):
+            continue
+        p0, p1 = (mir26(a, at), mir26(b, at)) if h else (mir26(at, a), mir26(at, b))
+        g = LineString([p0, p1]).difference(c26in)
+        for gg in getattr(g, "geoms", [g]):
+            if gg.is_empty or gg.length < 0.05:
+                continue
+            (x0, y0), (x1, y1) = list(gg.coords)[0], list(gg.coords)[-1]
+            walls.append((h, round(y0 if h else x0, 3), round(x0 if h else y0, 3), round(x1 if h else y1, 3), t, k))
+    for w in own["walls"]:
+        h, at, a, b = w[:4]
+        if LineString([(a, at), (b, at)] if h else [(at, a), (at, b)]).within(near26):
+            walls.append(w)
+    walls.append((True, 3.94, 7.09, 8.59, 0.2, "隔墙"))        # 南楼梯间北墙原门洞封堵（门挪到东墙，见下）
+    fl["walls"] = walls
+
+    def mdoor(sg):
+        x0, y0, x1, y1 = sg
+        cx, cy = mir26((x0 + x1) / 2, (y0 + y1) / 2)
+        hx, hy = (x1 - x0) / 2, (y1 - y0) / 2
+        return [round(cx - hx, 3), round(cy - hy, 3), round(cx + hx, 3), round(cy + hy, 3)]
+    doors = []
+    for d in src["doors_cad"]:
+        sg = d["seg"]
+        if LineString([(sg[0], sg[1]), (sg[2], sg[3])]).within(near28):
+            continue
+        m = mdoor(sg)
+        if not in26(m):
+            doors.append(dict(d, seg=m))
+    doors += [d for d in own["doors_cad"] if LineString([(d["seg"][0], d["seg"][1]), (d["seg"][2], d["seg"][3])]).within(near26)
+              and d.get("id") != "南楼梯门"]
+    # 南楼梯：26栋 原门在楼梯间北墙（ly 3.94，lx 7.09–8.59），套用后北边整片是刷胶房；28栋2F 的楼梯门在楼梯间东墙、通更衣区（疏散：车间 → 更衣区 → 楼梯）
+    # → 同 28栋2F：东墙（lx 9.01，原有墙）开 1.5 m 乙级防火门（ly 按 28栋2F 1.45–2.95 映射），北墙原门洞砌墙封堵（拆除图 MANUAL_DEMO 标开门洞）
+    doors.append(dict(seg=list(SW26_STAIR_DOOR), type="双开（乙级防火门）", w=1.5, h=2.1, id="南楼梯门"))
+    fl["doors_cad"] = doors
+
+    rooms = []
+    for r in fl["rooms"]:
+        rs = [q2 for q in r["rects"] for q2 in cut(R(q))]
+        if not rs:
+            continue
+        r["rects"] = rs
+        r["doors"] = [m for m in (mdoor(sg) for sg in r.get("doors") or []
+                                  if not LineString([(sg[0], sg[1]), (sg[2], sg[3])]).within(near28)) if not in26(m)]
+        if r.get("label_area"):
+            r["label_area"] = None                         # 面积按新墙重算
+        rooms.append(r)
+    fl["rooms"] = rooms
+    fl["lines"] = [dict(ln, rect=keep(ln["rect"])) for ln in fl["lines"]]
+    eq = [(nm, keep(q)) for nm, q in fl["equip"] if nm != "垂直输送机" and not in26(keep(q))]
+    fl["equip"] = eq + [(nm, q) for nm, q in own["equip"] if nm == "垂直输送机"]
+    ec = []
+    for e in fl["equip_cad"]:
+        if any(t in e.get("name", "") for t in _MIR_OWN):
+            continue
+        if e.get("rect"):
+            ec.append(dict(e, rect=keep(e["rect"])))
+        elif e.get("seg"):
+            ec.append(dict(e, seg=mdoor(e["seg"])))
+    fl["equip_cad"] = ec + [e for e in own["equip_cad"] if any(t in e.get("name", "") for t in _MIR_OWN)]
+    fl["furniture"] = [dict(f, rect=keep(f["rect"])) for f in fl["furniture"] if not in26(keep(f["rect"]))]
+    fl["entries"] = [[e[0], keep(e[1])] + list(e[2:]) for e in fl["entries"]]
+    for k in ("zone_lines", "zones", "corridor", "open"):
+        fl[k] = []
+    for k in ("shell", "col_rects", "cores", "clear_h"):
+        fl[k] = copy.deepcopy(own[k])
+    for c in fl["cores"]:                                  # 南楼梯核心筒自带的门也换到东墙
+        c["doors"] = [list(SW26_STAIR_DOOR) if all(abs(a - b) < 0.05 for a, b in zip(d, (7.09, 3.94, 8.59, 3.94))) else d for d in c.get("doors", [])]
+    n28, e28, rows = _cad_texts("28栋2F", fl)
+    k0, k1 = len(CAD_NOTES.get("28栋2F", [[], []])[0]), len(CAD_NOTES.get("28栋2F", [[], []])[1])
+    fl.update(notes=n28[:len(n28) - k0] + MIR26_NOTES[0], notes_en=e28[:len(e28) - k1] + MIR26_NOTES[1], list_rows=rows, mirror_of="28栋2F")
+    floors["26栋3F"] = fl
+    return floors
+
+
+FLOORS = _mirror26_3f(_exit28_1204(_fire_fix_1203(_apply_cad({"26栋2F": floor_26_2f(), "26栋3F": floor_26_3f(), "28栋2F": floor_28_2f(), "28栋3F": floor_28_3f()}))))   # 11-17 起四层都按实测布置图还原；12-03 晚 消防改两部楼梯；12-16 晚 26栋3F 套用 28栋2F
 for _k, _fl in FLOORS.items():                       # 垂直输送机井道：楼上按实测布置图的位置（1F 和厂区三维页的井道还是原位置）
     for _nm, _q in _fl.get("equip", []):
         if _nm == "垂直输送机" and _fl.get("source") == "cad":

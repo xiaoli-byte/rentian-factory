@@ -27,6 +27,8 @@ dist/
 
 # ── 生成程序 ──
 !/模型/
+# 出图暂存（12-16 起各出图脚本默认写这里，交付见 模型/deliver_all.mjs），不提交
+/模型/_出图/
 # .blend 由 build_*.py 生成，.blend1 是 Blender 自动备份
 *.blend
 *.blend1

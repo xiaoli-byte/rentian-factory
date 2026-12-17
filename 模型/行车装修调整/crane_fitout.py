@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """26栋1F 两排行车（仓储系统 layout.ts 的 CRANE26）× 洁净吊顶（CEIL26）对装修灯具的影响：匠芯 1F 天花布置图上的灯
 全部改成吊顶上的吸顶洁净灯；行车跨里的灯只能用薄型 / 嵌入式（突出吊顶 ≤ 3 cm），压到高效送风口、回风柱的就近挪开。
+12-16 甲方「注塑车间不做吊顶了」（洁净区保留，CEIL26.none）：洁净区的灯改洁净灯、贴梁底 / 楼板底装，最低点 ≥ CEIL26.low（4.35 m），仍然躲开送风口、回风柱。
 出标注图 + crane_fitout.json（给 make_xlsx.py）+ 网页/campus-src/fit_adjust.json（三维页灯具图层按这里摆）。
 12-02 用户「先不考虑空调，空调我们会自己定做」→ 只管灯；12-02 用户「按吸顶洁净灯重出」→ 本版（此前一版：跨里的灯装到 4.35 m 以上、贴梁底 / 板底）。
 运行：python -X utf8 模型/行车装修调整/crane_fitout.py <输出目录>
@@ -15,16 +16,18 @@ from fitlib import transform, F, fitz, W26, DPI, Image, ImageDraw   # noqa: E402
 OUT = sys.argv[1]
 os.makedirs(OUT, exist_ok=True)
 g = {}
-exec(open(os.path.join(HERE, "..", "_wms_layout_data.py"), encoding="utf-8").read().replace("WMS = json", "import json\nWMS = json"), g)
+exec(open(os.environ.get("RT_WMS_DATA") or os.path.join(HERE, "..", "_wms_layout_data.py"), encoding="utf-8").read().replace("WMS = json", "import json\nWMS = json"), g)
 WMS = g["WMS"]
 K, CE = WMS["CRANE26"], WMS["CEIL26"]
 OY = -WMS["B26"]["oy"]                     # 世界 y → 楼内 ly
 CI = json.load(open(os.path.join(HERE, "..", "天车装修调整", "ceiling_items.json"), encoding="utf-8"))["26栋1F"]
 
 SIDE = 0.2                                 # 行车跨：两条轨道外侧各让 0.2 m（端梁、车挡）
-CEIL = CE["h"]                             # 洁净吊顶底面
+NONE = bool(CE.get("none"))                # 12-16 甲方「注塑车间不做吊顶了」（洁净区保留）：洁净区不吊顶，灯贴梁底 / 楼板底装，全部不低于 RAISE
+RAISE = CE.get("low") or 4.35              # 行车跨里梁下的灯最低点 ≥ 4.35 m（主梁顶 4.18 m 以上留 0.15 m），贴梁底 / 板底；有吊顶时只用在行车 3 那一间
+CEIL = CE["h"]                             # 洁净吊顶底面（不吊顶为 None）
 PROTRUDE = 0.03                            # 跨里吊顶上的东西最多突出 3 cm（同高效送风口面板）
-LOW = round(CEIL - PROTRUDE, 2)            # → 最低点 4.22 m
+LOW = RAISE if NONE else round(CEIL - PROTRUDE, 2)   # 有吊顶 → 最低点 4.22 m；不吊顶 → 4.35 m
 GIR_TOP = K["z"]["gir1"]                   # 行车主梁顶（估）
 CLR = 0.1                                  # 灯离送风口、回风柱至少 0.1 m
 HEPA = unary_union([box(x - 0.31, y + OY - 0.31, x + 0.31, y + OY + 0.31) for x, y in CE["hepa"]])
@@ -74,7 +77,6 @@ def free_spot(l):
 
 
 lamps = []
-RAISE = 4.35                               # 洁净吊顶外、行车跨里（行车 3 那一间）：吊灯提高到最低点 ≥ 4.35 m（主梁顶 4.18 m 以上留 0.15 m），贴梁底 / 板底
 for l in CI["lamps"]:
     q = rect(l["x"], l["y"], l["w"], l["h"])
     ceil = CEIL_AREA.intersects(q)
@@ -128,7 +130,8 @@ def draw(pdf, page, title, out):
             d.rectangle([min(a[0], b[0]) - 3, min(a[1], b[1]) - 3, max(a[0], b[0]) + 3, max(a[1], b[1]) + 3], outline=(30, 150, 60, 255), width=5)
             d.line([x, y, tx, ty], fill=(30, 150, 60, 255), width=3)
     im = Image.alpha_composite(im, ov).convert("RGB")
-    legend = [("行车跨", (240, 200, 90)), ("吊顶下·跨里：薄型 / 嵌入式洁净灯", (200, 40, 40)), ("吊顶下·跨外：吸顶洁净灯", (230, 130, 20)),
+    legend = [("行车跨", (240, 200, 90)), ("洁净区·跨里：洁净灯贴梁底 / 板底，最低点 ≥ %.2f m" % RAISE if NONE else "吊顶下·跨里：薄型 / 嵌入式洁净灯", (200, 40, 40)),
+              ("洁净区·跨外：洁净灯贴梁底 / 板底" if NONE else "吊顶下·跨外：吸顶洁净灯", (230, 130, 20)),
               ("行车 3 房间：吊灯提高", (150, 30, 160)), ("照原设计", (120, 120, 120)), ("挪到这里", (30, 150, 60)), ("高效送风口", (40, 110, 200))]
     bar = Image.new("RGB", (im.width, 150), (30, 34, 44))
     bd = ImageDraw.Draw(bar)
@@ -147,17 +150,19 @@ def draw(pdf, page, title, out):
 
 cnt = {c: sum(1 for m in lamps if m["cat"] == c) for c in ("bay", "ceil", "raise", "keep")}
 nm = sum(1 for m in lamps if m["to"])
-draw(W26, 11, "26栋1F 天花布置图（匠芯 11-28 第 11 页）× 洁净吊顶 %.2f m × 三台行车：薄型 / 嵌入式 %d、吸顶洁净灯 %d、吊灯提高 %d、照原设计 %d，%d 盏挪位" % (
+draw(W26, 11, ("26栋1F 天花布置图（匠芯 11-28 第 11 页）× 洁净区不吊顶 × 三台行车：洁净区行车跨里 %d、洁净区跨外 %d（都贴梁底 / 板底）、行车 3 房间吊灯提高 %d、照原设计 %d，%d 盏挪位" % (
+    cnt["bay"], cnt["ceil"], cnt["raise"], cnt["keep"], nm)) if NONE else
+     "26栋1F 天花布置图（匠芯 11-28 第 11 页）× 洁净吊顶 %.2f m × 三台行车：薄型 / 嵌入式 %d、吸顶洁净灯 %d、吊灯提高 %d、照原设计 %d，%d 盏挪位" % (
     CEIL, cnt["bay"], cnt["ceil"], cnt["raise"], cnt["keep"], nm), os.path.join(OUT, "26栋1F_灯具_行车.png"))
 
 res = dict(cranes=[dict(name=c["name"], t=c["t"], rails=c["rails"], run=c["run"], travel=c["travel"], env=list(c["env"].bounds), posts=c["posts"]) for c in cranes],
-           ceil=CEIL, protrude=PROTRUDE, low=LOW, raise_=RAISE, cnt=cnt, girder_top=GIR_TOP, hook=K["z"]["hook"], cls=CE.get("cls"), clr=CLR, src=CI["src"],
+           ceil=CEIL, none=NONE, protrude=PROTRUDE, low=LOW, raise_=RAISE, cnt=cnt, girder_top=GIR_TOP, hook=K["z"]["hook"], cls=CE.get("cls"), clr=CLR, src=CI["src"],
            lamps=lamps, lamp_total=len(CI["lamps"]), hepa=len(CE["hepa"]))
 json.dump(res, open(os.path.join(OUT, "crane_fitout.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 # 三维页灯具图层（fitout.ts）：按原灯位（两位小数）查挪到哪里、装多高（吸顶，灯面 = 吊顶底面），不画吊链
-adj = {"26-1F": {"%.2f,%.2f" % (m["x"], m["y"]): [*(m["to"] or (m["x"], m["y"])), CEIL - 0.01 if m["cat"] in ("bay", "ceil") else RAISE + 0.05]
+adj = {"26-1F": {"%.2f,%.2f" % (m["x"], m["y"]): [*(m["to"] or (m["x"], m["y"])), CEIL - 0.01 if m["cat"] in ("bay", "ceil") and not NONE else RAISE + 0.05]
                   for m in lamps if m["cat"] != "keep"}}
-p = os.path.join(HERE, "..", "..", "网页", "campus-src", "fit_adjust.json")
+p = os.environ.get("RT_FIT_ADJ") or os.path.join(HERE, "..", "..", "网页", "campus-src", "fit_adjust.json")   # RT_FIT_ADJ：试跑时写到别处，不动三维页的数据
 json.dump(adj, open(p + ".tmp", "w", encoding="utf-8"), ensure_ascii=False)
 os.replace(p + ".tmp", p)
 print("灯 %d：%s；挪位 %d（挪不开 %d）" % (len(lamps), cnt, nm, sum(m["stuck"] for m in lamps)))

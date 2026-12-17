@@ -243,6 +243,24 @@ const v61=process.argv.includes('--v61');
   upgrade({base,doc,content,patch,inject});
   if(v61)addObservationStudy({base,doc,content,patch,inject});
 }
+// Only local previews use the camera bridge. Offline exports and site archives
+// must remain independent of the workstation's live service.
+if(splitDir && !process.env.CAMPUS_SITE_ZIP && (inPlace || process.argv.includes('--local-monitor'))){
+  for(const file of ['preview.tsx','monitor.tsx','player.tsx','styles.mts']){
+    const src=readFileSync(path.join(import.meta.dirname,'monitor',file),'utf8');
+    content.set(base+'monitor/'+file.replace(/\.mts$/,'.ts'),Buffer.from(src.replace('__CAMPUS_KEY__','')));
+  }
+  inject('const clock = new THREE.Clock();',`import {mountPreview} from './monitor/preview';
+let cameraMonitor:ReturnType<typeof mountPreview>;
+const clock = new THREE.Clock();`);
+  inject('placeLabels(c, W, H);\n});','placeLabels(c, W, H); cameraMonitor?.project(c,W,H);\n});');
+  main+=`
+cameraMonitor=mountPreview({
+  stage,canvas:renderer.domElement,cam,show,data:D,resize,setDemo,upTexts,pv,flyTo,
+  state:()=>({mode,bld,floor,demo,lang:LANG}),
+  select:(b,f,m)=>{bld=b as typeof bld;floor=f as typeof floor;tween=null;return setMode(m as Mode)}
+});`;
+}
 content.set(base+'campus.ts',Buffer.from(main));
 
 const {outputFiles}=await esbuild.build({

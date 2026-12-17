@@ -131,8 +131,10 @@ const parse = (buf: ArrayBuffer) => new Promise<THREE.Group>((ok, bad) => loader
 //     离地 0.05–2.1 m 的三角形画进 5 cm 栅格；单扇门试 2 个开向 × 2 头门轴，双开门试 2 个开向，门扇每转 3° 查一次扫过的格子，
 //     取开得最大的（都能开到 90° 时优先原来的朝北 / 朝东、门轴在小坐标那头）；开不到 90° 的开到碰上为止，记在 root.userData.doorLog。
 //     开好的门扇也画进栅格，后面的门不和它叠。开向是示意，不代表实际开向。
+// 12-16 用户「小的房间应该要往外面开门吧，不然太挤了」：模型里定了开向的门（门扇材质名带「开向东 / 南 / 西 / 北」，
+//     build_floors_upper.DOOR_SWING_FIXED：28栋2F、26栋3F 老化房角上两间小房的门，开向老化房）只试那一边（两头门轴都试），不换边；记 doorLog.fix。
 const DOOR_Y0 = 0.05, DOOR_Y1 = 2.1, DOOR_CELL = 0.05, DOOR_STEP = 3;
-type DoorLog = { lx: number; ly: number; w: number; pair: boolean; deg: number; moved: boolean; tries: string[] };
+type DoorLog = { lx: number; ly: number; w: number; pair: boolean; deg: number; moved: boolean; tries: string[]; fix?: string };
 function openDoorLeaves(root: THREE.Object3D) {
   const groups: THREE.Object3D[] = [];
   root.traverse((o) => { if (/门扇/.test(o.name) && !o.userData.doorsOpen && !/门扇/.test(o.parent?.name || '')) groups.push(o); });
@@ -276,9 +278,13 @@ function openDoorLeaves(root: THREE.Object3D) {
     };
     for (const un of units) {
       const ax = un[0].ax, defSide = ax ? -1 : 1;     // 原来的开法：东西向的墙往北（-z），南北向的墙往东（+x），门轴在小坐标那头
-      const cands: { side: number; ends: number[] }[] = un.length === 2
+      let cands: { side: number; ends: number[] }[] = un.length === 2
         ? [{ side: defSide, ends: [0, 1] }, { side: -defSide, ends: [0, 1] }]
         : [{ side: defSide, ends: [0] }, { side: defSide, ends: [1] }, { side: -defSide, ends: [0] }, { side: -defSide, ends: [1] }];
+      // 模型里定了开向（局部 +x = 东、+z = 南，ly = −z）：只留那一边
+      const fix = un.map((l) => /开向([东南西北])/.exec(matName(l.m))?.[1]).find(Boolean);
+      const fixSide = fix && (ax ? '南北' : '东西').includes(fix) ? ({ 南: 1, 北: -1, 东: 1, 西: -1 } as Record<string, number>)[fix] : 0;
+      if (fixSide) cands = cands.filter((c) => c.side === fixSide);
       let best = cands[0], bestDeg = -1, bestEach: number[] = [];
       const tries: string[] = [];
       for (const c of cands) {
@@ -299,7 +305,7 @@ function openDoorLeaves(root: THREE.Object3D) {
         }
       });
       const l0 = un[0], l1 = un[un.length - 1], mid = (l0.a0 + l1.a1) / 2;
-      log.push({ lx: +(ax ? mid : l0.at).toFixed(2), ly: +(-(ax ? l0.at : mid)).toFixed(2), w: +(l1.a1 - l0.a0).toFixed(2), pair: un.length === 2, deg: bestDeg, moved: best !== cands[0], tries });
+      log.push({ lx: +(ax ? mid : l0.at).toFixed(2), ly: +(-(ax ? l0.at : mid)).toFixed(2), w: +(l1.a1 - l0.a0).toFixed(2), pair: un.length === 2, deg: bestDeg, moved: best !== cands[0], tries, ...(fix ? { fix } : {}) });
     }
     for (const m of meshes.filter((q) => /卷帘/.test(matName(q)))) {   // 卷帘门：帘子卷到门头，只留最上面 0.3 m
       const pos = m.geometry.attributes.position as THREE.BufferAttribute;
@@ -584,10 +590,10 @@ if (L.GOWN26) {   // 12-02 西南楼梯间首层更衣（人员入口：外门 �
     }
   }
 }
-if (L.CEIL26) addLab([`百万级无尘车间`, `约 ${L.CEIL26.area}㎡ · 吊顶 ${wfmt(L.CEIL26.h)} m`], [`Class 1M cleanroom`, `${L.CEIL26.area} m² · ceiling ${wfmt(L.CEIL26.h)} m`], 5.0, 1.0, 4.6, '1F', '26', 470, 'room', 'room sub');   // 12-02 洁净区（机台区 + 北端通道）
+if (L.CEIL26) addLab([`百万级无尘车间`, L.CEIL26.none ? `约 ${L.CEIL26.area}㎡ · 不吊顶` : `约 ${L.CEIL26.area}㎡ · 吊顶 ${wfmt(L.CEIL26.h ?? 0)} m`], [`Class 1M cleanroom`, L.CEIL26.none ? `${L.CEIL26.area} m² · no suspended ceiling` : `${L.CEIL26.area} m² · ceiling ${wfmt(L.CEIL26.h ?? 0)} m`], 5.0, 1.0, 4.6, '1F', '26', 470, 'room', 'room sub');   // 12-02 洁净区（机台区 + 北端通道）
 { // 12-02 夜 东边长隔墙（带观察窗）拆掉，只剩货淋室南边过道上那一段（带疏散门）：标签跟着这段走。此前固定在 (20.33, −6.0)「彩钢板到吊顶 · 观察窗」
   const pw = (L.PART26 ?? []).filter((p) => p.name.includes('东') && p.h > 0 && p.rect[3] - p.rect[1] > 5);   // 12-02 夜 洁净区缩回机台区：标签放东侧隔墙中段（此前在东北过道那一段）
-  if (pw.length) { const q = pw.reduce((a, b) => (b.rect[3] - b.rect[1] > a.rect[3] - a.rect[1] ? b : a)); addLab(['洁净隔墙', '到吊顶'], ['Cleanroom wall', 'to ceiling'], q.rect[2] + 0.5, (q.rect[1] + q.rect[3]) / 2 + 3.0, 3.2, '1F', '26', 430, 'room', 'room sub'); }
+  if (pw.length) { const q = pw.reduce((a, b) => (b.rect[3] - b.rect[1] > a.rect[3] - a.rect[1] ? b : a)); addLab(['洁净隔墙', L.CEIL26?.none ? '到梁底 / 楼板底' : '到吊顶'], ['Cleanroom wall', L.CEIL26?.none ? 'to beam / slab soffit' : 'to ceiling'], q.rect[2] + 0.5, (q.rect[1] + q.rect[3]) / 2 + 3.0, 3.2, '1F', '26', 430, 'room', 'room sub'); }
 }
 // 12-04 用户「补 A 门」：洁净区的平开疏散门（北隔墙西头、东隔墙中段）标名字 + 净宽；东西向墙上的门标在门东边（东侧通道上方），南北向墙上的标在门北边
 for (const e of L.EXIT26 ?? []) {
@@ -634,6 +640,11 @@ if (L.FIRE26) {   // 12-03 原料暂存间（防火墙小间）：房名、面�
   const ws = (w as { win?: number[][] } | undefined)?.win ?? [];
   if (ws.length) { const wd = ws.map((q) => wfmt(Math.abs(q[3] - q[1]))).join(' + ');
     addLab([ws.length > 1 ? `观察窗 × ${ws.length}` : '观察窗', `固定窗 ${wd} m`], [ws.length > 1 ? `Windows × ${ws.length}` : 'Window', `fixed ${wd} m`], ws[0][0] - 0.8, (ws[0][1] + ws[ws.length - 1][3]) / 2, 3.4, '1F', '26', 447, 'room', 'room sub'); }
+}
+{ // 12-16 用户「是观察窗，不是普通窗户」：中央供料间西墙（防火墙）的观察窗（layout.ts FIRE26.win），开在防火墙上所以是甲级防火、固定式。标签放在墙西边人行道上方
+  const ws = L.FIRE26?.win ?? [];
+  if (ws.length) { const wd = wfmt(Math.abs(ws[0][3] - ws[0][1])), y0 = Math.min(...ws.map((q) => Math.min(q[1], q[3]))), y1 = Math.max(...ws.map((q) => Math.max(q[1], q[3])));
+    addLab([ws.length > 1 ? `观察窗 × ${ws.length}` : '观察窗', `甲级防火 · 固定 ${wd} m`], [ws.length > 1 ? `Windows × ${ws.length}` : 'Window', `fire-rated · fixed ${wd} m`], ws[0][0] - 0.8, (y0 + y1) / 2, 3.4, '1F', '26', 444, 'room', 'room sub'); }
 }
 if (L.BAND26) addLab(['货梯前通道', '非洁净'], ['Lift lobby', 'non-clean'], 7.0, 14.95, 2.6, '1F', '26', 445, 'room', 'room sub');   // 12-02 北头划出洁净区（同晚撤回，BAND26 = null）   // 12-02 夜 北头横隔墙以北
 if (L.LIFTFAST26) { const q = L.LIFTFAST26.rect; addLab([L.LIFTFAST26.name, `${L.LIFTFAST26.note} · 门 ${wfmt(q[2] - q[0])} × ${wfmt(L.LIFTFAST26.h)} m`], [L.LIFTFAST26.name_en, `${L.LIFTFAST26.note_en} · ${wfmt(q[2] - q[0])} × ${wfmt(L.LIFTFAST26.h)} m`], (q[0] + q[2]) / 2, q[1] - 0.3, L.LIFTFAST26.h + 0.7, '1F', '26', 446, 'room', 'room sub'); }   // 12-02 晚 货梯加快速门
@@ -1350,7 +1361,7 @@ function renderLegend() {
       + `<span><i style="background:${FIT_COLOR.lamp};border:1px solid #c9b96a"></i>${tr('灯具', 'Lights')}</span>`
       + `<span><i style="background:${FIT_COLOR.ac};border:1px solid #8a96a2"></i>${tr('空调天花机', 'AC cassette')}</span>`
       + `<span><i style="background:${FIT_COLOR.pipe}"></i>${tr('冷媒管（示意）', 'Refrigerant pipe (indicative)')}</span>` : '')
-    + (show.ceil && L.CEIL26 ? `<span class="br"></span><b class="vmh">${tr(`26栋1F 洁净吊顶（${L.CEIL26.cls}，示意）`, `Bldg 26 1F clean ceiling (${L.CEIL26.cls_en}, concept)`)}</b>`
+    + (show.ceil && L.CEIL26 ? `<span class="br"></span><b class="vmh">${(L.CEIL26.none ? tr(`26栋1F 洁净区送回风（${L.CEIL26.cls}，不吊顶，示意）`, `Bldg 26 1F cleanroom air terminals (${L.CEIL26.cls_en}, no suspended ceiling, concept)`) : tr(`26栋1F 洁净吊顶（${L.CEIL26.cls}，示意）`, `Bldg 26 1F clean ceiling (${L.CEIL26.cls_en}, concept)`))}</b>`
       + `<span><i style="background:#ffffff;border:1px solid #9fb4c2"></i>${tr('高效送风口', 'HEPA supply diffuser')}</span>`
       + `<span><i style="background:#4a555c"></i>${tr('低位回风口 / 回风柱', 'Low-level return grille / return-air column')}</span>` : '')
     + (show.vis ? `<span class="br"></span><b class="vmh">${tr('目视化', 'Visual mgmt')}</b>` + [...VM_STD, ...SITE_STD].map(([sw, zh, en]) => `<span><i style="background:${sw}"></i>${tr(zh, en)}</span>`).join('') : '');
@@ -1498,8 +1509,8 @@ $('#floorsPane').innerHTML = BLDS.map((b) => `<div class="bld">${bn(b)}<small>${
   `<button class="row" data-b="link" data-lv="${lv}"><div class="h"><b>${lv}</b><span>${esc(tr(D.links[lv].name, D.links[lv].name_en))}</span></div><div class="s">${esc(tr(D.links[lv].note, D.links[lv].note_en))}</div></button>`).join('') +
   `<p class="note">${tr('面积单位 m²，是平面图上量的，不是报价。1F 按仓储系统的布局；2F / 3F 按装修公司实测平面布置图（2026-11-13）还原，面积按隔墙中心线算，比图上标的内净面积大 1–5 %。',
     'Areas in m², measured on plan; not a quotation. 1F follows the warehouse-system layout; 2F / 3F are reproduced from the contractor\'s surveyed layout plans (2026-11-13), with areas to wall centrelines, 1–5 % above the net figures on the drawings.')}</p>`
-  + `<p class="note">${tr('天车（空中输送小车）是示意：在有产线的 26栋2F、26栋3F、28栋2F（26栋2F 的产线台装修图上没有，是按旧排布补的），每层一条吊在梁下的轨道、一台小车，在垂直输送机出箱口抓周转箱（26栋 那台 12-02 拆掉，改在原位置的人工接料台抓，箱子推车从货梯送上来），送到各条产线线头的接料位。最低梁底二层 3.2 m、三层 3.6 m（2026-11-13 提供），两层的轨道都按 3.2 m 定在 2.85 m 高，吊着的箱底离地约 2.24 m；梁下留多少给吊挂件待厂家定。轨道走在通道上方，只在线头接料位经过台面；路线、台数、道岔和空箱回流待厂家设计。1F 没有天车（最低梁底 4.3 m，仓储机器人高 3.6 m，上方净空不够）。',
-    'The overhead carts are a concept, on the floors with production lines, Bldg 26 2F and 3F and Bldg 28 2F (the Bldg 26 2F line benches are not on the contractor\'s plan and were added back from the earlier layout): each has one rail hung below the beams and one cart; it picks totes at the vertical-conveyor outlet (in Bldg 26 that conveyor was removed on 2 Dec: the cart picks at a manual table in the same place, totes come up by trolley in the freight lift) and sets them down at the head of each line. The lowest beam soffit is 3.2 m on 2F and 3.6 m on 3F (provided 2026-11-13); on both floors the rail is set for 3.2 m, at 2.85 m, with the bottom of a carried tote about 2.24 m above the floor; the hanger allowance under the beams is for the vendor to confirm. The rail runs above aisles and passes over benches only at the line-head drop points; route, number of carts, switches and empty-tote return are for the vendor to design. No overhead carts on 1F (lowest beam soffit 4.3 m, warehouse robots 3.6 m tall, too little headroom).')}</p>`
+  + `<p class="note">${tr('天车（空中输送小车）是示意：在有产线的 26栋2F、26栋3F、28栋2F（26栋2F 的产线台装修图上没有，是按旧排布补的），每层一条吊在梁下的轨道、一台小车，在垂直输送机出箱口抓周转箱（26栋 那台 12-02 拆掉，改在原位置的人工接料台抓，箱子推车从货梯送上来），送到各条产线线头的接料位。最低梁底二层 3.2 m、三层 3.6 m（2026-11-13 提供），两层的轨道都按 3.2 m 定在 2.85 m 高，吊着的箱底离地约 2.24 m；梁下留多少给吊挂件待厂家定。12-16 起避开人流：主干不沿主通道、走廊走（26栋2F 在走廊东边的车间（中），26栋3F、28栋2F 在线1/线2 和线3/线4 之间的背靠背过道），主通道、走廊每层只垂直横穿两处；小车不从工位头顶过，箱子放在线头外接的接料台上；路线、台数、道岔和空箱回流待厂家设计。1F 没有天车（最低梁底 4.3 m，仓储机器人高 3.6 m，上方净空不够）。',
+    'The overhead carts are a concept, on the floors with production lines, Bldg 26 2F and 3F and Bldg 28 2F (the Bldg 26 2F line benches are not on the contractor\'s plan and were added back from the earlier layout): each has one rail hung below the beams and one cart; it picks totes at the vertical-conveyor outlet (in Bldg 26 that conveyor was removed on 2 Dec: the cart picks at a manual table in the same place, totes come up by trolley in the freight lift) and sets them down at the head of each line. The lowest beam soffit is 3.2 m on 2F and 3.6 m on 3F (provided 2026-11-13); on both floors the rail is set for 3.2 m, at 2.85 m, with the bottom of a carried tote about 2.24 m above the floor; the hanger allowance under the beams is for the vendor to confirm. Since 16 Dec the route keeps clear of foot traffic: the trunk does not run along the main aisle or corridor (Bldg 26 2F: in the middle workshop east of the corridor; Bldg 26 3F and Bldg 28 2F: in the back-to-back aisle between lines 1/2 and 3/4), crossing the main aisle or corridor at right angles only twice per floor; carts never pass over operators, and totes are set down on transfer tables outside the line heads. Route, number of carts, switches and empty-tote return are for the vendor to design. No overhead carts on 1F (lowest beam soffit 4.3 m, warehouse robots 3.6 m tall, too little headroom).')}</p>`
   // 12-02 26栋 1F 两排行车
   + (CRANES.length ? `<p class="note">${tr('26栋 1F 两排行车（换模用，示意）：行车开不过柱子，所以各占一个柱跨——行车 1 在 9、18 号柱列之间、东排上方：东排 12-02 掉头（射台朝西、去掉参观通道）以后，吊钩还够得到东排模具位；180T（东排 5 台，含清单外加的 1 台，机身长 5.6 m）锁模端东边到 18 号柱列还有约 1.9 m，模具车可以从东车道拐进来停在这里（吊钩够得到，按模型尺寸算，见流程演示「东排换模」）；250T、280T 双色机、350T、450T 的锁模端已经到吊钩极限或以外，这四台怎么换模待注塑部定；行车 2 在西墙和 9 号柱列之间管中排，吊钩够得到人行通道和中排模具位（西侧装卸口 12-02 封过、12-03 恢复开门）。轨道梁坐在柱子上新加的钢牛腿上（要结构复核），平面图上虚线框是吊钩够得到的范围。最低梁底 4.3 m，主梁顶约 4.18 m，用低净空葫芦，吊钩收到最高约 3.05 m；模具能不能从拉杆上方吊进去、吨位（东排 5 t、中排 3 t 是估的），待行车厂家和注塑部按实机、最重的模具核。两排射台背对背，共用中间一条架空管廊（照别家注塑车间的做法：物料主管、冷却水、压缩空气、电缆桥架，底下封板；底约 2.25 m、顶约 2.75 m），每台机旁边落一组阀门、压力表和插座。管廊上面是行车，不能从楼板吊，画成搭在 9 号柱列柱子的牛腿上（要结构复核）。东排射台头在 lx 10.15，锁模端朝东：180T、250T 整台在 18 号柱列以西，350T、450T 伸到柱列线上（插在柱子之间）。东墙边模仓 + 模具保养维修那两跨（洁净隔墙外）装行车 3（电动单梁，约 3 t，跨度约 3.66 m）：东轨借东墙四根壁柱（ly 25.02–46.06），柱上加牛腿（和行车 1、2 一样）；西轨坐 5 根新立的独立钢柱（东侧通道和西排模具架之间），模具架背后那一跨加交叉支撑；不吊楼板，整个模仓和保养区都吊得到。从模具架、保养台吊上吊下，放上模具车。牛腿、钢柱、柱脚由行车厂家出图，要结构复核。',
     'Two overhead cranes in Bldg 26 1F (for mould changes, indicative): a crane cannot pass the columns, so each takes one column bay — Crane 1 sits between column lines 9 and 18 above the east row: since the east row was turned round on 2 Dec (injection ends west, visitor aisle removed) its hook still reaches the east-row mould positions; behind the clamp end of each 180 t machine (5 in the east row, including 1 added beyond the list, 5.6 m long) there is about 1.9 m up to column line 18 where a mould cart can pull in from the east lane, inside the hook reach (by the model dimensions; see the “east row mould change” demo); the clamp ends of the 250 t, 280 t two-shot, 350 t and 450 t machines are at or beyond the hook limit, so how those four change moulds is for the moulding department to decide; Crane 2 between the west wall and column line 9 serves the middle row, reaching the walkway and the middle-row mould positions (the west loading dock was walled up on 2 Dec and reopened on 3 Dec). Runway beams sit on new steel brackets on the existing columns (structural check needed); the dashed outline on the plan is the hook reach. Lowest beam soffit 4.3 m, girder top about 4.18 m, low-headroom hoist, hook at most about 3.05 m; whether moulds can be lifted in over the tie bars, and the capacities (5 t east, 3 t middle, estimates), are for the crane vendor and the moulding department to check against the real machines and the heaviest moulds. The two rows stand back to back and share one overhead utility bridge between them (as in other moulding shops: material main, cooling water, compressed air, cable tray, closed underneath; about 2.25 m to 2.75 m above the floor) with a set of valves, gauges and a socket dropped at each machine. With the cranes above it cannot hang from the slab, so it is drawn on brackets off the columns of line 9 (structural check needed). The east row\'s injection ends are at lx 10.15 with the clamp ends to the east: the 180 t and 250 t machines are wholly west of column line 18; the 350 t / 450 t reach the column line (set between the columns). The mould store / maintenance bays by the east wall (outside the clean partition) get Crane 3 (single girder, about 3 t, span about 3.66 m): the east runway sits on new steel corbels on four east-wall pilasters (y 25.02–46.06, like cranes 1 and 2); the west runway sits on 5 new steel posts between the east aisle and the west row of racks, cross-braced in the bay behind the racks. Nothing hangs from the slab, and it covers the whole mould store and maintenance bay. It lifts moulds on and off the racks and the bench and onto the mould cart. Corbels, posts and footings to be designed by the crane vendor and checked by a structural engineer.')}</p>` : '')

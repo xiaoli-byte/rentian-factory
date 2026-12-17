@@ -14,7 +14,12 @@
 
 数从哪来：门的位置、宽度、类型 = make_cad_dxf.floor_data（现行模型）；1F 楼梯间进楼层的门 = make_fire_dxf.exits_1f 的核心筒门；
 外墙新开门高度 = 布局数据 XDOOR26 / XDOOR28 的 h；连廊门洞高度 = 布局数据 buildings[].open（12-16 起两栋都是 3.2，缺数时用 LINK_H）。
-卷帘门、快速卷帘门高度模型里没有，表里写「现场定」。
+卷帘门、快速卷帘门：26栋2F 吊装口卷闸门按实测图标注 H 3400；28栋1F 仓库的卷帘门洞 / 快速卷帘门一律高 4000（12-16 甲方「仓库的卷帘门洞你就按照4米高度来」，仓储机器人高 3.57 m）。
+
+2026-12-16 用户「全部图纸这些门窗的标高都要标出来」：表里加「标高」一栏（从本层楼地面完成面 H 起算，同建施-22），窗也进表：
+窗的位置、窗台、窗顶 = make_cad_dxf.floor_data()["wins"]（26栋1F 洁净隔墙观察窗 1.0 / 2.2、办公室防火窗按原洞口；楼上墙段类型「玻璃」，
+12-16 甲方「不要有任何待定的，按照我们实际需要的来定」：26栋3F 老化房防火观察窗窗顶 2.2（同本项目观察窗 1.0–2.2），28栋3F 玻璃隔断落地到吊顶底 3.0）。
+编号 C = 观察窗，FC乙 = 乙级防火窗，BL = 玻璃隔断；后四位 = 宽、高（dm）。
 """
 import math
 from collections import OrderedDict, defaultdict
@@ -26,6 +31,8 @@ DOOR_H = 2100          # 门洞预留高（12-15 会议：统一留 2.1 m）
 DOOR_H_FIN = 2050      # 完成面净高（12-15 会议）
 EVAC_CLEAR = 2100      # 疏散门完成后净高下限（GB 55037-2022，条文号由设计单位核）
 LINK_H = 3200          # 连廊输送线门洞高。12-15 用户「按照3200」（会上说 3000；模型原来 3.6 m）；12-16 布局数据（layout.ts OPEN28、layout_26.py）也改成 3.2，这里只在布局数据缺数时兜底
+WH_ROLL_H = 4000       # 12-16 甲方：仓库（28栋1F）的卷帘门洞 / 快速卷帘门按 4 m 高，仓储机器人（海柔 A42 定制）高 3.57 m
+WH_ROLL_NOTE = "仓库卷帘门洞高 %d（仓储机器人高 3570，甲方 12-16 定）；一层主梁底 4285，卷帘箱装在洞口上方，选型核净空" % WH_ROLL_H
 LINK_NOTE = "外墙开洞，结构复核；洞口高 %d（甲方 12-15 定）。输送线按底下净高 %d 算箱顶约 %d，%s"
 
 _CACHE = {}
@@ -39,9 +46,69 @@ def _mods():
     return M, F
 
 
+# 12-16 用户三维页截图（26栋 更衣区的风淋室）「这里是风淋门啊，不可能那么小尺寸的」：风淋室两头的门此前按普通单开门列成 M0821 × 2。
+# 风淋室是整台设备（双人双吹，外形约 1400 × 2000 × 2150），两头的门和互锁由厂家随机配；墙上按风淋室外形留洞 宽1400×高2200，洞口以上封到顶（吊顶底；不吊顶的到梁底 / 楼板底）。
+# 门窗表每台列一行「风淋室洞口」（编号 FLS），在墙线上那头；另一头的门是设备的一部分，不再列。
+# 同日用户问「原来匠芯的图就是那么小吗？」（匠芯图上风淋室块 1400 × 2000，两头设备门约 0.79 m）→「那就还是按照1400*2000吧」：洞口 宽1400×高2000。
+# 匠芯的 1400 × 2000 是风淋室平面外形（宽 × 深）；洞口高定 2000，风淋室选型整机高度要在 2000 以内，否则洞口加高（写进备注）
+SHOWER_H = 2000
+SHOWER_NOTE = "双人双吹风淋室嵌墙安装（匠芯图标注 1400 × 2000），两头门、互锁由厂家随机配；洞口 宽1400×高2000（甲方 12-16 定），风淋室整机高度须在 2000 以内，超出时洞口加高；洞口以上封到顶（吊顶底；不吊顶的到梁底 / 楼板底）"
+
+
+def _showers(key):
+    """这层的风淋室外框（局部坐标）：floors_upper 的 entries（"风淋", rect, side）。"""
+    try:
+        import floors_upper as FU
+    except ImportError:
+        return []
+    fl = FU.FLOORS.get(key) or {}
+    out = []
+    for e in fl.get("entries", []):                         # 同一台风淋室 entries 里可能记了两次（28栋2F），按外框去重
+        if e[0] == "风淋" and not any(all(abs(a - b) < 0.05 for a, b in zip(e[1], o)) for o in out):
+            out.append(list(e[1]))
+    return out
+
+
+# 12-16 用户新建墙体图截图（26栋1F 北隔墙西头）「这里不是有货淋门吗？」：货淋室是设备（不锈钢小间，两头快速卷帘门互锁，厂家配），
+# 墙体图只画墙和门窗，它被筛掉了，北隔墙上那个洞口没有编号、尺寸。现在按隔墙上留的洞口（PART26 在货淋室端头断开的那一截）列「货淋室洞口」HLS：
+# 西北角货淋室 宽2550×高3000（底 H±0.000）、连廊输送线货淋门 宽1000×高1200（架高，底 H+2.150）。
+CARGO_NOTE = {"货淋门": "货淋室嵌墙安装（不锈钢小间，两头快速卷帘门 2400×2500 互锁，厂家配）；隔墙按货淋室外形留洞，洞口以上封到顶（吊顶底；不吊顶的到梁底 / 楼板底）；货淋室按厂家图定位",
+              "输送线货淋门": "输送线货淋门架高嵌墙安装（洞底 H+2.150，底下走人），两头快速卷帘和输送线联动，厂家配；隔墙洞口上下封到顶 / 地面"}
+
+
+def _cargo26():
+    """26栋1F 隔墙上的货淋室洞口：CARGO26（kind 不是 person 的）× PART26 在端头断开的那截墙 → [dict(seg, w, h mm, sill m, name)]，局部坐标。"""
+    M, _F = _mods()
+    W = M._wms()
+    oy = 30.0
+    parts = [p for p in (W.get("PART26") or []) if p.get("h", 0) > 0]
+    out = []
+    for c in W.get("CARGO26") or []:
+        if c.get("kind") == "person" or c.get("axis") != "y":
+            continue
+        x0, y0, x1, y1 = c["rect"][0], c["rect"][1] + oy, c["rect"][2], c["rect"][3] + oy
+        for ye in (y1, y0):
+            here = [p for p in parts if abs(p["rect"][1] + oy - ye) < 0.1 and p["rect"][0] < x1 - 0.05 and p["rect"][2] > x0 + 0.05]
+            up = [p for p in here if p.get("z0", 0) > 0.5]
+            if not up:
+                continue
+            u = up[0]
+            lo = [p for p in here if not p.get("z0") and abs(p["rect"][0] - u["rect"][0]) < 0.05 and abs(p["rect"][2] - u["rect"][2]) < 0.05]
+            sill = round(lo[0]["h"], 3) if lo else 0.0
+            a, b = u["rect"][0], u["rect"][2]
+            out.append(dict(seg=[a, ye, b, ye], w=int(round((b - a) * 1000 / 50.0) * 50), h=int(round((u["z0"] - sill) * 1000 / 50.0) * 50),
+                            sill=sill, name=c["name"]))
+            break
+    return out
+
+
 def code_of(kind, w, h, fire, ext):
     ww = int(round(w / 100.0))
     hh = "%02d" % int(round(h / 100.0)) if h else ""
+    if kind == "货淋室":
+        return "HLS%02d%s" % (ww, hh)
+    if kind == "风淋室":
+        return "FLS%02d%s" % (ww, hh)
     if kind == "门洞":
         return "DK%02d%s" % (ww, hh)
     if kind == "卷帘门":
@@ -70,6 +137,33 @@ def _floor(key):
     f26 = (W.get("FIRE26") or {}) if key == "26栋1F" else {}
     out, seen = [], []
     doors = [dict(d) for d in fd["doors"]]
+    # 12-16 风淋室：两头的门不按门列，换成一樘「风淋室洞口」放在贴着墙的那头（两头都没墙就放南头）
+    shower_items = []
+    wl = fd.get("walls") or []
+    for q in _showers(key):
+        ends = {}
+        for d in doors:
+            s_ = d["seg"]
+            if abs(s_[1] - s_[3]) < 0.02 and q[0] - 0.05 <= min(s_[0], s_[2]) and max(s_[0], s_[2]) <= q[2] + 0.05:
+                for yy in (q[1], q[3]):
+                    if abs(s_[1] - yy) < 0.15:
+                        ends[yy] = d
+        if not ends:
+            continue
+        def walled(yy):
+            n = 0
+            for w in wl:
+                (ax, ay), (bx, by) = w["seg"]
+                if abs(ay - by) < 0.02 and abs(ay - yy) < 0.2 and any(abs(x - e) < 0.2 for x in (ax, bx) for e in (q[0], q[2])):
+                    n += 1
+            return n
+        y_end = max(ends, key=lambda yy: (walled(yy), -yy))
+        for d in ends.values():
+            d["_shower"] = True
+        shower_items.append(dict(key=key, seg=[q[0], y_end, q[2], y_end], mid=((q[0] + q[2]) / 2, y_end), kind="风淋室",
+                                 w=int(round((q[2] - q[0]) * 1000 / 50.0) * 50), h=SHOWER_H, fire="", room="风淋室", note=SHOWER_NOTE,
+                                 ext=False, evac=False, link=False, name="风淋室", away=None, lab_out=False))
+    doors = [d for d in doors if not d.get("_shower")]
     for c in stair_cores:                                  # 楼梯间进楼层的门（1F 的核心筒门不在 fd 里）
         q = c["rects"][0]
         for d in c["doors"]:
@@ -87,7 +181,8 @@ def _floor(key):
         if w < 0.5:
             continue
         t = str(d.get("type") or "")
-        if t == "电梯门":                                   # 货梯门是现有电梯自带的，不进门窗表
+        if t == "电梯门":                                   # 货梯门是现有电梯自带的，不进门窗表（12-16 记下宽度，给底图「原门洞」标注配宽）
+            _CACHE.setdefault("lift", {}).setdefault(key, []).append(dict(mid=m, w=int(round(w * 1000 / 50.0) * 50)))
             continue
         w = round(w * 1000 / 50.0) * 50
         kind = ("门洞" if ("洞" in t or "敞开" in t) else "卷帘门" if "卷" in t else "快速卷帘门" if "快速" in t else "推拉门" if "推拉" in t
@@ -101,6 +196,8 @@ def _floor(key):
         leaf = kind in ("双扇平开门", "单扇平开门")
         evac = leaf and (at_stair or "疏散" in t or "疏散" in room or not room)
         note = "常闭，带闭门器、顺序器（双扇），向疏散方向开启" if fire else ("疏散门向疏散方向开启" if "疏散" in room or not room else "")
+        if kind in ("卷帘门", "快速卷帘门") and key == "28栋1F":
+            note = WH_ROLL_NOTE
         if not fire and evac and not note:
             note = "疏散门向疏散方向开启"
         away = d.get("away")
@@ -109,11 +206,19 @@ def _floor(key):
             if c:
                 q = c["rects"][0]
                 away = ((q[0] + q[2]) / 2, (q[1] + q[3]) / 2)
-        h = DOOR_H if kind not in ("卷帘门", "快速卷帘门") else None
+        h = DOOR_H if kind not in ("卷帘门", "快速卷帘门") else (int(round(d["h"] * 1000)) if d.get("h") else WH_ROLL_H if key == "28栋1F" else None)   # 12-16 卷帘有图注高度的照用；仓库的 4000
         if key == "26栋1F" and room == f26.get("name") and f26.get("doorH") and abs(w - round(f26.get("doorW", 0) * 1000)) <= 50:
             h = int(round(f26["doorH"] * 1000))            # 原材料仓北墙的甲级防火门：布局数据 FIRE26.doorH（2.5 m）。此前门窗表按 2100
         out.append(dict(key=key, seg=list(s), mid=m, kind=kind, w=w, h=h, fire=fire,
-                        room=room, note=note, ext=False, evac=evac, link=False, name=room, away=away, lab_out=bool(d.get("lab_out"))))
+                        room=room, note=note, ext=False, evac=evac, link=False, name=room, away=away, lab_out=bool(d.get("lab_out")),
+                        out=bool(d.get("out"))))   # 12-16 往房间外开（供料间北门）
+    _CACHE.setdefault("wins", {})[key] = list(fd.get("wins", []))
+    out += shower_items
+    if key == "26栋1F":
+        for c in _cargo26():
+            s_ = c["seg"]
+            out.append(dict(key=key, seg=list(s_), mid=((s_[0] + s_[2]) / 2, s_[1]), kind="货淋室", w=c["w"], h=c["h"], sill=c["sill"], fire="", room=c["name"],
+                            note=CARGO_NOTE.get(c["name"], CARGO_NOTE["货淋门"]), ext=False, evac=False, link=False, name=c["name"], away=None, lab_out=False))
     # 外墙新开的平开门（布局数据 XDOOR26 / XDOOR28；fd["xdoors"] 和它同序）
     xsrc = W.get("XDOOR26" if key == "26栋1F" else "XDOOR28" if key == "28栋1F" else "") or []
     for xd, src in zip(fd.get("xdoors", []), xsrc):
@@ -168,13 +273,74 @@ def all_items():
             gs = sig[it["base"]]
             g = (it["kind"], it["w"], it["h"], it["fire"], it["ext"], it["link"])
             it["code"] = it["base"] + ("abcdefgh"[gs.index(g)] if len(gs) > 1 else "")
-            it["size"] = "%d×%s" % (it["w"], it["h"] or "现场定")
+            it["size"] = "%d×%d" % (it["w"], it["h"])
     _CACHE["all"] = items
     return items
 
 
 def floor_items(key):
     return all_items()[key]
+
+
+# ---------------------------------------------------------------- 12-16 窗
+def _r50(v):
+    return int(round(v * 1000 / 50.0) * 50)
+
+
+def win_code(kind, fire, w, h):
+    pfx = ("FC" + fire[:1]) if fire else ("BL" if kind == "玻璃隔断" else "C")
+    return "%s%02d%s" % (pfx, int(round(w / 100.0)), "%02d" % int(round(h / 100.0)) if h else "")
+
+
+def all_wins():
+    """六层的窗：{楼层: [dict(key, seg, mid, kind, fire, w, h, sill, top, where, note, code, size, elev)]}，w / h mm（h = 窗顶 − 窗台，没有依据的 None）。"""
+    if "allw" in _CACHE:
+        return _CACHE["allw"]
+    all_items()
+    out = OrderedDict()
+    sig = defaultdict(list)
+    for k in ORDER:
+        lst = []
+        for w in _CACHE["wins"].get(k, []):
+            s = w["seg"]
+            L = math.hypot(s[2] - s[0], s[3] - s[1])
+            if L < 0.3:
+                continue
+            h = _r50(w["top"] - w["sill"]) if w.get("sill") is not None and w.get("top") is not None else None
+            it = dict(key=k, seg=list(s), mid=((s[0] + s[2]) / 2, (s[1] + s[3]) / 2), kind=w["kind"], fire=w.get("fire") or "", w=_r50(L), h=h,
+                      sill=w.get("sill"), top=w.get("top"), where=w.get("where") or "", note=w.get("note") or "")
+            it["base"] = win_code(it["kind"], it["fire"], it["w"], it["h"])
+            g = (it["kind"], it["w"], it["h"], it["sill"], it["top"], it["fire"])
+            if g not in sig[it["base"]]:
+                sig[it["base"]].append(g)
+            lst.append(it)
+        out[k] = lst
+    import make_cad_dxf as M
+    for k in ORDER:
+        for it in out[k]:
+            gs = sig[it["base"]]
+            g = (it["kind"], it["w"], it["h"], it["sill"], it["top"], it["fire"])
+            it["code"] = it["base"] + ("abcdefgh"[gs.index(g)] if len(gs) > 1 else "")
+            it["size"] = "%d×%d" % (it["w"], it["h"])
+            it["elev"] = ("底%s 顶%s" % (M.elev_s(it["sill"]), M.elev_s(it["top"]))) if it["kind"] == "玻璃隔断" else M.win_elev(it["sill"], it["top"])
+    _CACHE["allw"] = out
+    return out
+
+
+def find_win(key, seg, tol=0.3):
+    m = ((seg[0] + seg[2]) / 2, (seg[1] + seg[3]) / 2)
+    best = None
+    for it in all_wins().get(key, []):
+        d = math.dist(m, it["mid"])
+        if d < tol and (best is None or d < best[0]):
+            best = (d, it)
+    return best[1] if best else None
+
+
+def door_elev_cell(it):
+    import make_cad_dxf as M
+    sill = it.get("sill") or 0.0
+    return "底 %s，顶 %s" % (M.elev_s(sill), M.elev_s(sill + it["h"] / 1000.0))
 
 
 def find(key, seg, tol=0.3):
@@ -191,11 +357,15 @@ def find(key, seg, tol=0.3):
 def kind_name(it):
     if it["link"]:
         return "外墙门洞（连廊输送线）"
+    if it["kind"] == "风淋室":
+        return "风淋室洞口（设备嵌墙）"
+    if it["kind"] == "货淋室":
+        return "货淋室洞口（设备嵌墙）" if not it.get("sill") else "输送线货淋门洞口（架高）"
     return ("外墙新开" if it["ext"] else "") + it["kind"]
 
 
 def schedule_rows():
-    """门窗表的行：[编号, 类型, 洞口宽×高, 防火等级, 数量, 所在楼层 × 樘数, 备注]"""
+    """门窗表的行：[编号, 类型, 洞口宽×高, 标高, 防火等级, 数量, 所在楼层 × 樘数, 备注]（12-16 加标高一栏、窗排在门后面）"""
     rows = OrderedDict()
     for k, lst in all_items().items():
         for it in lst:
@@ -213,9 +383,24 @@ def schedule_rows():
             note = ns[0][0]
         else:                                              # 同号的门备注不一样（有的是疏散门、有的不是）：写明各几樘
             note = "；".join("其中 %d 樘：%s" % (c, t) for t, c in ns)
-        out.append([code, kind_name(it), it["size"], it["fire"] or "—", str(r["n"]), at, note])
+        out.append([code, kind_name(it), it["size"], door_elev_cell(it), it["fire"] or "—", str(r["n"]), at, note])
     out.sort(key=lambda x: ({"FM甲": 0, "FM乙": 1}.get(x[0][:3], 2), x[0]))
-    return out
+    wrows = OrderedDict()
+    for k, lst in all_wins().items():
+        for it in lst:
+            r = wrows.setdefault(it["code"], dict(it=it, n=0, at=defaultdict(int), notes=OrderedDict()))
+            r["n"] += 1
+            r["at"][k] += 1
+            if it["note"]:
+                r["notes"][it["note"]] = 1
+    wout = []
+    for code, r in wrows.items():
+        it = r["it"]
+        kind = ("固定式%s防火窗" % (it["fire"] or "乙级") if it["kind"] == "防火窗" else "%s防火观察窗" % (it["fire"] or "乙级") if it["kind"] == "防火观察窗" else it["kind"])
+        wout.append([code, kind, it["size"], it["elev"].replace(" 窗顶", "，窗顶").replace(" 顶", "，顶"), (it["fire"] or "—"), str(r["n"]),
+                     "、".join("%s×%d" % (k, n) for k, n in r["at"].items()), "；".join(r["notes"])])
+    wout.sort(key=lambda x: ({"FC": 0, "C": 1, "BL": 2}.get(x[0][:2] if x[0][:2] in ("FC", "BL") else x[0][:1], 3), x[0]))
+    return out + wout
 
 
 if __name__ == "__main__":
@@ -225,5 +410,6 @@ if __name__ == "__main__":
     os.environ.setdefault("RT_CD", "1")
     for row in schedule_rows():
         print("  ".join(row))
+    print("窗", {k: len(v) for k, v in all_wins().items()})
     n = sum(len(v) for v in all_items().values())
     print("共 %d 樘" % n, {k: len(v) for k, v in all_items().items()})

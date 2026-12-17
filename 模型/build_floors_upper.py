@@ -171,6 +171,8 @@ def build_materials():
     S["fence"] = mat("围网_玻璃隔断", (0.74, 0.84, 0.9), 0.1, alpha=0.28)
     S["glass_door"] = mat("玻璃门", (0.55, 0.8, 0.9), 0.05, alpha=0.42)     # 比固定玻璃深一点，看得出是门扇（11-10）
     S["door"] = mat("实体门_木", (0.66, 0.5, 0.36), 0.55)
+    for d_ in "东南西北":                                # 12-16 定了开向的门（DOOR_SWING_FIXED）：材质名带「开向X」，厂区三维页照它开，不自己挑
+        S["door_" + d_] = mat("实体门_木_开向" + d_, (0.66, 0.5, 0.36), 0.55)
     S["slide_door"] = mat("推拉门扇", (0.55, 0.8, 0.9), 0.05, alpha=0.42)   # 12-03 推拉门：名字不带「实体门 / 玻璃门」，厂区三维页不会把它当平开门转开
     S["handle"] = mat("门拉手", (0.82, 0.83, 0.84), 0.25, 0.9)
     S["frame"] = mat("窗框", (0.55, 0.58, 0.62), 0.3, 0.7)
@@ -725,6 +727,29 @@ OPEN_H = 2.35                       # 没门扇的门洞高：匠芯图注「门
 SHOWER_TOP = 2.35                   # 风淋室顶面（entries_model：侧板 2.2 m、顶板 2.2–2.35）
 
 
+def door_swing_fixed(key):
+    """12-16 用户「小的房间应该要往外面开门吧，不然太挤了」：老化房角上两间小房（floors_upper.XFMR28 / XFMR26，带电池半成品间、老化房变压房）
+    的门固定往外开（开向老化房），门扇不进小房间。返回 [(门段, 开向 东 / 南 / 西 / 北)]，开向 = 门扇开好后在墙的哪一边，按门在小房的哪道墙上定。
+    别的门还由厂区三维页按门后空间自己挑开向（示意）。"""
+    src = (FLOORS.get(key) or {}).get("mirror_of") or key   # 12-16 晚 26栋3F 套用 28栋2F（floors_upper._mirror26_3f）：两间小房和门从 28栋2F 映射过来
+    cfg = globals().get({"28栋2F": "XFMR28", "26栋3F": "XFMR26"}.get(src, ""))
+    if not cfg:
+        return []
+    x0, y0, x1, y1 = cfg["rect"]
+    ds = [cfg["door_bat"], cfg["door_xf"]]
+    if src != key:                                       # 同 _mirror26_3f：墙按柱网映射（mir26），门只平移中心、宽度不变
+        (x0, y0), (x1, y1) = mir26(x0, y0), mir26(x1, y1)
+        def md(s):
+            (cx, cy), hx, hy = mir26((s[0] + s[2]) / 2, (s[1] + s[3]) / 2), (s[2] - s[0]) / 2, (s[3] - s[1]) / 2
+            return [cx - hx, cy - hy, cx + hx, cy + hy]
+        ds = [md(d) for d in ds]
+    out = []
+    for d in ds:
+        h, at, a, b = door_line(d)
+        out.append(((h, at, a, b), ("南" if abs(at - y0) <= abs(at - y1) else "北") if h else ("西" if abs(at - x0) <= abs(at - x1) else "东")))
+    return out
+
+
 def door_leaves(mb, fl):
     """门扇（11-10）：玻璃隔断的房间配玻璃门，有隐私需要的房间（private）配实体门；别的房间还是只留门洞。
     门画成关着的：门框（两边立梃 + 门楣）、门扇、拉手，门楣以上接玻璃亮子或实墙；洞口宽 ≥ 1.5 m 做双开。
@@ -733,6 +758,7 @@ def door_leaves(mb, fl):
         showers = [e[1] for e in fl.get("entries", []) if e[0] == "风淋"]
         hwalls = [w for w in (cad_walls(fl) or []) if w[0]]
         done_fill = set()
+        swings = door_swing_fixed(CUR.get("key", ""))      # 12-16 定了开向的门（老化房角上两间小房，往外开）
         for dr in cad_doors(fl):
             h, at, a, b = door_line(dr["seg"])
 
@@ -790,9 +816,10 @@ def door_leaves(mb, fl):
                 continue
             n = 2 if ("双" in typ or b - a >= 1.5) else 1
             w = (b - a - 0.1) / n
+            sw = next((s for (h2, at2, a2, b2), s in swings if h2 == h and max(abs(at2 - at), abs(a2 - a), abs(b2 - b)) < 0.02), "")
             for k in range(n):
                 s0 = a + 0.05 + k * w
-                box(s0 + 0.01, s0 + w - 0.01, 0.02, DOOR_H - 0.01, "door", 0.045)
+                box(s0 + 0.01, s0 + w - 0.01, 0.02, DOOR_H - 0.01, "door_" + sw if sw else "door", 0.045)
                 hx = (s0 + w - 0.14) if k == 0 else (s0 + 0.14)
                 for off in (-0.05, 0.05):
                     box(hx - 0.015, hx + 0.015, 0.8, 1.5, "handle", 0.03, off)
@@ -2065,6 +2092,32 @@ def equip_model(mb, fl, mbp=None):
             mb.pbox(q[0] + 0.1, q[1] + 0.1, q[2] - 0.1, q[3] - 0.1, h, h + top, c1)
 
 
+CAD_EQUIP_3D = ("降压变压器 380/110V", "110V 配电箱", "半成品充电架")
+
+
+def cad_equip_model(mb, fl):
+    """12-16 老化房变压房 / 带电池半成品间的设备（28栋2F、26栋3F 两层，floors_upper._xfmr_edit 加在读图数据 equip 里，进的是 equip_cad，
+    equip_model 不画）：只认 CAD_EQUIP_3D 这几种名字，示意尺寸，平面位置照 rect；不分层，哪层 equip_cad 里有就画。"""
+    for e in fl.get("equip_cad", []):
+        nm, q = (e.get("name"), e.get("rect")) if isinstance(e, dict) else (None, None)
+        if nm not in CAD_EQUIP_3D or not q:
+            continue
+        x0, y0, x1, y1 = q
+        if nm == "半成品充电架":                         # 四层搁板 + 立柱（同老化架），搁板上一排充电中的半成品
+            for px, py in ((x0, y0), (x1 - 0.05, y0), (x0, y1 - 0.05), (x1 - 0.05, y1 - 0.05)):
+                mb.pbox(px, py, px + 0.05, py + 0.05, 0, 1.8, "m_dark")
+            for z in (0.15, 0.6, 1.05, 1.5):
+                mb.pbox(x0, y0, x1, y1, z, z + 0.03, "m_grey")
+                mb.pbox(x0 + 0.1, y0 + 0.1, x1 - 0.1, y1 - 0.1, z + 0.03, z + 0.18, "m_white")
+        elif nm == "110V 配电箱":                        # 挂墙箱：底边离地 0.8 m，高 1.0 m
+            mb.pbox(x0, y0, x1, y1, 0.8, 1.8, "m_grey")
+            mb.pbox(x1 - 0.01, y0 + 0.03, x1 + 0.005, y1 - 0.03, 0.83, 1.77, "m_dark")
+        else:                                             # 降压变压器：底座 + 柜体 + 顶盖
+            mb.pbox(x0, y0, x1, y1, 0, 0.1, "m_dark")
+            mb.pbox(x0 + 0.03, y0 + 0.03, x1 - 0.03, y1 - 0.03, 0.1, 1.4, "m_grey")
+            mb.pbox(x0, y0, x1, y1, 1.4, 1.45, "m_dark")
+
+
 def dev_labels(Ct, fl):
     """11-23 车间设备清单里的设备：顶面写短名（中英各一份，网页按语言显示）。"""
     for nm, q in fl.get("equip", []):
@@ -2295,6 +2348,7 @@ def build_floor(key):
     lines_model(mb, fl, Ct)
     mbp = MB()
     equip_model(mb, fl, mbp)
+    cad_equip_model(mb, fl)                             # 12-16 28栋2F、26栋3F 变压器、配电箱、充电架（在 equip_cad 里）
     dev_labels(Ct, fl)
     zones_model(mb, fl, Ct)
     mb.build(key + "_产线设备", C)

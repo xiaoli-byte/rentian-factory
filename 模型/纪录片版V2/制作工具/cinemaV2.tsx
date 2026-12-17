@@ -222,3 +222,4 @@ export function cinemaV2(scene:THREE.Scene,renderer:THREE.WebGLRenderer,sun:THRE
   }
   return {view,draw}
 }
+

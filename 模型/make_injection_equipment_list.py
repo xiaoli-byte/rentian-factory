@@ -2,7 +2,7 @@
 """26栋1F 注塑车间设备清单（含尺寸）（2026-12-03 用户「给我现在的注塑的设备清单」「包含尺寸信息」）。
 数从哪来（不写死）：模型/_wms_layout_data.py（layout.ts 导出）——注塑机逐台（cells：品牌、吨位、现有 / 新增、机身长宽高）、
 预留机位（ZONES26 reserve）、行车 / 移动龙门架（CRANE26）、模仓模具架和保养台柜（ROOMS26 racks / benches）、中央供料（RAW26）、
-原料暂存间（FIRE26）、AMR（ROBOT_SPEC、AMR_COUNT）、连廊输送线（LINK_CONV）、货淋门 / 风淋室（CARGO26）、洁净吊顶末端（CEIL26）。
+原料暂存间（FIRE26）、AMR（ROBOT_SPEC、AMR_COUNT）、连廊输送线（LINK_CONV）、货淋门 / 风淋室（CARGO26）、洁净区送回风末端（CEIL26；12-16 起洁净区不吊顶）。
 注塑机型号按吨位推断（记忆 rentian-imm-official-specs，官方规格书），要对铭牌；其余尺寸是布局里画的（估），按厂家定。
 出：布局规划/稔田26栋1F注塑车间设备清单_<日期>.xlsx（RT_OUT 可改路径，试跑用）
 用法：python -X utf8 模型/make_injection_equipment_list.py
@@ -20,7 +20,7 @@ ROOT = os.path.dirname(HERE)
 TODAY = datetime.date.today()
 OUT = os.environ.get("RT_OUT") or os.path.join(ROOT, "布局规划", "稔田26栋1F注塑车间设备清单_%s.xlsx" % TODAY.strftime("%Y%m%d"))
 
-src = open(os.path.join(HERE, "_wms_layout_data.py"), encoding="utf-8").read()
+src = open(os.environ.get("RT_WMS_DATA") or os.path.join(HERE, "_wms_layout_data.py"), encoding="utf-8").read()   # RT_WMS_DATA：试跑时指到另一份布局数据
 i = src.index("r'''") + 4
 W = json.loads(src[i:src.index("'''", i)])
 oy = W["B26"]["oy"]
@@ -191,7 +191,9 @@ for c in air:
         "门 %d × %d；旁边设旁通门" % (mm(o[1] - o[0]), mm(o[2])))
 if ceil:
     row("洁净", "高效送风口 / 低位回风口", "—", "%d / %d" % (len(ceil["hepa"]), len(ceil["grilles"])), "个", "新增", None, None, None,
-        "洁净区吊顶 / 墙脚", "%s，洁净区约 %d ㎡、吊顶 %.2f m；数量、规格待暖通计算" % (ceil["cls"], ceil["area"], ceil["h"]))
+        "洁净区梁窝里（明装）/ 墙脚" if ceil.get("none") else "洁净区吊顶 / 墙脚",
+        ("%s，洁净区约 %d ㎡、不吊顶（甲方 12-16 定），送风口出风面不低于 %.2f m；数量、规格待暖通计算" % (ceil["cls"], ceil["area"], ceil["low"]) if ceil.get("none")
+         else "%s，洁净区约 %d ㎡、吊顶 %.2f m；数量、规格待暖通计算" % (ceil["cls"], ceil["area"], ceil["h"])))
 
 # ---------------------------------------------------------------- 写表
 wb = Workbook()

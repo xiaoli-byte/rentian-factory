@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(ROOT, "模型"))
 import floors_upper as FU  # noqa: E402
 
 NS = {"json": json}
-exec(open(os.path.join(ROOT, "模型", "_wms_layout_data.py"), encoding="utf-8").read(), NS)
+exec(open(os.environ.get("RT_WMS_DATA") or os.path.join(ROOT, "模型", "_wms_layout_data.py"), encoding="utf-8").read(), NS)   # RT_WMS_DATA：试跑时指到另一份布局数据
 WMS = NS["WMS"]
 OUT = os.path.join(ROOT, "网页", "campus-src", "campus_data.json")
 

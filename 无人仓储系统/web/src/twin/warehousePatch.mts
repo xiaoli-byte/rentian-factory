@@ -102,3 +102,4 @@ export function patchWarehouse(source:string, filename:string) {
   replace('wheel(x0 + 3.2, 0.55);','wheel(x0 + 3.2, 0.55); warehouseArt.truckHardware(g,L,W,cab,deck,box,boxH);');
   return finish();
 }
+

@@ -19,7 +19,7 @@ ROOT = Path(r'D:/稔田新办公楼')
 OUT = Path(os.environ.get('RT_DOORVM_OUT', r'C:/Users/admin/AppData/Local/Temp/claude/door_vm_out'))
 WEBJSON = ROOT / '网页' / 'campus-src' / 'door_vm.json'
 D = json.loads((ROOT / '网页' / 'campus-src' / 'campus_data.json').read_text('utf-8'))
-DATE = '2026-12-02'
+DATE = '2026-12-16'     # 12-16 晚 26栋3F 套用 28栋2F 后重出（此前 2026-12-02）
 
 # ============================================================== 模板（展示区的种类）
 # mm = 外形（墙上占的位置），trim = 画面成品尺寸，px = 屏幕分辨率
@@ -168,15 +168,24 @@ def floor_items(P, d, tpl_list, inside_n=True):
         out.append(dict(id=f"{d['id']}-{t}", tpl=t, k=TPL[t]['k'], rect=[round(v, 3) for v in r], door=d['id'], n=[nx, ny]))
     return out
 
-# ---------------------------------------------------------------- 1. 26栋3F 电梯厅：B1 无尘车间物料门、C1 包装车间2门
+# ---------------------------------------------------------------- 1. 26栋3F 电梯厅：B1 无尘车间物料门、C1 包装车间门
+# 12-16 晚 用户「现在26栋3楼要按照28栋2楼的布局完全一致」（floors_upper._mirror26_3f）：这组照 28栋2F 电梯厅那组，坐标按两栋柱网映射（FU.mir26）
+import floors_upper as FU
+OY28 = D['buildings']['28']['origin'][1]
+def m26(x, y28w):
+    """28栋 世界坐标 → 26栋 世界坐标（墙、房间按柱网映射）"""
+    lx, ly = FU.mir26(x, y28w - OY28)
+    return lx, round(ly + OY26, 3)
 fk = '26-3F'
+_xe, _yN = m26(20.69, OY28 + 45.16); _, _yS = m26(20.69, OY28 + 42.18); _xw, _ = m26(6.83, OY28 + 42.18)
 P_L26, B1, C1 = lobby('26-3F', fk, '', '',
-                      seg(0, 2.96, (18.19, 16.04), (0, -1), (-1, 0), zh='电梯厅东墙', en='E wall'),
-                      seg(2.96, 14.22, (18.19, 13.08), (-1, 0), (0, 1), zh='电梯厅南墙', en='S wall'),
-                      3.0, vdoor(fk, '电梯厅门'), vdoor(fk, '包装车间2门（电梯厅）'), 'pack2', 'B1', 'C1')
-G(key='26-3F-L', fk=fk, zh='26栋3F 电梯厅：B1 无尘车间物料门 + C1 包装车间2门', en='Bldg 26 3F lift lobby: B1 cleanroom material door + C1 Packaging 2 door',
-  ws={'B1': 'clean', 'C1': 'pack2'}, panels=[P_L26], floor=floor_items(P_L26, B1, ['F0', 'F2', 'X1']) + floor_items(P_L26, C1, ['F0', 'X1']),
-  bbox=[6.3, 11.6, 19.6, 16.9], view='从电梯厅看 · View from the lift lobby')
+                      seg(0, round(_yN - _yS, 2), (_xe, _yN), (0, -1), (-1, 0), zh='电梯厅东墙', en='E wall'),
+                      seg(round(_yN - _yS, 2), round(_yN - _yS + _xe - _xw, 2), (_xe, _yS), (-1, 0), (0, 1), zh='电梯厅南墙', en='S wall'),
+                      3.0, vdoor(fk, '塑料包胶类组装车间', near=m26(9.31, OY28 + 42.18)), vdoor(fk, '包装车间', near=m26(20.69, OY28 + 42.69)), 'pack', 'B1', 'C1')
+_b0, _b1 = m26(6.2, 70.7), m26(22.0, 77.6)
+G(key='26-3F-L', fk=fk, zh='26栋3F 电梯厅：B1 无尘车间物料门 + C1 包装车间门', en='Bldg 26 3F lift lobby: B1 cleanroom material door + C1 Packaging door',
+  ws={'B1': 'clean', 'C1': 'pack'}, panels=[P_L26], floor=floor_items(P_L26, B1, ['F0', 'F2', 'X1']) + floor_items(P_L26, C1, ['F0', 'X1']),
+  bbox=[_b0[0], _b0[1], _b1[0], _b1[1]], view='从电梯厅看 · View from the lift lobby')
 
 # ---------------------------------------------------------------- 2. 28栋2F 电梯厅：B2、C2
 fk = '28-2F'
@@ -212,17 +221,31 @@ def gowning(fk, code, x_left, y_front, booth_x, y_alcove, x_alc_end, lockers_fro
     return P, d, fl
 
 fk = '26-3F'
-P_A1, A1, flA1 = gowning(fk, 'A1', 9.01, -26.06, (9.24, 10.64), -24.26, 13.36, 12.86, vdoor(fk, '风淋室门（南）'), vdoor(fk, '风淋室门（北）'))
-P_A1['segs'][1]['p0'] = (9.24, -26.21)                  # 风淋室正面凸出 0.15
-# 南楼梯门：洁净区 → 楼梯的逃生门（只出不进），楼梯一侧门扇贴紧急出口贴
-sd = vdoor(fk, '南楼梯门')
-P_A1e = dict(key='26-3F-Ae', fk=fk, title='南楼梯门（楼梯一侧）', title_en='South stair door (stair side)',
-             segs=[seg(0, 2.2, (6.79, -26.06), (1, 0), (0, -1), zh='楼梯间北墙', en='Stair N wall')], ceil=3.0, ceil_zh='', doors=[], items=[], notes=[])
-dE = door(P_A1e, 'A1e', sd, UPPER_DOOR_H, '逃生门（只出不进）', 'Escape door (exit only)')
-item(P_A1e, 'A1e-P6', 'P6', dE['u0'] + 0.165 - 0.21 + 0.21, 1.50 - 0.297 / 2, '紧急出口 / 禁止由此进入洁净区', 'Emergency exit / no entry to cleanroom', 'A1e')
-P_A1e['items'][-1]['u0'] = round(dE['u0'] + (dE['u1'] - dE['u0']) / 4 - 0.21, 3); P_A1e['items'][-1]['u1'] = round(P_A1e['items'][-1]['u0'] + 0.42, 3)
-G(key='26-3F-A', fk=fk, zh='26栋3F 更衣 / 风淋：A1 无尘车间人员入口', en='Bldg 26 3F gowning / air shower: A1 cleanroom staff entry',
-  ws={'A1': 'clean', 'A1e': 'clean'}, panels=[P_A1, P_A1e], floor=flA1, bbox=[6.4, -30.1, 14.2, -22.4], view='从更衣区往北看 · View north inside the gowning room')
+# 12-16 晚 26栋3F 布局同 28栋2F：更衣区北面照 28栋2F（西墙 = 刷胶房东墙、北墙疏散门、风淋室正面凸出、东边凹口）；
+# 墙按柱网映射，风淋室（设备）尺寸不变、中心映射；原来单独一块的「南楼梯门（楼梯一侧）」不再有（南楼梯门挪到楼梯间东墙、通更衣区，门不在这面墙上）
+_cx, _cy = m26(11.91, OY28 + 4.75)                        # 风淋室中心（28栋 lx 11.21–12.61、ly 3.75–5.75）
+xW, yW0, yN, xE = m26(9.16, OY28 + 4.13)[0], m26(9.16, OY28 + 4.13)[1], m26(9.16, OY28 + 5.65)[1], m26(13.33, OY28)[0]
+xB0, xB1, yF = round(_cx - 0.70, 3), round(_cx + 0.70, 3), round(_cy - 1.0, 3)
+uN = yN - yW0
+P_A1 = dict(key=f'{fk}-A', fk=fk, title='更衣区西墙 + 北面（风淋室入口、疏散门）', title_en='Gowning room, west wall + north face (air-shower entry, emergency exit)',
+            segs=[seg(0, uN, (xW, yW0), (0, 1), (1, 0), zh='西墙（刷胶房东墙）', en='W wall'),
+                  seg(uN, uN + xB0 - xW, (xW, yN), (1, 0), (0, -1), zh='北墙（疏散门）', en='N wall (emergency exit)', recess=round(yN - yF, 2)),
+                  seg(uN + xB0 - xW, uN + xB1 - xW, (xB0, yF), (1, 0), (0, -1), zh='风淋室正面', en='Air-shower front', booth=BOOTH_H),
+                  seg(uN + xB1 - xW, uN + xE - xW, (xB1, yN), (1, 0), (0, -1), zh='凹进的墙', en='Recessed wall', recess=round(yN - yF, 2))],
+            ceil=3.0, ceil_zh='吊顶 3.0 m', doors=[], items=[], notes=[])
+A1 = door(P_A1, 'A1', vdoor(fk, '更衣区', near=(xB0 + 0.39, yF)), 2.0, '风淋室门（进）', 'Air-shower door (in)', kind='booth')
+A1e = door(P_A1, 'A1e', vdoor(fk, '更衣区', near=(m26(9.31, OY28 + 5.65)[0], yN)), UPPER_DOOR_H, '疏散门（只出不进）', 'Emergency exit (exit only)')
+gB = P_A1['segs'][2]
+item(P_A1, 'A1-S1', 'S1-4', (gB['u0'] + gB['u1']) / 2 - TPL['S1-4']['mm'][0] / 2000, BOOTH_H + 0.10, '洁净区人员入口 + 生产状态', 'CLEANROOM STAFF ENTRY + status', 'A1')
+item(P_A1, 'A1-P5', 'P5', (gB['u0'] + A1['u0']) / 2 - 0.10, 1.20, '风淋使用说明', 'Air-shower instructions', 'A1')
+item(P_A1, 'A1-S2', 'S2', 0.05, S2Z, '更衣要求、温湿度压差、当班人数', 'Gowning rules, T · RH · ΔP, staff on shift', 'A1')
+item(P_A1, 'A1-P4', 'P4', 0.05 + 0.57 + 0.15, 1.45 - 0.891 / 2, '更衣流程（受控文件）', 'Gowning procedure (controlled)', 'A1')
+item(P_A1, 'A1e-P6', 'P6', (A1e['u0'] + A1e['u1']) / 2 - 0.21, HDR, '紧急出口 / 禁止由此进入洁净区', 'Emergency exit / no entry to cleanroom', 'A1e')
+_ex = vdoor(fk, '塑料包胶类组装车间', near=(xB0 + 0.39, yF + 2.05))      # 风淋室北门（出口）
+flA1 = [dict(id='A1-F2', tpl='F2', k='F', rect=[round(min(_ex[0], _ex[2]) - 0.15, 3), round(yF + 2.0, 3), round(max(_ex[0], _ex[2]) + 0.15, 3), round(yF + 2.9, 3)], door='A1', n=[0, 1])]
+_b0, _b1 = m26(7.6, 29.7), m26(14.3, 37.6)
+G(key='26-3F-A', fk=fk, zh='26栋3F 更衣 / 风淋：A1 无尘车间人员入口 + A1e 疏散门', en='Bldg 26 3F gowning / air shower: A1 cleanroom staff entry + A1e emergency exit',
+  ws={'A1': 'clean', 'A1e': 'clean'}, panels=[P_A1], floor=flA1, bbox=[_b0[0], _b0[1], _b1[0], _b1[1]], view='从更衣区往北看 · View north inside the gowning room')
 
 fk = '28-2F'
 # 12-04（floors_upper._chg28_1204_edit）：更衣区北墙挪到 ly 5.65，风淋室（lx 11.21–12.61，12-03 按匠芯挪到东边）正面在 ly 3.75、往更衣区里凸 1.9 m；
@@ -289,18 +312,18 @@ G(key='26-1F-D', fk=fk, zh='26栋1F 注塑车间西面大门：D2 西北卷帘�
 
 DOOR_INFO = {   # 门 → 门类、楼层、中英文名
     'A1': ('A', '26栋3F', '无尘车间人员入口（更衣 / 风淋）', 'Cleanroom staff entry (gowning / air shower)'),
-    'A1e': ('A', '26栋3F', '无尘车间逃生门（楼梯侧）', 'Cleanroom escape door (stair side)'),
+    'A1e': ('A', '26栋3F', '无尘车间疏散门（更衣区侧）', 'Cleanroom emergency exit (gowning-room side)'),
     'A2': ('A', '28栋2F', '无尘车间人员入口（更衣 / 风淋）', 'Cleanroom staff entry (gowning / air shower)'),
     'A2e': ('A', '28栋2F', '无尘车间疏散门（更衣区侧）', 'Cleanroom emergency exit (gowning-room side)'),
     'B1': ('B', '26栋3F', '无尘车间物料门（电梯厅）', 'Cleanroom material door (lift lobby)'),
     'B2': ('B', '28栋2F', '无尘车间物料门（电梯厅）', 'Cleanroom material door (lift lobby)'),
-    'C1': ('C', '26栋3F', '包装车间2门（电梯厅）', 'Packaging 2 door (lift lobby)'),
+    'C1': ('C', '26栋3F', '包装车间门（电梯厅）', 'Packaging door (lift lobby)'),
     'C2': ('C', '28栋2F', '包装车间门（电梯厅）', 'Packaging door (lift lobby)'),
     'C3': ('C', '26栋2F', '车缝车间门（走廊）', 'Sewing workshop door (corridor)'),
     'D2': ('D', '26栋1F', '注塑车间西北卷帘门', 'Molding hall NW roller door'),
 }
 TYPES = [
-    ('A', '无尘车间人员入口', 'Cleanroom staff entry', 'A1 26栋3F · A2 28栋2F', '风淋上方条屏 4×2；43″ 竖屏', '更衣流程 A1；风淋说明贴；逃生门 / 疏散门紧急出口贴（26栋3F 楼梯门、28栋2F 疏散门门头）', '风淋出口粘尘垫'),
+    ('A', '无尘车间人员入口', 'Cleanroom staff entry', 'A1 26栋3F · A2 28栋2F', '风淋上方条屏 4×2；43″ 竖屏', '更衣流程 A1；风淋说明贴；疏散门紧急出口贴（26栋3F、28栋2F 更衣区疏散门门头）', '风淋出口粘尘垫'),
     ('B', '无尘车间物料门', 'Cleanroom material door', 'B1 26栋3F · B2 28栋2F', '门头条屏 6×2；43″ 竖屏', '进入须知 A2；区域责任卡 A4', '红色禁放框 + 地贴；车间侧粘尘垫；防撞护角'),
     ('C', '一般车间门', 'Workshop door', 'C1 26栋3F · C2 28栋2F · C3 26栋2F', '门头条屏 6×2；43″ 竖屏', '进入须知 A2；区域责任卡 A4', '红色禁放框 + 地贴；防撞护角'),
     ('D', '注塑车间外墙大门', 'Molding hall exterior door', 'D2 西北卷帘门', 'D2 户外条屏 9×2 + 室内条屏 9×2', '户外安全牌 600×800', '门洞内外黄黑带；防撞柱'),

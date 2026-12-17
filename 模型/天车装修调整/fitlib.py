@@ -10,7 +10,8 @@ W26 = r"D:\稔田新办公楼\参考资料\装修公司图纸_20261128\凯颜26�
 W28 = r"D:\稔田新办公楼\参考资料\装修公司图纸_20261128\凯颜28栋施工图1128.pdf"
 WX = r"D:\Program Files\xwechat_files\wxid_ew558i51yb5a22_15e4\msg\file\2026-11"
 A26, A28 = os.path.join(WX, "26栋凯颜空调布置图261124.pdf"), os.path.join(WX, "凯颜空调布置图261124.pdf")
-ROUTES = json.load(open(r"D:\稔田新办公楼\网页\campus-src\overhead_routes.json", encoding="utf-8"))["floors"]
+# 12-16 环境变量 RT_OH_ROUTES 可换成另一份路线（比选方案），默认现行路线
+ROUTES = json.load(open(os.environ.get("RT_OH_ROUTES") or r"D:\稔田新办公楼\网页\campus-src\overhead_routes.json", encoding="utf-8"))["floors"]
 JOBS = [("28-2F", "28栋2F", W28, 22, A28, 2), ("26-3F", "26栋3F", W26, 43, A26, 3), ("26-2F", "26栋2F", W26, 27, A26, 2)]
 DPI = 200
 Z = DPI / 72

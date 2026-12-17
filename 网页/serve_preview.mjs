@@ -15,7 +15,7 @@ const TYPES = {
   '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.wasm': 'application/wasm',
 };
 
-http.createServer((req, res) => {
+export const previewServer = http.createServer((req, res) => {
   try {
     let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (p.endsWith('/')) p += 'index.html';
@@ -28,4 +28,4 @@ http.createServer((req, res) => {
     });
     console.log(new Date().toISOString().slice(11, 19), req.method, p);
   } catch (e) { res.writeHead(500); res.end(String(e)); }
-}).listen(PORT, () => console.log(`本地预览：http://localhost:${PORT}/  （目录 ${ROOT}）`));
+}).listen(PORT, process.argv.includes("--local") ? "127.0.0.1" : undefined, () => console.log(`本地预览：http://localhost:${PORT}/  （目录 ${ROOT}）`));

@@ -31,7 +31,7 @@ sys.path.insert(0, HERE)
 KIND = os.environ.get("RT_FS_KIND", "")
 DATE = os.environ.get("RT_CAD_DATE") or __import__("datetime").date.today().isoformat()
 TAG = DATE.replace("-", "")
-OUTDIR = os.environ.get("RT_FS_OUT") or os.path.join(ROOT, "布局规划", "装修全套图")
+OUTDIR = os.environ.get("RT_FS_OUT") or os.path.join(ROOT, "模型", "_出图", "装修全套图")
 PFX = "装施"
 SETS = OrderedDict([   # 类别 → (图名, 起始图号, 专业)
     ("orig", ("原始平面图", 2, "装饰")),
@@ -42,6 +42,13 @@ SETS = OrderedDict([   # 类别 → (图名, 起始图号, 专业)
     ("ac", ("空调布置图", 32, "暖通（点位）")),
     ("power", ("设备用电负荷图", 38, "电气（负荷）")),
 ])
+# 别的脚本借本脚本的底图流程出自己的图种（如 make_power_system.py 的配电平面图）：子进程环境变量 RT_FS_EXT = json
+#   dict(kind, name, start, disc, pfx, keep=[保留的底图图层…], layers=[[名, 色, 线型, 线宽]…], module, func, out, legend, ref)
+# 只在带 RT_FS_KIND 的子进程里生效；本脚本自己出装施图时不设这个变量，行为不变。
+EXT = json.loads(os.environ.get("RT_FS_EXT") or "null")
+if EXT:
+    PFX = EXT["pfx"]
+    SETS[EXT["kind"]] = (EXT["name"], EXT["start"], EXT["disc"])
 OWNER = "深圳市开颜医疗器械有限公司"
 PROJECT = "稔田厂区（26栋、28栋）装修工程"
 ORDER = ["26栋1F", "26栋2F", "26栋3F", "28栋1F", "28栋2F", "28栋3F"]
@@ -75,25 +82,25 @@ def child():
     NAME, START, DISC = SETS[KIND]
     M.NO = {k: "%s-%02d" % (PFX, START + i) for i, k in enumerate(M.ORDER)}
     M.CD_LOG = None
-    OUT = os.path.join(OUTDIR, "稔田厂区%s_%s.dxf" % (NAME, TAG))
+    OUT = EXT["out"] if EXT else os.path.join(OUTDIR, "稔田厂区%s_%s.dxf" % (NAME, TAG))
     LOG = os.environ.get("RT_FS_LOG")
     W = M._wms()
-    WL = set(M.PLAN_WALL_LAYERS) | {"稔田-门", "稔田-快速门卷帘", "稔田-新开门洞", "稔田-围网隔断", "稔田-楼板开洞"}
+    WL = set(M.PLAN_WALL_LAYERS) | {"稔田-门", "稔田-快速门卷帘", "稔田-新开门洞", "稔田-围网隔断", "稔田-楼板开洞", M.ELEV_LAYER}   # 12-16 门窗标高
     FRAME = {"稔田-说明", "稔田-图框", "稔田-图框细线"}
     KEEP = {
         "orig": FRAME,
         "dim": FRAME | WL | {"稔田-产线台", "稔田-设备", "稔田-货架", "稔田-家具", "稔田-行车", "稔田-AMR路线", "稔田-管廊"},
         "floor": FRAME | WL | {"稔田-房间名称", "稔田-划线区", "稔田-洁净区"},
-        "ceil": FRAME | WL | {"稔田-洁净吊顶", "稔田-洁净区", "稔田-行车"},
+        "ceil": FRAME | WL | {"稔田-洁净送回风", "稔田-洁净区", "稔田-行车"},
         "light": FRAME | WL | {"稔田-产线台", "稔田-行车", "稔田-洁净区"},
-        "ac": FRAME | WL | {"稔田-产线台", "稔田-洁净吊顶", "稔田-洁净区"},
+        "ac": FRAME | WL | {"稔田-产线台", "稔田-洁净送回风", "稔田-洁净区"},
         "power": FRAME | WL | {"稔田-产线台", "稔田-设备", "稔田-货架"},
-    }[KIND]
+    }.get(KIND) or (FRAME | WL | set(EXT["keep"]))
     FS_LAYERS = [("装-填充", 8, "Continuous", 13), ("装-填充2", 82, "Continuous", 13), ("装-填充3", 6, "Continuous", 13), ("装-非设计", 8, "Continuous", 13),
                  ("装-分区线", 8, "DASHED", 18), ("装-标注", 7, "Continuous", 13), ("装-图例", 7, "Continuous", 18),
                  ("装-设备尺寸", 3, "Continuous", 13), ("装-灯具", 30, "Continuous", 18), ("装-灯具2", 40, "Continuous", 18),
                  ("装-空调", 5, "Continuous", 25), ("装-冷媒管", 150, "DASHED", 13), ("装-风口", 82, "Continuous", 18),
-                 ("装-冲突", 1, "Continuous", 35), ("装-用电", 1, "Continuous", 13)]
+                 ("装-冲突", 1, "Continuous", 35), ("装-用电", 1, "Continuous", 13)] + [tuple(x) for x in (EXT or {}).get("layers", [])]
     CEILING = json.load(open(os.path.join(HERE, "天车装修调整", "ceiling_items.json"), encoding="utf-8"))
     try:
         FIT_ADJ = json.load(open(os.path.join(ROOT, "网页", "campus-src", "fit_adjust.json"), encoding="utf-8"))
@@ -186,6 +193,8 @@ def child():
 
     def rname(nm):
         return nm or "车间及通道"
+
+    NOCEIL26 = bool((W.get("CEIL26") or {}).get("none"))   # 12-16 甲方「注塑车间不做吊顶了」：洁净区保留、不吊顶
 
     def clean_poly(key):
         if key != "26栋1F" or not W.get("CEIL26"):
@@ -424,16 +433,28 @@ def child():
                  "梁底高度见左下角表（装修公司实测）；吊顶内的风管、喷淋、线槽未表示。"]
         if not cz.is_empty:
             C = W["CEIL26"]
+            CZ = M.clean26(W)
+            z = (W.get("CRANE26") or {}).get("z", {})
+        if not cz.is_empty and CZ["none"]:
+            # 12-16 甲方「注塑车间不做吊顶了」（只取消吊顶，洁净区保留）：洁净区不填充（同其它不吊顶的区域），只留范围线和送风口
+            outline(sh, cz, "装-分区线")
+            label_in(sh, cz, ["洁净区 不吊顶", "楼板底 %d / 最低梁底 %d  约 %d ㎡" % (CZ["slab"], CZ["beam"], round(cz.area))], hmax=380)
+            area["洁净区不吊顶"] += cz.area
+            notes.append("洁净区（%s，约 %d ㎡）不吊顶（甲方 12-16 定）：洁净隔墙封到梁底 / 楼板底，顶部封严；楼板底、梁和明装管线的防尘处理做法待净化专业定。行车主梁顶 %d，最低梁底 %d，中间 %d mm："
+                         "行车跨内的灯、风口、喷头、探测器和管线最低点不低于 %d。高效送风口 %d 个（带高效箱，明装在梁窝里）、低位回风为示意，以洁净空调设计为准。"
+                         % (C["cls"], round(cz.area), round(z.get("gir1", 0) * 1000), CZ["beam"], CZ["beam"] - round(z.get("gir1", 0) * 1000), CZ["low"], len(C.get("hepa", []))))
+            rows.append((("line", "装-分区线"), "洁净区范围：不吊顶，楼板底 %d / 最低梁底 %d  约 %d ㎡（不填充）" % (CZ["slab"], CZ["beam"], round(cz.area))))
+            rows.append((("box", "稔田-洁净送回风", 3.0, 3.0), "高效送风口（明装在梁窝里，示意）"))
+        elif not cz.is_empty:
             hatch(sh, msp, cz.difference(final.buffer(0.02)), "装-填充2", "NET", 378, 82)
             outline(sh, cz, "装-分区线")
             label_in(sh, cz, ["洁净吊顶（彩钢板，示意）", "CH %d  约 %d ㎡" % (round(C["h"] * 1000), round(cz.area))], hmax=380)
             area["洁净吊顶 CH %d" % round(C["h"] * 1000)] += cz.area
-            z = (W.get("CRANE26") or {}).get("z", {})
             notes.append("洁净区吊顶底 %d（%s），吊顶上沿与最低梁底 %d 齐平；行车主梁顶 %d，到吊顶底只有 %d mm，灯和风口要嵌进吊顶、不得下垂。高效送风口 %d 个、低位回风为示意，以洁净空调设计为准。"
                          % (round(C["h"] * 1000), C["cls"], round((W.get("CRANE26") or {}).get("beam", 4.3) * 1000), round(z.get("gir1", 0) * 1000),
                             round((C["h"] - z.get("gir1", C["h"])) * 1000), len(C.get("hepa", []))))
             rows.append((("hatch", "装-填充2", "NET", 300, 82), "洁净吊顶（彩钢板，示意）CH %d  约 %d ㎡" % (round(C["h"] * 1000), round(cz.area))))
-            rows.append((("box", "稔田-洁净吊顶", 3.0, 3.0), "高效送风口（示意）"))
+            rows.append((("box", "稔田-洁净送回风", 3.0, 3.0), "高效送风口（示意）"))
         for typ, a in area.items():
             if typ.startswith("洁净"):
                 continue
@@ -479,7 +500,7 @@ def child():
             sh.poly(sh.rect_pts(q), lay)
             if l["typ"] == "板灯":
                 sh.poly([sh.P(q[0], q[1]), sh.P(q[2], q[3])], lay, closed=False)
-            cnt["洁净灯（嵌入吊顶，匠芯原为%s）" % LAMP_NAME.get(l["typ"], l["typ"]) if inclean else LAMP_NAME.get(l["typ"], l["typ"])] += 1
+            cnt[("洁净灯（贴梁底 / 楼板底吸顶，匠芯原为%s）" if NOCEIL26 else "洁净灯（嵌入吊顶，匠芯原为%s）") % LAMP_NAME.get(l["typ"], l["typ"]) if inclean else LAMP_NAME.get(l["typ"], l["typ"])] += 1
             n_clean += inclean
             n_moved += bool(l.get("moved"))
             if i in bad:
@@ -500,8 +521,14 @@ def child():
         notes = ["灯位取自%s灯具布置图（按柱网对到本图坐标，误差约 ±50 mm），逐盏和现行墙、柱核对；红圈 = 压墙 / 压柱，要挪。灯型按匠芯图例：吊线平板灯 300×1200 72 W、平板灯 600×600 60 W、双管防爆灯 300×1200 3×16 W，色温 4000 K（防爆灯的位置本数据未区分）。" % SRC_FIT,
                  "开关、回路、照度计算、应急照明和疏散指示不在本图；应急照明点位见《消防报建底图》。房间内的字 = 房间名和盏数。"]
         if key == "26栋1F":
-            notes.append("洁净区内 %d 盏：改洁净灯、嵌入吊顶（吊顶底 %d），位置已按行车和送风口错开（其中 %d 盏相对匠芯图挪过，见《行车对装修的调整清单》）；匠芯原图按不吊顶的吊线灯画，不能照装。"
-                         % (n_clean, round(W["CEIL26"]["h"] * 1000), n_moved))
+            if NOCEIL26:
+                CZ = M.clean26(W)
+                notes.append("洁净区内 %d 盏：洁净区不吊顶（甲方 12-16 定），改洁净灯、贴梁底 / 楼板底吸顶安装，不用吊线；灯最低点不低于 %d（行车主梁顶 %d 以上，最低梁底 %d），"
+                             "位置已和高效送风口错开（其中 %d 盏相对匠芯图挪过）；匠芯原图画的是吊线灯，行车跨内不能照装。"
+                             % (n_clean, CZ["low"], round(((W.get("CRANE26") or {}).get("z") or {}).get("gir1", 0) * 1000), CZ["beam"], n_moved))
+            else:
+                notes.append("洁净区内 %d 盏：改洁净灯、嵌入吊顶（吊顶底 %d），位置已按行车和送风口错开（其中 %d 盏相对匠芯图挪过，见《行车对装修的调整清单》）；匠芯原图按不吊顶的吊线灯画，不能照装。"
+                             % (n_clean, round(W["CEIL26"]["h"] * 1000), n_moved))
         if key in ("26栋3F", "28栋2F", "26栋2F"):
             notes.append("天车轨道下方要挪的灯另见《天车对装修的调整清单》（本图未叠加轨道）。")
         if n_out:
@@ -544,8 +571,8 @@ def child():
         if key == "26栋1F":
             Cc = W["CEIL26"]
             rows.insert(1, (("x", "装-冲突"), "洁净区内匠芯原天花机 %d 台：取消，改净化空调" % n_cancel))
-            rows.insert(2, (("box", "稔田-洁净吊顶", 3.0, 3.0), "高效送风口 %d 个、低位回风（示意）" % len(Cc.get("hepa", []))))
-            notes.append("洁净区（%s，约 %d ㎡）用净化空调：匠芯图上落在洁净区里的 %d 台天花机不能照装（红色叉框），改为吊顶高效送风口 + 低位回风，机组、风管、风量由洁净空调专项设计；图上风口是示意。"
+            rows.insert(2, (("box", "稔田-洁净送回风", 3.0, 3.0), "高效送风口 %d 个、低位回风（示意）" % len(Cc.get("hepa", []))))
+            notes.append(("洁净区（%s，约 %d ㎡）用净化空调：匠芯图上落在洁净区里的 %d 台天花机不能照装（红色叉框），改为" + ("梁窝里明装的高效送风口（洁净区不吊顶，甲方 12-16 定）" if NOCEIL26 else "吊顶高效送风口") + " + 低位回风，机组、风管、风量由洁净空调专项设计；图上风口是示意。")
                          % (Cc["cls"], round(cz.area), n_cancel))
         return notes, rows, dict(天花机=len(units), 取消=n_cancel, 压墙柱=nbad)
 
@@ -718,7 +745,12 @@ def child():
             own.append("本层用电设备是仓储机器人充电桩、输送线、工作站、RFID 门等（见左上角表），点位见平面布置图和仓储方案，图上没有逐台写功率。")
         return notes + own, rows, dict(标注=n_lab, 标注kW=round(kw_lab), 装机=round(tot_p), 计算有功=round(tot_c), 无功率设备=dict(nopower))
 
-    DO = dict(orig=do_orig, dim=do_dim, floor=do_floor, ceil=do_ceil, light=do_light, ac=do_ac, power=do_power)[KIND]
+    DO = dict(orig=do_orig, dim=do_dim, floor=do_floor, ceil=do_ceil, light=do_light, ac=do_ac, power=do_power).get(KIND)
+    if EXT:                                                # 外部图种：画图函数在别的模块里，把这里的小工具一起传过去
+        _mod = __import__(EXT["module"])
+        _tools = dict(M=M, FU=FU, W=W, TA=TA, hatch=hatch, outline=outline, polys=polys, label_in=label_in, clean_poly=clean_poly,
+                      sbox=sbox, unary_union=unary_union, Polygon=Polygon, LineString=LineString, Point=Point)
+        DO = lambda sh, msp, key, fd, ctx: getattr(_mod, EXT["func"])(sh, msp, key, fd, dict(ctx, **_tools))
 
     # ------------------------------------------------------------------ 主流程（同 make_permit_walls.main）
     say("读原图", M.SRC)
@@ -787,7 +819,7 @@ def child():
             if e.dxftype() != "TEXT":
                 continue
             s = e.dxf.text
-            s2 = s.replace("平面布置图", NAME).replace("建筑（装修）", DISC).replace("建施-01《施工图设计说明》", "%s-01《说明》" % PFX)
+            s2 = s.replace("平面布置图", NAME).replace("建筑（装修）", DISC).replace("建施-01《施工图设计说明》", (EXT or {}).get("ref") or "%s-01《说明》" % PFX)
             if s2 != s:
                 if len(s2) > len(s) and "说明：" not in s2:
                     e.dxf.height = e.dxf.height * len(s) / len(s2)
@@ -795,11 +827,12 @@ def child():
                 if NAME in s2 and "栋" in s2 and title is None:
                     title = s2
         if rows:
-            legend(sh, msp, fr, sc, rows, title="图例" if KIND != "power" else "负荷汇总", top=ext.extmax.y)
+            legend(sh, msp, fr, sc, rows, title=(EXT or {}).get("legend") or ("图例" if KIND != "power" else "负荷汇总"), top=ext.extmax.y)
         recs.append(dict(kind=KIND, set=NAME, key=key, no=M.NO[key], title=title or "%s%s" % (key, NAME), box=list(fr), notes=notes, stat=stat))
     os.makedirs(OUTDIR, exist_ok=True)
     tmp = OUT + ".tmp"
     import dxf_view
+    say("  底图门窗高度标注换成标高：%s" % M.elev_base(doc, msp))   # 12-16
     dxf_view.fit_view(doc)                                 # 12-08 打开即显示全图
     doc.saveas(tmp)
     ezdxf.readfile(tmp)

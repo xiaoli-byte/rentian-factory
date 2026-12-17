@@ -205,6 +205,11 @@ DXF_EN = {   # 图框、底图和平面布置图上的注记（整句对整句�
     "甲级防火门 2400 双扇（常开，火灾时自动关闭）": "Class A fire door 2400 double-leaf (held open, closes on fire alarm)",
     "防火墙 ≥3.00h（200 厚砌块，砌到梁底 / 楼板底）": "Fire wall ≥3.00 h (200 mm blockwork to beam / slab soffit)",
     "北头物流区（非洁净）· 洁净隔墙（北）到吊顶": "North logistics area (non-clean) · cleanroom partition (north) to ceiling",
+    # 12-16 甲方「注塑车间不做吊顶了」（洁净区保留、不吊顶）：make_cad_dxf 这四句的不吊顶写法
+    "北头物流区（非洁净）· 洁净隔墙（北）到梁底 / 楼板底": "North logistics area (non-clean) · cleanroom partition (north) to beam / slab soffit",
+    "不吊顶，隔墙封到梁底 / 楼板底，点划线内": "No suspended ceiling; partitions sealed to beam / slab soffit; inside the dash-dot line",
+    "洁净隔墙（东）到梁底 / 楼板底 · 外侧是非洁净区": "Cleanroom partition (east) to beam / slab soffit · non-clean area outside",
+    "洁净隔墙（彩钢板到梁底 / 楼板底）· 观察窗 窗台 1.0 m / 窗顶 2.2 m": "Cleanroom partition (sandwich panel to beam / slab soffit) · viewing window, sill 1.0 m / head 2.2 m",
     "彩钢板吊顶底 4.25 m，点划线内": "Sandwich-panel ceiling at 4.25 m, inside the dash-dot line",
     "洁净隔墙（东）到吊顶 · 外侧是非洁净区": "Cleanroom partition (east) to ceiling · non-clean area outside",
     "洁净隔墙（彩钢板到吊顶）· 观察窗 窗台 1.0 m / 窗顶 2.2 m": "Cleanroom partition (sandwich panel to ceiling) · viewing window, sill 1.0 m / head 2.2 m",
@@ -228,6 +233,12 @@ DXF_PAT = [
 ]
 _CJK = re.compile("[\u2e80-\u9fff\u3000-\u303f\uff00-\uffef㎡]")
 MISSING_EN = []
+
+
+def _noceil26():
+    """12-16 甲方「注塑车间不做吊顶了」：26栋1F 洁净区保留、不吊顶（布局数据 CEIL26.none）"""
+    import make_cad_dxf as M
+    return M.clean26()["none"]
 
 
 def V(s):
@@ -1253,8 +1264,11 @@ def early_checks():
           "Old partitions not yet demolished: sight lines here are worked out from the existing outer walls, columns, stairs and toilets only, not from the old partitions due for demolition. Until those come down some cameras will be partly blocked."),
         T("26栋1F 行车的牛腿和轨道梁、柱子包板、外墙内侧贴板：先装的点位碰上了就往旁边挪，或用可拆的支架。",
           "Crane corbels and runway beams on Bldg 26 1F, column cladding and wall lining: where an early camera clashes with one of these, shift it sideways or use a removable bracket."),
-        T("以后的吊顶：装在吊顶底标高以下（26栋1F 洁净吊顶底 4.25 m；有 3.0 m 吊顶的房间装在 2.8 m 左右），免得封吊顶时再动。",
-          "Future ceilings: mount below the finished ceiling level (the Bldg 26 1F cleanroom ceiling is at 4.25 m; in rooms with a 3.0 m ceiling mount at about 2.8 m), so nothing has to move when the ceilings are closed."),
+        (T("以后的吊顶：装在吊顶底标高以下（有 3.0 m 吊顶的房间装在 2.8 m 左右），免得封吊顶时再动；26栋1F 洁净区不吊顶（甲方 12-16 定），不受这一条限制。",
+           "Future ceilings: mount below the finished ceiling level (about 2.8 m in rooms with a 3.0 m ceiling), so nothing has to move when the ceilings are closed. The Bldg 26 1F cleanroom will have no suspended ceiling (owner's decision, 16 Dec), so this does not apply there.")
+         if _noceil26() else
+         T("以后的吊顶：装在吊顶底标高以下（26栋1F 洁净吊顶底 4.25 m；有 3.0 m 吊顶的房间装在 2.8 m 左右），免得封吊顶时再动。",
+           "Future ceilings: mount below the finished ceiling level (the Bldg 26 1F cleanroom ceiling is at 4.25 m; in rooms with a 3.0 m ceiling mount at about 2.8 m), so nothing has to move when the ceilings are closed.")),
         T("室外 4 台和外墙翻新的先后：外墙翻新时要拆下来或做好保护。",
           "The four outdoor cameras and the facade renovation: take them down or protect them while the facade is being renovated."),
         T("布局如果再改：重新出这套图，核对这批点位离新墙的距离；已装的位置尽量不动。",
@@ -2149,7 +2163,10 @@ def floor_notes(key, PL, cams):
         out.append(T("没有摄像机能正面看到的出入口：%s，图上画红圈，需人工补点。", "Entrances no camera can face: %s; circled in red on the drawing, add a camera manually.")
                    % T("、", ", ").join(N(x) for x in miss))
     if key == "26栋1F":
-        out.append(T("洁净区（百万级）内的摄像机用吸顶半球或洁净型，穿吊顶处密封；洁净吊顶计划 12-31 封板，封板前把线管预留到位。",
+        out.append(T("洁净区（百万级）内的摄像机用半球或洁净型；洁净区不吊顶（甲方 12-16 定），线管贴梁、板明敷，穿洁净隔墙处密封。",
+                     "Cameras inside the cleanroom (Class 1,000,000) are domes or cleanroom-rated. The cleanroom has no suspended ceiling (owner's decision, 16 Dec): "
+                     "run the conduits exposed along beams and slab and seal them where they pass through the cleanroom partitions.") if _noceil26() else
+                   T("洁净区（百万级）内的摄像机用吸顶半球或洁净型，穿吊顶处密封；洁净吊顶计划 12-31 封板，封板前把线管预留到位。",
                      "Cameras inside the cleanroom (Class 1,000,000) are flush ceiling domes or cleanroom-rated, with sealed ceiling penetrations. "
                      "The cleanroom ceiling is due to be closed on 31 Dec: have the conduits in place before then."))
     if key == "28栋1F":
