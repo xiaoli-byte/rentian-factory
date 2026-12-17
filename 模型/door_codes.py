@@ -206,8 +206,10 @@ def _floor(key):
         note = "常闭，带闭门器、顺序器（双扇），向疏散方向开启" if fire else ("疏散门向疏散方向开启" if "疏散" in room or not room else "")
         if kind in ("卷帘门", "快速卷帘门") and key == "28栋1F":
             note = WH_ROLL_NOTE
-        if key == "28栋1F" and (room == "电池仓" or list(s) == (W.get("ESD28") or {}).get("pdoor")):
-            note = "原方案代号，门向和等级未定，禁据此订货。核查防火分隔、疏散净宽及货架避让"
+        if key == "28栋1F" and room == "电池仓":
+            note = "电池仓双扇向通道外开，常闭，设闭门器及顺序器。复核门扇全开后通道净宽"
+        if key == "28栋1F" and room == "电子仓防静电房" and leaf:
+            note = "防静电房单扇向通道外开，防火等级待核。火警自动释放门禁，室内可直接开门"
         if key == "26栋1F" and room == "更衣风淋室":
             evac = False
             note = "拟设，原洞高2000。先核封闭楼梯间分隔、开口和门向，未经核定不得改洞"

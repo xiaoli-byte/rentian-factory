@@ -3,7 +3,7 @@ import unittest
 from itertools import combinations
 
 import ezdxf
-from shapely.geometry import Polygon
+from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
 
 import door_codes as DC
@@ -53,12 +53,31 @@ class DoorSwingTest(unittest.TestCase):
         other = next(d for d in fd["doors"] if d["room"] == "电池仓")
         it = DC.find(key, seg)
         self.assertEqual((it["kind"], it["w"], it["h"], it["evac"]), ("单扇平开门", 1200, 2100, True))
-        self.assertEqual(DC.find(key, other["seg"])["w"], 1500)
+        battery = DC.find(key, other["seg"])
+        self.assertEqual((battery["code"], battery["kind"], battery["fire"], battery["w"], battery["h"]),
+                         ("FM甲1521", "双扇平开门", "甲级", 1500, 2100))
+        self.assertTrue(it["out"] and battery["out"] and battery["evac"])
         g = sweep(door, fd["rooms"])
         self.assertAlmostEqual(g.bounds[0], seg[0] - 1.2)
         self.assertAlmostEqual(g.bounds[2], seg[0])
-        # 即使电池仓双扇也向通道开，两个扫掠区仍需分开。
-        self.assertTrue(g.disjoint(sweep(dict(other, out=True), fd["rooms"])))
+        pair = sweep(other, fd["rooms"])
+        self.assertAlmostEqual(pair.bounds[1], other["seg"][1] - 0.75)
+        self.assertAlmostEqual(pair.bounds[3], other["seg"][1])
+        self.assertTrue(g.disjoint(pair))
+        self.assertAlmostEqual(g.distance(pair), 0.171, places=3)
+
+    def test_battery_passage(self):
+        key = "28栋1F"
+        fd = M.floor_data(key)
+        aisle = next(r for r in fd["rooms"] if r["name"] == "电池仓通道")
+        (bx, by), (ex, ey) = M.battery_gap(DC.floor_items(key))
+        # 全开时电池仓东扇端点和人员门外缘在同一断面。线距未扣扇厚和五金。
+        self.assertAlmostEqual(bx - ex, 0.96)
+        self.assertAlmostEqual(by - ey, 1.35)
+        strip = box(min(q[0] for q in aisle["rects"]), ey, bx, by)
+        self.assertTrue(unary_union([box(*q) for q in aisle["rects"]]).covers(strip))
+        for q in [o["rect"] for o in fd["objs"]] + M._wms()["COLS28"]:
+            self.assertAlmostEqual(strip.intersection(box(*q)).area, 0)
 
     def test_packaging_doors(self):
         for key in ("26栋3F", "28栋2F"):

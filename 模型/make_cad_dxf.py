@@ -243,14 +243,17 @@ def floor_28_1f():
             continue
         for d in r["doors"]:
             w = math.hypot(d[2] - d[0], d[3] - d[1])
-            # 南墙 ESD28.doors 是快速卷帘门，西墙人员门兼作疏散门，按门段从南向北取西向法线。
+            # 南墙 ESD28.doors 是快速卷帘门，西墙人员门与电池仓南门均向通道外开。
             esd = [list(q) for q in (W.get("ESD28") or {}).get("doors", [])]
             if r["name"] == "电子仓防静电房":
                 fast = any(all(abs(a - b) < 0.05 for a, b in zip(d, q)) for q in esd) if esd else (abs(d[1] - d[3]) < 0.02 and d[1] < 30)
             else:
                 fast = r["name"] == "成品仓" and w > 1.1
             if r["name"] == "电子仓防静电房" and not fast:
-                doors.append(dict(seg=d, type="双开（疏散门）" if w >= 1.3 else "单开（疏散门）", room=None))   # room 空：门扇往线段法线（西 = 电池仓通道）开
+                doors.append(dict(seg=d, type="单开（疏散门）", room=r["name"], out=True))
+                continue
+            if r["name"] == "电池仓":
+                doors.append(dict(seg=d, type="双开甲级防火门（疏散门）", room=r["name"], out=True))
                 continue
             doors.append(dict(seg=d, type="快速门" if fast else ("单开" if w < 1.3 else "双开"), room=r["name"]))
     objs = _rack_objs(W)
@@ -1356,6 +1359,18 @@ def aging_pair_tag(sh, rooms, items, layer):
     return set(openings)
 
 
+def battery_gap(items):
+    """C 方案 90° 全开时，电池仓东扇端点到防静电房门扇线的横断面。未扣门厚和五金。"""
+    battery = next((i for i in items if i["room"] == "电池仓" and i.get("out") and i["kind"] == "双扇平开门"), None)
+    esd = next((i for i in items if i["room"] == "电子仓防静电房" and i.get("out") and i["kind"] == "单扇平开门"), None)
+    if battery and esd:
+        x0, y0, x1, _ = battery["seg"]
+        x, y, _, end = esd["seg"]  # 西墙南侧铰链
+        tip = x - (end - y)
+        if tip <= x1 <= x:
+            return (x1, y0 - (x1 - x0) / 2), (tip, y)
+
+
 def corner_door_tags(sh, rooms, items, layer):
     """转角相邻门分别引到空白处，给门弧和连续尺寸留出位置。偏移按楼层局部坐标（米）。"""
     openings = {r["name"]: {tuple(s) for s in r["doors"]} for r in rooms
@@ -1369,7 +1384,7 @@ def corner_door_tags(sh, rooms, items, layer):
         elif seg in pack and seg in openings.get("治具房", ()):
             dx, dy = 0, 1.75
         elif seg in openings.get("电池仓", ()):
-            dx, dy = 1.02, 3.05
+            dx, dy = 1.02, 3.55
         elif seg in openings.get("电子仓防静电房", ()) and abs(seg[0] - seg[2]) < 0.01:
             dx, dy = -0.58, -2.05
         else:
@@ -1382,9 +1397,15 @@ def corner_door_tags(sh, rooms, items, layer):
         # 在门洞中线处转折，避开旁边的尺寸文字。
         tip = sh.P(mx, my)
         start = sh.P(x, y - math.copysign(0.93, dy))
-        if seg in openings.get("电池仓", ()) or seg in openings.get("电子仓防静电房", ()):
-            sh.text("门向及防火等级待核", *sh.P(x - 0.54, y), 139, layer)
-        if dx:
+        if seg in openings.get("电池仓", ()):
+            sh.text("甲级双扇  向通道开", *sh.P(x - 0.54, y), 139, layer)
+        if seg in openings.get("电子仓防静电房", ()):
+            sh.text("单扇外开  等级待核", *sh.P(x - 0.54, y), 139, layer)
+            # 引线从房间内侧接门洞，绕开开门弧和通道复核尺寸。
+            sh.poly([start, sh.P(x, seg[1] - 0.28), sh.P(mx + 0.23, seg[1] - 0.28),
+                     sh.P(mx + 0.23, my), tip], layer, closed=False)
+            ux, uy = 1, 0
+        elif dx:
             # 电池仓引线稍偏向仓内，避开与门洞平行的尺寸线。
             jog = 0.24 if abs(seg[1] - seg[3]) < 0.01 else 0
             sh.poly([start, sh.P(x, my + jog), tip], layer, closed=False)
@@ -1396,6 +1417,15 @@ def corner_door_tags(sh, rooms, items, layer):
         sh.poly([sh.P(mx + 0.12 * ux - 0.05 * uy, my + 0.12 * uy + 0.05 * ux), tip,
                  sh.P(mx + 0.12 * ux + 0.05 * uy, my + 0.12 * uy - 0.05 * ux)], layer, closed=False)
         tagged.add(seg)
+    gap = battery_gap(items)
+    if gap:
+        (_, by), (ex, ey) = gap
+        at = ex - 0.10
+        for x, y in gap:
+            sh.poly([sh.P(x, y), sh.P(at - 0.06, y)], layer, closed=False)
+            sh.poly([sh.P(at - 0.05, y + 0.05), sh.P(at + 0.05, y - 0.05)], layer, closed=False)
+        sh.poly([sh.P(at, by), sh.P(at, ey)], layer, closed=False)
+        sh.text("扇间%d" % round((by - ey) * 1000), *sh.P(at - 0.16, (by + ey) / 2), 142, layer)
     return tagged
 
 
@@ -1842,7 +1872,9 @@ def draw_floor(doc, msp, key, src_ents):
                 if w <= h:
                     add_dim(sh, q[0], q[2], q[1] + h * 0.3, False)
                 else:
-                    add_dim(sh, q[1], q[3], q[0] + w * 0.7, True)
+                    # 电池仓通道的墙轴至分区线尺寸避开两门，另在门旁量全开扇间距。
+                    at = q[0] + w * (0.38 if r["name"] == "电池仓通道" else 0.7)
+                    add_dim(sh, q[1], q[3], at, True)
                 nd += 1
     for a, b2, at, along in fd.get("dims", []):                    # 11-21 26栋1F：机台间隔、人行净宽、横断面、输送线、充电位
         add_dim(sh, a, b2, at, along)

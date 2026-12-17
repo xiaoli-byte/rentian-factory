@@ -654,6 +654,7 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
     洗手间 / 楼梯 / 电梯这些核心筒里的隔板不标。尺寸放在墙两侧压字、压墙、压别的尺寸少的地方（离墙 0.45 m，挤就挪到 1.25 / 1.95 m）。"""
     s_ = fd["shell"]
     Wd, Dp, ts = s_["W"], s_["D"], s_.get("t", 0.2)
+    battery = next((r["rects"][0] for r in fd["rooms"] if key == "28栋1F" and r["name"] == "电池仓"), None)
     cores = unary_union([sbox(*q).buffer(-0.03) for q in M.core_rects(key, fd)] or [Polygon()])
     lines = {}                                             # (方向, 坐标 / 5 cm) → 坐标；方向 "ly" = 墙沿 ly 走（lx 不变，图上水平）
     for g in getattr(newp, "geoms", [newp]):
@@ -776,6 +777,10 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
                     if best is None or sc < best[0]:
                         best = (sc, side, off)
             _sc, side, off = best
+            # 电池仓西墙的短尺寸链在门洞以东标，避让南门宽度和引线。
+            west = battery and ax_ == "ly" and abs(c - battery[0]) < 0.01 and abs(a0 - battery[1]) < 0.10
+            if west:
+                side, off = 1, 3.28
             ang = 0 if ax_ == "ly" else 90
             P = [sh.P(*L(ax_, c, v)) for v in pts]
             # 末端窄墙垛的数字放到外墙外侧，避免压在窗线上。
@@ -784,14 +789,27 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
                 msp.add_linear_dim(base=sh.P(a1, c - off), p1=P[-2], p2=P[-1], angle=ang, dimstyle="RT_WDIM",
                                    location=sh.P(Wd + 0.55, c - off + 0.22), override={"dimrnd": 0},
                                    dxfattribs=dict(layer="报建-墙体尺寸")).render()
-            msp.add_multi_point_linear_dim(base=sh.P(*L(ax_, c + side * off, (a0 + a1) / 2)), points=P[:-1] if short_end else P,
-                                           angle=ang, dimstyle="RT_WDIM", override={"dimrnd": 0} if south else None,
-                                           dxfattribs=dict(layer="报建-墙体尺寸"))
+            if west:
+                # 两条垂直尺寸线经过这段墙中部，长段数字和总长靠柱侧对齐。
+                label_y = a0 + 0.75 * (pts[1] - a0)
+                for j, (u, v) in enumerate(zip(P, P[1:])):
+                    pos = sh.P(c + off + 0.18, label_y if j == 0 else (pts[j] + pts[j + 1]) / 2)
+                    if pts[j + 1] - pts[j] < 0.25:
+                        pos = sh.P(c + off + 0.18, pts[j + 1] + 0.32)
+                    msp.add_linear_dim(base=sh.P(c + off, a0), p1=u, p2=v, angle=ang, location=pos,
+                                       dimstyle="RT_WDIM", dxfattribs=dict(layer="报建-墙体尺寸")).render()
+            else:
+                msp.add_multi_point_linear_dim(base=sh.P(*L(ax_, c + side * off, (a0 + a1) / 2)), points=P[:-1] if short_end else P,
+                                               angle=ang, dimstyle="RT_WDIM", override={"dimrnd": 0} if south else None,
+                                               dxfattribs=dict(layer="报建-墙体尺寸"))
             placed.append(strip(ax_, c + side * off, a0, a1))
             n += len(P) - 1
             if len(ch) >= 2:                               # 总长，在连续尺寸外侧
                 spacing = 0.75 if key in ("26栋3F", "28栋2F") and a0 < 14 and c < 15 else 0.4
+                if west:
+                    spacing = 0.64
                 d = msp.add_linear_dim(base=sh.P(*L(ax_, c + side * (off + spacing), (a0 + a1) / 2)), p1=P[0], p2=P[-1], angle=ang, dimstyle="RT_WDIM",
+                                       location=sh.P(c + off + spacing - 0.15, label_y) if west else None,
                                        dxfattribs=dict(layer="报建-墙体尺寸"))
                 d.render()
                 placed.append(strip(ax_, c + side * (off + spacing), a0, a1))
@@ -810,6 +828,8 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
             if abs(rf - c) > 8:
                 continue
             at = min(max(at if at is not None else a0 + 0.3, a0 + 0.15), a1 - 0.15)
+            if battery and ax_ == "lx" and abs(c - battery[1]) < 0.01:
+                at = battery[0] + (battery[2] - battery[0]) * 0.66  # 避开门垛和房名
             # 两道隔墙的定位尺寸分层移至北侧，不穿过门洞共用引线。
             location = None
             for room in paired.values():

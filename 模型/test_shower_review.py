@@ -69,7 +69,7 @@ class ShowerReviewTest(unittest.TestCase):
         door = next(d for d in fd["doors"] if d["seg"] == M._wms()["ESD28"]["pdoor"])
         rack = unary_union([box(*o["rect"]) for o in fd["objs"] if o["name"] == "R5"])
         self.assertTrue(sweep(door, fd["rooms"]).disjoint(rack))
-        self.assertGreater(sweep(dict(door, out=True), fd["rooms"]).intersection(rack).area, 0)
+        self.assertGreater(sweep(dict(door, out=False), fd["rooms"]).intersection(rack).area, 0)
 
 
 if __name__ == "__main__":

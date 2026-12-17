@@ -597,7 +597,7 @@ export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { s
         B(x0 + 0.25, y0 + 0.1, 0, x0 + 1.55, y0 + 0.95, 0.3, 'dark');
       }
       const wallH = r.name === '电子仓防静电房' || r.name === '成品仓' ? 4.2 : 3.0;   // 11-17 防静电房的隔断在货架中缝、封到梁底（货架 3.4 m 高，3 m 的墙会埋在货架里）；11-18 成品仓隔墙到顶
-      // 西墙人员门南端为轴开向通道，电池仓双扇开向仓内。门段已经换成世界坐标。
+      // 西墙人员门南端为轴向西开，电池仓双扇甲级防火门向南开，均画全开状态复核通道。门段已经换成世界坐标。
       const storageDoors = (r.doors ?? []).filter(([x0, y0, x1, y1]) =>
         (r.name === '电子仓防静电房' && Math.abs(x1 - x0) < 0.01) || (r.name === '电池仓' && Math.abs(y1 - y0) < 0.01));
       for (const [x0, y0, x1, y1] of storageDoors) {
@@ -606,7 +606,7 @@ export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { s
           B(x0 - (y1 - y0), y0, 0.02, x0, y0 + 0.045, 2.09, 'door');
         } else {
           B(x0, y0 - 0.06, 2.1, x1, y0 + 0.06, wallH, 'part');
-          for (const x of [x0, x1 - 0.045]) B(x, y0, 0.02, x + 0.045, y0 + (x1 - x0) / 2, 2.09, 'door');
+          for (const x of [x0, x1 - 0.045]) B(x, y0 - (x1 - x0) / 2, 0.02, x + 0.045, y0, 2.09, 'door');
         }
       }
       if (r.name === '成品仓' && r.kind === 'wall') for (const d of r.doors ?? []) {   // 11-18 成品仓快速门（南墙 2、东墙 AGV 门 1）：门头封板 + 卷帘箱 + 两边导轨，开着画
