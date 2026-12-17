@@ -309,15 +309,15 @@ def child():
         """左上角图例：rows = [(符号, 文字)]；符号 = ("hatch", 图层, 图案, 比例, 颜色) / ("line", 图层) / ("box", 图层) / ("x", 图层) / ("circle", 图层) / None"""
         fx0, fy0, fx1, fy1 = fr
         x00, y1 = fx0 + 30 * sc, fy1 - 10 * sc
-        tx0 = x00 - 16 * sc if KIND in ("ceil", "ac", "light") else x00
-        sh.text(title, tx0, y1, 3.2 * sc, "装-图例", align=TA.TOP_LEFT)
+        # 行数多的图例整体上移，标题与首行保持相同间距，仍在装订边内。
+        if len(rows) > 12 and KIND in ("ceil", "ac", "light"):
+            y1 += 2.2 * sc
+        sh.text(title, x00, y1, 3.2 * sc, "装-图例", align=TA.TOP_LEFT)
         per = 7
         if top is not None:                                    # 图上沿（含外尺寸）到图框顶的留白决定一列放几行
             per = max(2, min(7, int(((fy1 - top) / sc - 18.6) / 4.6) + 1))
         while per < 7 and math.ceil(len(rows) / per) * colw > 385:
             per += 1
-        if len(rows)>12 and KIND in ("ceil", "ac", "light"):
-            y1 += 2.2*sc
         for i, (sym, txt) in enumerate(rows):
             x0 = x00 + (i // per) * colw * sc
             y = y1 - (6 + 4.6 * (i % per)) * sc
