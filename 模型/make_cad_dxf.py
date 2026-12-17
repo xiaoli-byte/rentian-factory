@@ -1804,10 +1804,11 @@ def toilets():
 
 
 def toilet_lines(key, r):
-    """平面只标原图房名与洁具数，天花做法见各层高度表。"""
+    """每间只标一次隔板实高。把洁具数合成一行，避免文字压住门弧。"""
     n = r.get("count") or {}
-    return [r.get("name") or "卫生间"] + [
-        "%s %d" % (name, n[fixture]) for fixture, name in (("蹲便器", "蹲位"), ("小便斗", "小便斗")) if n.get(fixture)]
+    fixtures = "  ".join("%s %d" % (name, n[fixture]) for fixture, name in
+                         (("蹲便器", "蹲位"), ("小便斗", "小便斗")) if n.get(fixture))
+    return [r.get("name") or "卫生间", fixtures, "隔板高%d" % FU.WC_PANEL_MM]
 
 
 def toilet_segments(key):

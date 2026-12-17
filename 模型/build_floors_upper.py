@@ -543,8 +543,26 @@ def stairs(mb, r, door):
     mb.pbox(xl - 0.03, down[0] + 0.05, xl + 0.03, down[1] - 0.05, 0, 1.05, "rail")   # 平台边栏杆
 
 
+# 仅在漫游中示意 100 mm 离地间隙，板材实高从底边算起。
+WC_BOTTOM = 0.10
+WC_TOP = WC_BOTTOM + WC_PANEL_MM / 1000
+
+
+def cubicle_leaf(mb, x, y, angle):
+    """与匠芯平面一致，600 宽的隔间门向内微启 15°。"""
+    c, s = math.cos(angle), math.sin(angle)
+    xy = [(x + u*c - v*s, y + u*s + v*c) for u, v in
+          ((0, -0.01), (0.60, -0.01), (0.60, 0.01), (0, 0.01))]
+    low = [(a, b, WC_BOTTOM) for a, b in xy]
+    high = [(a, b, WC_TOP) for a, b in xy]
+    mb.poly(low[::-1], "door")
+    mb.poly(high, "door")
+    for j in range(4):
+        mb.poly([low[j-1], low[j], high[j], high[j-1]], "door")
+
+
 def toilet_fixtures(mb, key):
-    """按匠芯平面的洁具外轮廓建模。板件和洁具竖向尺寸只供漫游示意。"""
+    """按匠芯平面的洁具外轮廓建模。洁具安装高度只供漫游示意。"""
     path = os.environ.get("RT_TOILETS") or os.path.join(ROOT, "模型", "卫生间_匠芯1128.json")
     if not os.path.isfile(path):
         path = os.path.join(os.path.dirname(globals().get("__file__", "")), "卫生间_匠芯1128.json")
@@ -555,6 +573,16 @@ def toilet_fixtures(mb, key):
         if fx["kind"] == "小便斗":
             mb.pbox(x0, y0, x1, y1, 0.46, 1.04, "toilet")
             continue
+        x, y = (x0+x1)/2, (y0+y1)/2
+        if key == "26栋2F":
+            north = y > 48
+            cubicle_leaf(mb, x+0.30, 48.69 if north else 47.35, math.radians(165 if north else 195))
+        else:
+            if key == "26栋3F":
+                front = 13.82 if x < 14 else 16.16
+            else:
+                front = 13.77 if x < 14 else (16.11 if key == "28栋2F" else 16.17)
+            cubicle_leaf(mb, front, y-0.30, math.radians(105))
         mb.pbox(x0, y0, x1, y1, 0.012, 0.05, "toilet")
         mb.pbox(x0+0.13, y0+0.13, x1-0.13, y1-0.13, 0.05, 0.055, "m_dark")
 
@@ -568,10 +596,10 @@ def toilet_fixtures(mb, key):
         for wall, front in [(46.13, 47.30), (49.89, 48.74)]:
             end = 12.58
             for x, edge in [(13.033, 13.537), (14.04, 14.543), (15.047, 15.55)]:
-                mb.pbox(edge-0.05, min(wall, front), edge+0.05, max(wall, front), 0.1, 1.9, "part")
-                mb.pbox(end, front-0.05, x-0.30, front+0.05, 0.1, 1.9, "part")
+                mb.pbox(edge-0.05, min(wall, front), edge+0.05, max(wall, front), WC_BOTTOM, WC_TOP, "part")
+                mb.pbox(end, front-0.05, x-0.30, front+0.05, WC_BOTTOM, WC_TOP, "part")
                 end = x + 0.30
-            mb.pbox(end, front-0.05, 15.60, front+0.05, 0.1, 1.9, "part")
+            mb.pbox(end, front-0.05, 15.60, front+0.05, WC_BOTTOM, WC_TOP, "part")
     elif key == "26栋3F":
         counter(14.92, 47.21, 16.06, 47.71, [15.49])
         for left, front, lo, hi, centers in [(12.58, 13.81, 46.13, 49.89, [46.85, 48.06, 49.28]),
@@ -580,11 +608,11 @@ def toilet_fixtures(mb, key):
             for n, y in enumerate(centers):
                 if n:
                     joint = (y + centers[n-1])/2
-                    mb.pbox(left, joint-0.01, front, joint+0.01, 0.1, 1.9, "part")
-                mb.pbox(front-0.01, end, front+0.01, y-0.30, 0.1, 1.9, "part")
+                    mb.pbox(left, joint-0.01, front, joint+0.01, WC_BOTTOM, WC_TOP, "part")
+                mb.pbox(front-0.01, end, front+0.01, y-0.30, WC_BOTTOM, WC_TOP, "part")
                 end = y + 0.30
-            mb.pbox(front-0.01, end, front+0.01, hi, 0.1, 1.9, "part")
-        mb.pbox(17.43, 48.84, 17.88, 48.86, 0.45, 1.55, "part")
+            mb.pbox(front-0.01, end, front+0.01, hi, WC_BOTTOM, WC_TOP, "part")
+        mb.pbox(17.43, 48.84, 17.88, 48.86, WC_BOTTOM, WC_TOP, "part")
     else:
         # 28 栋两层隔间和小便斗隔板均已有 CAD 线段。
         dx = 0.06 if key == "28栋3F" else 0
@@ -650,7 +678,7 @@ def walls(mb, fl, extra_doors):
         for h, at, a, b, t, typ in cad_walls(fl):
             if typ == "其它" and CUR["key"].startswith("28") and (at if h else a) >= 45.2 and 12.5 <= (a if h else at) <= 17.3:
                 q = (a, at-t/2, b, at+t/2) if h else (at-t/2, a, at+t/2, b)
-                mb.pbox(*q, 0.1, 1.9, "part")
+                mb.pbox(*q, WC_BOTTOM, WC_TOP, "part")
                 continue
             t = max(0.08, t)
             if typ == "玻璃":

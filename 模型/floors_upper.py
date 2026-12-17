@@ -2494,6 +2494,10 @@ def _mirror26_3f(floors):
     return floors
 
 
+# 卫生间隔板、隔间门的板材实高，不含下方留缝。匠芯平面只提供平面位置。
+WC_PANEL_MM = 2100
+
+
 def _toilet_swings(key, fl):
     """按匠芯 11-28 平面区分前室敞口与内门。28 栋两层男卫原来只有隔墙缺口。"""
     doors = cad_doors(fl)

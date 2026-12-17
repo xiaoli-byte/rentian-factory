@@ -157,8 +157,9 @@ class Batcher {
   private m = new Map<keyof Mats, THREE.BufferGeometry[]>();
   constructor(private mats: Mats) {}
   private add(k: keyof Mats, g: THREE.BufferGeometry) { if (!this.m.has(k)) this.m.set(k, []); this.m.get(k)!.push(g); }
-  B(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, k: keyof Mats) {
+  B(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, k: keyof Mats, yaw = 0) {
     const g = new THREE.BoxGeometry(Math.max(0.005, Math.abs(x1 - x0)), Math.max(0.005, Math.abs(z1 - z0)), Math.max(0.005, Math.abs(y1 - y0)));
+    if (yaw) g.rotateY(yaw);
     g.translate((x0 + x1) / 2, (z0 + z1) / 2, -(y0 + y1) / 2); this.add(k, g);
   }
   C(x: number, y: number, z0: number, z1: number, r: number, k: keyof Mats, seg = 18) { const g = new THREE.CylinderGeometry(r, r, z1 - z0, seg); g.translate(x, (z0 + z1) / 2, -y); this.add(k, g); }
@@ -213,9 +214,11 @@ export function stairShowerPort(L: Layout, door: readonly number[]) {
   }
 }
 
-/** 匠芯 28 栋一楼北侧卫生间，三对蹲位及双盆台。板高仅作三维示意。 */
+/** 匠芯 28 栋一楼北侧卫生间，三对蹲位及双盆台。隔板和门板高 2100 mm，离地 100 mm 仅作示意。 */
 export function washroom28(x0: number, y0: number, y1: number) {
+  const panelBottom = 0.10, panelTop = panelBottom + 2.10;
   const partitions: [number, number, number, number][] = [], pans: [number, number][] = [];
+  const leaves: [number, number, number][] = [];
   for (const sign of [-1, 1]) {
     const wall = sign < 0 ? y0 + 0.1 : y1, front = wall - sign * 1.23;
     let last = x0 + 0.1;
@@ -223,12 +226,14 @@ export function washroom28(x0: number, y0: number, y1: number) {
       const x = x0 + 0.625 + i * 1.07, end = x + 0.535;
       partitions.push([end - 0.01, Math.min(front, wall), end + 0.01, Math.max(front, wall)],
         [last, front - 0.01, x - 0.30, front + 0.01]);
+      const yaw = sign * Math.PI / 12;
+      leaves.push([x - 0.30 + 0.30 * Math.cos(yaw), front + 0.30 * Math.sin(yaw), yaw]);
       pans.push([x, wall - sign * 0.568]);
       last = x + 0.30;
     }
     partitions.push([last, front - 0.01, x0 + 3.31, front + 0.01]);
   }
-  return { partitions, pans, counter: [x0 + 3.31, y1 - 0.55, x0 + 4.84, y1] as const };
+  return { partitions, pans, leaves, panelBottom, panelTop, counter: [x0 + 3.31, y1 - 0.55, x0 + 4.84, y1] as const };
 }
 
 /** 区间相减：[a, b] 去掉 cuts 里的各段 */
@@ -582,8 +587,9 @@ export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { s
         B(x0 + 0.05, y0 + 0.05, 0.15, x1 - 0.05, y1 - 0.05, 0.18, 'frame');
       }
       if (r.name === '洗手间') for (const [x0, y0, , y1] of r.rects) {
-        const { partitions, pans, counter: [a, b, c, d] } = washroom28(x0, y0, y1);
-        for (const [l, s, e, n] of partitions) B(l, s, 0.1, e, n, 1.9, 'table');
+        const { partitions, pans, leaves, panelBottom, panelTop, counter: [a, b, c, d] } = washroom28(x0, y0, y1);
+        for (const [l, s, e, n] of partitions) B(l, s, panelBottom, e, n, panelTop, 'table');
+        for (const [x, y, yaw] of leaves) B(x - 0.30, y - 0.01, panelBottom, x + 0.30, y + 0.01, panelTop, 'door', yaw);
         for (const [x, y] of pans) {
           B(x - 0.25, y - 0.318, 0.01, x + 0.25, y + 0.318, 0.05, 'white');
           B(x - 0.11, y - 0.23, 0.05, x + 0.11, y + 0.23, 0.055, 'dark');

@@ -125,6 +125,18 @@ class DoorSwingTest(unittest.TestCase):
                     self.assertAlmostEqual(swept.bounds[1], y)
                     self.assertAlmostEqual(swept.bounds[3], y+0.8)
 
+    def test_toilet_panel_height(self):
+        import height_table as ht
+        self.assertNotIn("隔板", ht.wc_row("26栋1F"))
+        labels = 0
+        for key, wc in M.toilets().items():
+            self.assertIn("隔板及隔间门板高2100", ht.wc_row(key))
+            for room in wc["rooms"]:
+                if room.get("label"):
+                    self.assertEqual(M.toilet_lines(key, room).count("隔板高2100"), 1)
+                    labels += 1
+        self.assertEqual(labels, 8)
+
     def test_toilet_fixtures_match_plumbing(self):
         import make_water_system as ws
         from collections import Counter
