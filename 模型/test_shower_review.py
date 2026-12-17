@@ -17,7 +17,7 @@ class ShowerReviewTest(unittest.TestCase):
         sh = M.Sheet.__new__(M.Sheet)
         sh.doc, sh.msp = doc, doc.modelspace()
         sh.xr = sh.yb = 0
-        for key, expected in [("26栋1F", [1.88, 2.55 * 1.95, 1.30 * 1.28]),
+        for key, expected in [("26栋1F", [1.4 * 2, 2.55 * 1.95, 1.30 * 1.28]),
                               ("26栋3F", [2.8]), ("28栋2F", [2.8])]:
             before = len(sh.msp)
             M.shower_detail(sh, key, DC.floor_items(key))
@@ -32,6 +32,27 @@ class ShowerReviewTest(unittest.TestCase):
             self.assertEqual(order[hatch.dxf.handle], "1")
             self.assertGreater(hatch.transparency, 0)
         self.assertEqual(len(order), 5)
+
+    def test_installed_clearance_and_door_schedule(self):
+        sw = M.stair_shower("26栋1F", M._wms())
+        x0, y0, x1, y1 = sw["rect"]
+        self.assertEqual(sw["width"], 1270)
+        self.assertAlmostEqual(x1-x0, 1.4)
+        self.assertAlmostEqual(y1-y0, 2.0)
+        self.assertAlmostEqual(y1, sw["seg"][1] - 0.06)
+        self.assertEqual(set(sw["ports"]), {"E", "N"})
+        for a, b, h in sw["ports"].values():
+            self.assertAlmostEqual(b-a, 0.8)
+            self.assertEqual(round(h*1000), 2100)
+            self.assertGreater(sw["height"], h)
+        a, b, _ = sw["ports"]["N"]
+        self.assertAlmostEqual(a+b, sw["seg"][0]+sw["seg"][2])
+        self.assertEqual(DC.SHOWER_CLEAR, 2100)
+        self.assertEqual(DC.SHOWER_H, 2400)
+        self.assertEqual(sum(it["code"] == "FLS1424" for k in M.ORDER for it in DC.floor_items(k)), 2)
+        low = [(k, it["code"], it["h"], it.get("sill")) for k in M.ORDER
+               for it in DC.floor_items(k) if it["h"] < 2100]
+        self.assertEqual(low, [("26栋1F", "HLS1012", 1200, 2.15)])
 
     def test_open_locker_area_below_return_flight(self):
         key = "26栋1F"

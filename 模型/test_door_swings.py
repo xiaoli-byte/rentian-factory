@@ -109,6 +109,41 @@ class DoorSwingTest(unittest.TestCase):
         for leaf in leaves:
             self.assertTrue(strip.disjoint(leaf.buffer(0.15, join_style="mitre")))
 
+    def test_toilet_entrances(self):
+        for key in ("28栋2F", "28栋3F"):
+            fd = M.floor_data(key)
+            for name, side in [("女卫门", "西"), ("男卫门", "北")]:
+                d, = [d for d in fd["doors"] if d["room"] == name]
+                self.assertEqual(DC.find(key, d["seg"])["code"], "M0821a")
+                x, y, u, v = d["seg"]
+                self.assertAlmostEqual(abs(x-u) + abs(y-v), 0.8)
+                swept = sweep(d, fd["rooms"])
+                if side == "西":
+                    self.assertAlmostEqual(swept.bounds[0], x-0.8)
+                    self.assertAlmostEqual(swept.bounds[2], x)
+                else:
+                    self.assertAlmostEqual(swept.bounds[1], y)
+                    self.assertAlmostEqual(swept.bounds[3], y+0.8)
+
+    def test_toilet_fixtures_match_plumbing(self):
+        import make_water_system as ws
+        from collections import Counter
+        expected = {"26栋2F": (6, 0, 2), "26栋3F": (5, 2, 1), "28栋1F": (6, 0, 2),
+                    "28栋2F": (5, 2, 1), "28栋3F": (5, 2, 1)}
+        for k, (pans, urinals, sinks) in expected.items():
+            wc = M.toilets()[k]
+            counts = Counter(x["kind"] for x in wc["fixtures"])
+            self.assertEqual((counts["蹲便器"], counts["小便斗"]), (pans, urinals))
+            rows = [p for p in ws.POINTS if p["key"] == k and "蹲便器" in dict(p["fix"])]
+            self.assertEqual([sum(dict(p["fix"]).get(f, 0) for p in rows)
+                              for f in ("蹲便器", "小便器", "洗手盆")], [pans, urinals, sinks])
+            segs = list(M.toilet_segments(k))
+            # 每个便器前须有一扇斜向门，排除工具间的门。
+            doors = [s for s in segs if len(s) == 5 and s[0] == s[-1] and
+                     any(0.59 < ((x-u)**2+(y-v)**2)**0.5 < 0.61 and min(abs(x-u), abs(y-v)) > 0.1
+                         for (x, y), (u, v) in zip(s, s[1:])) and s[0][0] < 16.8]
+            self.assertEqual(len(doors), pans, k)
+
     def test_packaging_doors(self):
         for key in ("26栋3F", "28栋2F"):
             fd = M.floor_data(key)

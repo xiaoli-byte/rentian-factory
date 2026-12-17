@@ -43,8 +43,7 @@ ROOMS = {
 }
 # 顶棚（匠芯 11-28 天花布置图上卫生间的引线标注）：28栋 三层都是「CH 3000 / 600*600无尘板天花」，26栋 二、三层是「白色乳胶漆」（不吊顶）
 CEIL = {"26栋": dict(text="不吊顶，原顶白色乳胶漆", h=None), "28栋": dict(text="600×600 无尘板吊顶", h=3.0)}
-# 厕位隔断（匠芯图只画了位置，没写高度；12-17 按常规做法定）：抗倍特板，隔板及隔间门上沿 1.95 m = 板高 1.8 m + 下沿离地 0.15 m，隔间门宽 0.6 m
-PART = dict(text="厕位隔断：抗倍特板，隔板 / 隔间门高 1800、下沿离地 150（上沿 H+1.950），隔间门宽 600", top=1.95, h=1.8, gap=0.15, door=0.6)
+# 匠芯平面未标隔断板高、离地及材质，不从平面图推定。
 # 洁具块：匠芯图上的块名 → 种类
 BLOCK_KIND = {"RRFSERFSEDSDGSFDGSDFSD": "蹲便器", "A$C73CF756B": "小便斗"}
 SKIP_LAYERS = {"01-原建筑墙、柱", "01-原建筑墙、柱填充", "01-原建筑门窗", "03-平面门", "I-04-文字标注", "7-标注符号", "1-设备管道",
@@ -142,7 +141,6 @@ def main():
             rooms.append(dict(r, count=cnt))
         v["rooms"] = rooms
         v["ceil"] = CEIL[k[:3]]
-        v["part"] = PART
         print(k, "线", len(v["segs"]), "洁具", n, "；".join("%s %s" % (r["name"], r["count"]) for r in rooms))
     tmp = OUT + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:

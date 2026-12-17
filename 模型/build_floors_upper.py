@@ -543,53 +543,56 @@ def stairs(mb, r, door):
     mb.pbox(xl - 0.03, down[0] + 0.05, xl + 0.03, down[1] - 0.05, 0, 1.05, "rail")   # 平台边栏杆
 
 
-def toilet_fixtures(mb, c, r):
-    """洗手间示意：北墙一排隔间（4 格）、西墙洗手台。
-    12-03 晚：按实测图还原的层，洗手间分成男卫 / 女卫 / 前室，还有工具间、小间的小门；通用摆法不看这些，隔板、洗手台摆进了门洞、
-    穿过图上的墙（门转开后看得很明显）→ 每件先查：不出这间、不压图上的墙（这间四边上的墙除外）、不占门扇开启范围（门两侧各一个门宽）；
-    前室、进深不到 2.4 m、图上已画了隔间板的不摆隔间；洗手台西墙放不下就试东墙，都不行就不放。"""
-    fl = CUR["fl"]
-    edge = 0.15
-
-    def on_edge(h, at):
-        return (h and (abs(at - r[1]) < edge or abs(at - r[3]) < edge)) or (not h and (abs(at - r[0]) < edge or abs(at - r[2]) < edge))
-
-    blocks, thin_inside = [], False
-    for h, at, a, b, t, typ in cad_walls(fl) or []:
-        if on_edge(h, at):
+def toilet_fixtures(mb, key):
+    """按匠芯平面的洁具外轮廓建模。板件和洁具竖向尺寸只供漫游示意。"""
+    path = os.environ.get("RT_TOILETS") or os.path.join(ROOT, "模型", "卫生间_匠芯1128.json")
+    if not os.path.isfile(path):
+        path = os.path.join(os.path.dirname(globals().get("__file__", "")), "卫生间_匠芯1128.json")
+    with open(path, encoding="utf-8") as src:
+        wc = json.load(src)[key]
+    for fx in wc["fixtures"]:
+        x0, y0, x1, y1 = fx["box"]
+        if fx["kind"] == "小便斗":
+            mb.pbox(x0, y0, x1, y1, 0.46, 1.04, "toilet")
             continue
-        t = max(0.08, t)
-        q = (a, at - t / 2, b, at + t / 2) if h else (at - t / 2, a, at + t / 2, b)
-        if overlaps(q, r, -0.01):
-            blocks.append(q)
-            thin_inside = thin_inside or typ == "其它"
-    for d in [dr["seg"] for dr in cad_doors(fl)] + list(c["doors"]):
-        h, at, a, b = door_line(d)
-        blocks.append((a - 0.05, at - (b - a), b + 0.05, at + (b - a)) if h else (at - (b - a), a - 0.05, at + (b - a), b + 0.05))
+        mb.pbox(x0, y0, x1, y1, 0.012, 0.05, "toilet")
+        mb.pbox(x0+0.13, y0+0.13, x1-0.13, y1-0.13, 0.05, 0.055, "m_dark")
 
-    def put(x0, y0, x1, y1, z0, z1, role):
-        q = (x0, y0, x1, y1)
-        if q[0] < r[0] - 1e-6 or q[2] > r[2] + 1e-6 or q[1] < r[1] - 1e-6 or q[3] > r[3] + 1e-6:
-            return False
-        if any(overlaps(q, z, -0.005) for z in blocks):
-            return False
-        mb.pbox(x0, y0, x1, y1, z0, z1, role)
-        return True
+    def counter(a, b, c, d, basins):
+        mb.pbox(a, b, c, d, 0.78, 0.82, "desk")
+        for x in basins:
+            mb.pbox(x-0.225, b+0.06, x+0.225, b+0.41, 0.82, 0.86, "toilet")
 
-    if "前室" not in c["name"] and not thin_inside and r[3] - r[1] >= 2.4:
-        n = 4
-        w = (r[2] - r[0] - 1.4) / n
-        for k in range(n + 1):
-            x = r[0] + 1.4 + k * w
-            put(x - 0.025, r[3] - 1.5, x + 0.025, r[3], 0.1, 1.9, "part")
-        for k in range(n):
-            x = r[0] + 1.4 + (k + 0.5) * w
-            put(x - 0.2, r[3] - 0.7, x + 0.2, r[3] - 0.1, 0, 0.42, "toilet")
-    if r[3] - r[1] >= 1.6:
-        put(r[0], r[1] + 0.4, r[0] + 0.55, r[3] - 0.4, 0, 0.85, "toilet") or put(r[2] - 0.55, r[1] + 0.4, r[2], r[3] - 0.4, 0, 0.85, "toilet")
+    if key == "26栋2F":
+        counter(15.60, 49.29, 17.72, 49.89, [16.241, 17.086])
+        for wall, front in [(46.13, 47.30), (49.89, 48.74)]:
+            end = 12.58
+            for x, edge in [(13.033, 13.537), (14.04, 14.543), (15.047, 15.55)]:
+                mb.pbox(edge-0.05, min(wall, front), edge+0.05, max(wall, front), 0.1, 1.9, "part")
+                mb.pbox(end, front-0.05, x-0.30, front+0.05, 0.1, 1.9, "part")
+                end = x + 0.30
+            mb.pbox(end, front-0.05, 15.60, front+0.05, 0.1, 1.9, "part")
+    elif key == "26栋3F":
+        counter(14.92, 47.21, 16.06, 47.71, [15.49])
+        for left, front, lo, hi, centers in [(12.58, 13.81, 46.13, 49.89, [46.85, 48.06, 49.28]),
+                                            (14.92, 16.15, 47.71, 49.89, [48.325, 49.375])]:
+            end = lo
+            for n, y in enumerate(centers):
+                if n:
+                    joint = (y + centers[n-1])/2
+                    mb.pbox(left, joint-0.01, front, joint+0.01, 0.1, 1.9, "part")
+                mb.pbox(front-0.01, end, front+0.01, y-0.30, 0.1, 1.9, "part")
+                end = y + 0.30
+            mb.pbox(front-0.01, end, front+0.01, hi, 0.1, 1.9, "part")
+        mb.pbox(17.43, 48.84, 17.88, 48.86, 0.45, 1.55, "part")
+    else:
+        # 28 栋两层隔间和小便斗隔板均已有 CAD 线段。
+        dx = 0.06 if key == "28栋3F" else 0
+        counter(14.87+dx, 46.19, 16.01+dx, 46.69, [15.44+dx])
 
 
 def cores(mb, Ct):
+    toilet_fixtures(mb, CUR["key"])
     for c in fl_cores(CUR["fl"]):
         r = c["rects"][0]
         mb.pbox(r[0], r[1], r[2], r[3], 0, 0.004, "core_fl")
@@ -602,8 +605,6 @@ def cores(mb, Ct):
             mb.pbox(d[0], d[1] + 0.06, d[2], d[1] + 0.14, 0, 2.4, "lift")       # 电梯门（关着）
             mb.pbox(d[0] - 0.15, d[1] + 0.06, d[0], d[1] + 0.2, 0, 2.6, "frame")
             mb.pbox(d[2], d[1] + 0.06, d[2] + 0.15, d[1] + 0.2, 0, 2.6, "frame")
-        else:                                           # 洗手间：北墙一排隔间、西墙洗手台
-            toilet_fixtures(mb, c, r)
         x, y = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2
         text(Ct, c["name"].replace("（现有）", ""), 0.55, x, y + (0.6 if "楼梯" in c["name"] else 0), H_EXT + 0.05, role="txt_grey")
 
@@ -647,6 +648,10 @@ def walls(mb, fl, extra_doors):
     """隔墙 3 m 高、不封顶；无尘车间外墙做到顶（实际还要封吊顶、装高效送风，模型不画吊顶，方便看里面）。"""
     if cad_walls(fl) is not None:                       # 按实测还原的层：图上的隔墙原样（门洞已经断开），3 m 高、不封顶
         for h, at, a, b, t, typ in cad_walls(fl):
+            if typ == "其它" and CUR["key"].startswith("28") and (at if h else a) >= 45.2 and 12.5 <= (a if h else at) <= 17.3:
+                q = (a, at-t/2, b, at+t/2) if h else (at-t/2, a, at+t/2, b)
+                mb.pbox(*q, 0.1, 1.9, "part")
+                continue
             t = max(0.08, t)
             if typ == "玻璃":
                 for z0, z1, mr in ((0, 0.1, "part"), (0.1, H_PART - 0.05, "glass"), (H_PART - 0.05, H_PART, "wall_top")):
@@ -820,7 +825,7 @@ def door_leaves(mb, fl):
             for k in range(n):
                 s0 = a + 0.05 + k * w
                 box(s0 + 0.01, s0 + w - 0.01, 0.02, DOOR_H - 0.01, "door_" + sw if sw else "door", 0.045)
-                hx = (s0 + w - 0.14) if k == 0 else (s0 + 0.14)
+                hx = (s0 + w - 0.14) if k == 0 and not dr.get("hinge_end") else (s0 + 0.14)
                 for off in (-0.05, 0.05):
                     box(hx - 0.015, hx + 0.015, 0.8, 1.5, "handle", 0.03, off)
         return

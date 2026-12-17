@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { layoutJson } from '../../无人仓储系统/server/src/layout/layout';
-import { buildStatic, materials, stairParts, type Layout } from '../../无人仓储系统/web/src/twin/scene';
+import { buildStatic, materials, stairParts, stairShowerPort, type Layout } from '../../无人仓储系统/web/src/twin/scene';
 import { walkBoxes } from '../../无人仓储系统/web/src/twin/walk';
 import { createLive, type Live } from '../demo-src/live';
 import { createVLift, setVLiftH1, VLIFT, PAD_KEYS } from './vlift';
@@ -589,8 +589,8 @@ for (const cs of L.CARGO26 ?? []) {
   const ports = (cs as { ports?: Array<[string, number, number, number]> }).ports ?? [], SZ: Record<string, string> = { W: '西', E: '东', S: '南', N: '北' };
   // 标签小字有宽度上限（clipSub）：同宽的门并成一组、宽的在前，如「南 2.5 · 西东 2.0 m」
   const grp = (tr: (w: string) => string, sep: string) => { const m = new Map<number, string[]>(); for (const q of ports) { const w = +(q[2] - q[1]).toFixed(2); m.set(w, [...(m.get(w) ?? []), tr(q[0])]); } return [...m].sort((p, q) => q[0] - p[0]).map(([w, ss]) => `${ss.join(sep)} ${wfmt(w)}`).join(' · ') + ' m'; };
-  const many = ports.length > 1 && cs.kind !== 'person';   // 12-07 晚 转角式人员风淋室（东进北出，门一样大）照旧只标「门 0.8 × 1.95 m」
-  const zh = many ? grp((w) => SZ[w] ?? w, '') : `门 ${dim}`, en = many ? grp((w) => w, '/') : `door ${dim}`;
+  const many = ports.length > 1 && cs.kind !== 'person';   // 12-07 晚 转角式人员风淋室（东进北出，门一样大）合并标注门净尺寸
+  const zh = many ? grp((w) => SZ[w] ?? w, '') : cs.kind === 'person' ? `门净 ${dim}` : `门 ${dim}`, en = many ? grp((w) => w, '/') : `door ${dim}`;
   addLab([cs.name, zh], [cs.name_en, en], /* 12-03 晚 位置说明（cs.at）不写进标签 */ (x0 + x1) / 2, (y0 + y1) / 2, ((cs as { z0?: number }).z0 ?? 0) + cs.H + 0.5 /* 12-04 下午 架高的输送线货淋门 */, '1F', '26', 450, 'room', 'room sub');
 }
 // 12-02 夜 供料管廊（照别家车间实拍画，layout.ts FEED_STRIP26 / RAW26.util）
@@ -617,7 +617,7 @@ if (L.GOWN26) {   // 12-02 西南楼梯间首层更衣（人员入口：外门 �
       const sgn = Math.abs(d[1] - q[1]) < 0.05 ? 1 : Math.abs(d[1] - q[3]) < 0.05 ? -1 : 0;   // 门在楼梯间南面 → 车间在南边（标签往车间那边挪）
       if (!sgn || (r.name.includes('货梯') && (d[0] + d[2]) / 2 > q[0] + 6)) continue;          // 货梯门不算
       // 12-04「这里还是做进里面吧」：西南楼梯这樘门洞里现在是风淋室出口（风淋室缩进楼梯间），不再标「楼梯门」，风淋室自己有标签
-      if ((L.CARGO26 ?? []).some((c) => c.kind === 'person' && c.rect[1] < d[1] && c.rect[3] > d[1] - 0.07 && c.rect[0] >= Math.min(d[0], d[2]) - 0.01 && c.rect[2] <= Math.max(d[0], d[2]) + 0.01)) continue;
+      if (stairShowerPort(L, d)) continue;
       const w = Math.abs(d[2] - d[0]);
       // 优先级 456：压过旁边的货淋门 / 风淋室 / 更衣（450–455），总览里也看得到这几樘门；标签挂在楼梯间实心块顶上（5.2 m，块高 4.8），少挡旁边那几个
       addLab(['楼梯门', `${wfmt(w)} m`], ['Stair door', `${wfmt(w)} m`], (d[0] + d[2]) / 2, d[1] + sgn * 0.6, 5.2, '1F', bk, 456, 'room', 'room sub');

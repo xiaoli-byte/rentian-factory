@@ -678,6 +678,13 @@ export const ROOMS26: Room[] = PLANT26.rooms.map((r) => ({
   ...(r.racks?.length ? { racks: r.racks.map(rect26) } : {}),
   ...(r.benches?.length ? { benches: r.benches.map((b) => [...rect26(b.slice(0, 4)), b[4]]) } : {}),
 }));
+// 西南原洞按墙、柱边界取宽。保留原始排机数据，设备门另按净开口建模。
+const swCore = ROOMS26.find(r => r.kind === 'core' && r.rects.some(q => entry26.stair.every((v,i) => Math.abs(q[i] - v) < 0.001)));
+if (swCore) {
+  const [a, b] = entry26.doorN, y = entry26.stair[3];
+  swCore.doors = [[a, y, b, y]];
+  swCore.note = '西南楼梯北墙原洞，安装前复测净高及防火分隔';
+}
 export const ZONES26 = [
   ...PLANT26.zones.map((z) => ({ name: z.name, kind: z.kind, rect: rect26(z.rect), slots: z.slots.map(rect26) })),
   // 11-17 注塑原料（建议，待注塑部确认）：地面划区，kind 'raw'。plant26.ts 是 模型/layout_26.py 生成的排机结果，建议的东西不进那边，在这里加
@@ -776,6 +783,7 @@ export const XDOOR26: Array<{ name: string; name_en: string; rect: number[]; h: 
 export interface CargoShower { name: string; name_en: string; at: string; at_en: string; rect: number[]; axis: 'x' | 'y'; open: number[][]; H: number; t: number; seal?: number[]; kind?: 'cargo' | 'person'; ports?: Array<[string, number, number, number]>; z0?: number }   // 12-04 下午 z0：整个货淋室的底高（架在输送线上的那个 2.2 m），缺省 0   // 12-03 ports：门不在一条直线上时 [哪面墙 W/E/S/N, 起, 止, 门高]
 // 12-03 按无尘车间草图：货淋室只留东北角一个（lx 17.4–20.2、ly 42.3–45.9）——东面从东侧通道进、南面出到洁净区（AMR 东北拐角北边），模具、物料都走这里；
 // 人员风淋室挪到西南角新隔的更衣间北墙（单人）。此前（12-02 夜 / 12-03「保持两樘」）：货梯旁一樘（物料）+ 东北角一樘（模具）+ 西南楼梯门口的风淋室
+const swShower = entry26.shower;
 export const CARGO26: CargoShower[] = [
   // 12-03「货淋门移动到另外一边」（截图：框住东北角货淋室，箭头指到西北角）：东北角的货淋室去掉，只留西北角这一个，模具、物料都走这里。
   // 此前 { …at: '洁净区东北角（模具、物料进）', rect: [17.4, 12.3, 20.2, 15.9], ports: [['E', 13.95, 15.85, 2.5], ['S', 17.8, 19.8, 2.5]] }
@@ -788,20 +796,17 @@ export const CARGO26: CargoShower[] = [
   // 南边让开西车道往东拐的转身圆（ly 39.575，余 0.13 m）。此前（12-04 下午）在北隔墙北边 rect [0.2, 11.7, 3.0, 14.5]、西 / 东门 2.0、南门 2.5 m（ports W / E / S）
   { name: '货淋门', name_en: 'Cargo air shower', at: '西北角北隔墙内（地牛、模具车直通，满载净空待核）', at_en: 'NW corner, through passage for pallet trucks and mould carts (clearance to verify)', rect: [0.2, +(39.75 + B26.oy).toFixed(2), 2.75, PART_N26W], axis: 'y',
     open: [[0.275, 2.675, 2.5]], H: 3.0, t: 0.08 },
-  // 12-03 晚「衣柜可以搬到门外，然后更衣在楼梯间，做风淋门」：风淋室挪到西南楼梯进车间那樘门（车间一侧，lx 0.75–1.75、ly 4.1–5.4），楼梯间首层更衣。此前在更衣间北墙 rect [5.75, -25.25, 6.75, -23.79]
-  // 12-04 用户截图框住风淋室和楼梯间更衣「这里还是做进里面吧」：风淋室整个缩进楼梯间，北头出口门在楼梯门洞里、和车间墙面齐平（ly 2.8–4.1），车间一侧不再凸出；
-  // 楼梯门洞（1.18 m）剩下两边各 0.09 m 补墙，原楼梯门扇不再画（风淋室两头门兼作楼梯间门，接火警自动打开）。此前 rect [0.75, -25.9, 1.75, -24.6]（车间一侧 ly 4.1–5.4）
   // 12-04 下午 用户截图（框住连廊输送线进北隔墙提升机凹口的那一头）「不要影响到过道，做物料输送的货淋门」：输送线式货淋通道，架在输送线上、贴凹口北墙外面
   // （lx 16.05–17.35、ly 43.19–44.79，长 1.6 × 宽 1.3 m），底板和输送线底一样高（2.2 m，下面货梯前通道照走人、疏散净高不变），顶 3.65 m（风机过滤箱到 3.77），吊杆吊在楼板上、地上不立柱。
   // 两头各一樘快速卷帘门（0.9 × 1.1 m，底 2.2、顶 3.3，南头那樘对着凹口北墙的穿墙口 2.15–3.35），互锁；通道里自带一段辊道（分段传送：箱子进来停住、两侧喷嘴吹 10–15 s、再往前送），
   // 上下两层台面（2.34 / 2.74）都从里面过，空箱回程也吹。规格、吹淋时间待厂家；输送线节拍要跟着核（每箱多停十几秒）
   ...(LINK_CONV?.hi ? [{ name: '输送线货淋门', name_en: 'Conveyor air shower', at: '连廊输送线进洁净区（架高，底下走人）', at_en: 'Link conveyor into the clean zone (raised, walkway below)',
     rect: [LC_X - 0.65, 10.42, LC_X + 0.65, PART_N26W] /* 12-07 晚「这个货淋门能否也做进车间呢？和图二的一样」：挪进洁净区、北面贴北隔墙南面（进口快速门对着墙上的高位穿墙口 2.35–3.55），南面出口落到提升机顶上；长 1.6 → 1.28 m（一箱 + 两头快速门），省出来给对接台。此前 [11.78, 13.38]（墙外） */ /* 12-07 提升机挪进洁净区：货淋通道贴北隔墙北面（墙外、非洁净一侧），出口快速门对着墙上的穿墙口。此前 12.94–14.54（贴墙外提升机北面）；13.19–14.79 */, axis: 'y' as const, open: [[LC_X - 0.45, LC_X + 0.45, 1.1]], H: 1.45, t: 0.06, z0: LINK_CONV.hi.clear }] : []),
-  // 12-07 晚 用户截图（楼梯间西半边北半截画红框「风淋门」+ 两个小框「衣柜」）「风淋门+更衣，一个独立的室」：风淋室往南接长到隔墙（ly 2.3–4.1，1.0 × 1.8 m），
-  // 改成转角风淋室——进门在东面（ly 2.8–3.6，对着更衣风淋室），出门照旧在北头楼梯门洞里、和车间墙面齐平（12-04「做进里面」，不往车间凸）。
-  // 此前 rect [0.75, -27.2, 1.75, -25.9]、axis 'y'、open [[0.85, 1.65, 1.95]]（南进北出）
-  { name: '风淋室', name_en: 'Air shower', at: '西南入口 → 洁净区（单人转角风淋，东进北出，原洞待核）', at_en: 'SW entry → clean zone (one person, corner type: in on the east, out on the north)', kind: 'person',
-    rect: [0.75, -27.78, 1.75, -25.9] /* 12-07 晚 出 CAD 时按实测图：南面贴到楼梯下小间南墙那条线的北面 ly 2.22（此前 2.3） */, axis: 'y', open: [], ports: [['E', -27.2, -26.4, 1.95], ['N', 0.85, 1.65, 1.95]], H: 2.2, t: 0.08 },
+  // 整机贴在原墙内侧，北门与原洞对中，机身不穿墙。两门按完成后通行净高控制。
+  { name: '风淋室', name_en: 'Air shower', at: '西南入口转角风淋，东进北出，原洞及防火分隔待核', at_en: 'SW corner shower, east entry and north exit, existing opening subject to review', kind: 'person',
+    rect: swShower.rect, axis: 'y', open: [], H: swShower.H, t: 0.08,
+    ports: [['E', swShower.east[0], swShower.east[1], swShower.clearHeight],
+            ['N', swShower.north[0], swShower.north[1], swShower.clearHeight]] },
 ];
 /** 12-02 西侧装卸口封墙（门洞在厂区模型里还开着，三维页补一块墙）：rect = 墙体范围（世界），h = 原门洞高 */
 // 12-02 夜 西北卷帘门（世界 y 11.84–14.64，高 3.0）卷帘拆掉：中间 1.5 m 双扇平开疏散门（EXIT26，直通室外，平时关闭），两边和门上封墙；楼外货淋门不要了

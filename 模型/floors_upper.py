@@ -2494,6 +2494,40 @@ def _mirror26_3f(floors):
     return floors
 
 
+def _toilet_swings(key, fl):
+    """按匠芯 11-28 平面区分前室敞口与内门。28 栋两层男卫原来只有隔墙缺口。"""
+    doors = cad_doors(fl)
+    if key.startswith("28"):
+        offset = 0.06 if key == "28栋3F" else 0
+        # 女卫自前室侧入，南墙连续，门开向女卫。不能在走廊墙上再开一次。
+        women = next(c for c in fl_cores(fl) if c["name"] == "女卫")
+        old, = women["doors"]
+        x = women["rects"][0][2]
+        opening = [x, 45.29, x, 46.09]
+        for d in doors:
+            if d["seg"] == old:
+                d.update(id="女卫门", seg=opening, swing="西")
+        women["doors"] = [opening]
+        for room in fl["rooms"]:
+            if room["name"] == "电梯厅":
+                room["doors"] = [seg for seg in room["doors"] if seg != old]
+        for i, (h, at, lo, hi, t, kind) in enumerate(fl["walls"]):
+            if h and at == old[1] and hi == old[0]:
+                fl["walls"][i] = (h, at, lo, x, t, kind)
+            elif not h and at == x and lo < opening[1] and hi > opening[3]:
+                fl["walls"][i] = (h, at, opening[3], hi, t, kind)
+                fl["walls"].append((h, at, lo, opening[1], t, kind))
+        a = round(16.16 + offset, 3)
+        b = round(a + 0.80, 3)
+        doors.append(dict(seg=[a, 46.74, b, 46.74], type="单开", id="男卫门", w=0.8))
+        # 余隙是门垛，两端分别与台盆和工具间一侧隔墙相接。
+        fl["walls"].extend([(True, 46.74, round(a - 0.15, 3), a, 0.1, "隔墙"),
+                            (True, 46.74, b, round(b + 0.15, 3), 0.1, "隔墙")])
+    for d in doors:
+        if d.get("id") in ("卫生间门", "男卫门") and d["seg"][1] == d["seg"][3]:
+            d.update(swing="北", hinge_end=True)
+
+
 def _packaging_swings(fl):
     """按相邻房间识别包装车间的两樘相邻门。CAD 按 id 所在侧开，三维按 swing 开。"""
     adjacent = {r["name"]: r["doors"] for r in fl["rooms"] if r["name"] in ("电梯厅", "治具房", "包装车间")}
@@ -2509,6 +2543,7 @@ def _packaging_swings(fl):
 FLOORS = _mirror26_3f(_exit28_1204(_fire_fix_1203(_apply_cad({"26栋2F": floor_26_2f(), "26栋3F": floor_26_3f(), "28栋2F": floor_28_2f(), "28栋3F": floor_28_3f()}))))   # 11-17 起四层都按实测布置图还原；12-03 晚 消防改两部楼梯；12-16 晚 26栋3F 套用 28栋2F
 for _k, _fl in FLOORS.items():                       # 垂直输送机井道：楼上按实测布置图的位置（1F 和厂区三维页的井道还是原位置）
     _packaging_swings(_fl)
+    _toilet_swings(_k, _fl)
     for _nm, _q in _fl.get("equip", []):
         if _nm == "垂直输送机" and _fl.get("source") == "cad":
             VLIFT[_k[:2]] = _q

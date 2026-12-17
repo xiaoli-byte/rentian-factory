@@ -43,7 +43,7 @@ OUTDIR = os.environ.get("RT_PW_OUT") or os.path.join(ROOT, "模型", "_出图", 
 OUT = os.path.join(OUTDIR, "稔田厂区%s_%s.dxf" % (NAME, TAG))
 STAGE = "报建底图（待设计盖章）"
 WALL_LAYERS = M.PLAN_WALL_LAYERS   # 12-04 加垂直输送机井道防火隔墙；12-04 晚 挪到 make_cad_dxf（底图拆除区清理共用）
-KEEP = {"new": set(WALL_LAYERS) | {M.SHOWER_FILL, M.SHOWER_MARK, "稔田-门", "稔田-快速门卷帘", "稔田-新开门洞", "稔田-房间名称", "稔田-说明", "稔田-图框", "稔田-图框细线"},
+KEEP = {"new": set(WALL_LAYERS) | {"稔田-卫生间", M.SHOWER_FILL, M.SHOWER_MARK, "稔田-门", "稔田-快速门卷帘", "稔田-新开门洞", "稔田-房间名称", "稔田-说明", "稔田-图框", "稔田-图框细线"},
         "demo": {"稔田-说明", "稔田-图框", "稔田-图框细线", "稔田-新开门洞", "稔田-楼板开洞"}}[KIND]   # 12-04 拆除图带楼上楼板开洞
 # 新建墙按材料填充：图层 → (图案, 比例, 颜色, 图例说明)
 FILL = {
@@ -72,7 +72,8 @@ FLOOR_NOTES = {
     "new": {"28栋1F": ["西北楼梯首层外门（新开 1.5 m）是 28栋1F 第二个安全出口；西南出货门洞整樘卷帘门，不计入疏散。"],
             "28栋2F": ["西南楼梯间补砌 200 隔墙到楼板底，1.5 m 乙级防火门往楼梯间开（封闭楼梯间）。"],
             "28栋3F": ["西南楼梯口补墙，1.5 m 乙级防火门往楼梯间开，取消原四扇推拉门（封闭楼梯间）。"],
-            "26栋1F": ["西北卷帘门维持原洞口，门旁不补墙、不开新门。卷帘门不计入疏散，车间第二出口须由消防设计核定。"]},
+            "26栋1F": ["西北卷帘门维持原洞口，门旁不补墙、不开新门。卷帘门不计入疏散，车间第二出口须由消防设计核定。",
+                     "西南风淋按设备门净高2100控制，原洞不扩。西南外门门槛抬高150，须从槛顶复测净高，不足2100报设计处理。"]},
 }
 PW_LAYERS = [("报建-新建墙填充", 5, "Continuous", 13), ("报建-拆除墙", 1, "DASHED", 35), ("报建-拆除填充", 1, "Continuous", 13),
              ("报建-开洞", 1, "Continuous", 35), ("报建-门标注", 7, "Continuous", 13), ("报建-图例", 7, "Continuous", 18), ("报建-窗", 4, "Continuous", 25),
@@ -131,7 +132,7 @@ def door_label(d, notes):
     if w < 0.3 or typ == "电梯门" or "敞开" in typ or "洞" in typ:
         return None
     mm = int(round(w * 1000 / 50.0) * 50)
-    fire = any("防火" in n for n in notes) or "防火" in typ   # 12-07 晚 1F 门类型里写了防火（更衣风淋室门 = 单开乙级防火门）
+    fire = any("防火" in n for n in notes) or "防火" in typ
     if "卷" in typ or "帘" in typ:
         s = "卷帘门 %d" % mm
     elif "快速" in typ:
