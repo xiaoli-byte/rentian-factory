@@ -205,6 +205,43 @@ class DoorSwingTest(unittest.TestCase):
                 self.assertLess(M.to_local(sh, pos.x, pos.y)[1], 45.14)
                 self.assertEqual(sum(e.dxf.text == str(p["no"]) for e in tags), 1)
 
+    def test_wc_stacks_clear_fixtures_and_connect_to_main(self):
+        import make_water_system as ws
+        from shapely.geometry import Point
+        from ezdxf.enums import TextEntityAlignment as TA
+        design = ws.get_design()
+        for bld, path in ws.MAIN_1F.items():
+            self.assertEqual(path[0], design["risers"][bld[:2]+"-JL-1"]["pos"])
+            self.assertEqual(path[0][0], path[1][0])
+        for k in ws.ORDER:
+            sh = M.Sheet.__new__(M.Sheet)
+            sh.msp = ezdxf.new().modelspace()
+            sh.xr = sh.yb = 0
+            M.draw_toilets(sh, k)
+            ws.plan_draw(sh, sh.msp, k, M.floor_data(k), {"M": M, "TA": TA})
+            marks = [e for e in sh.msp.query('CIRCLE[layer=="水-立管"]')
+                     if e.dxf.radius == ws.WC_STACK_MARK_MM]
+            self.assertEqual(len(marks), 3, k)
+            for mark in marks:
+                c = mark.dxf.center
+                pos = M.to_local(sh, c.x, c.y)
+                self.assertTrue(any(Point(pos).distance(Point(xy)) < .0001
+                                    for rid, xy in ws.WC_STACKS.items() if rid[:2] == k[:2]))
+                for fx in M.toilets().get(k, {}).get("fixtures", []):
+                    self.assertGreater(Point(pos).distance(box(*fx["box"])), mark.dxf.radius/1000, k)
+            wc_issues = [s for s in design["issues"] if s.startswith(k+" 立管 ") and
+                         any(rid in s for rid in ws.WC_STACKS)]
+            self.assertEqual(wc_issues, [], k)
+            self.assertFalse(any("示意点与蹲位重叠" in e.dxf.text for e in sh.msp.query("TEXT")))
+
+    def test_wc_stacks_report_collision_in_each_affected_floor(self):
+        import make_water_system as ws
+        design = ws.get_design()
+        old = dict(design["risers"]["28-JL-1"], pos=(12.9, 48.4))
+        issues = ws.riser_issues({"28-JL-1": old}, [], M)
+        for key in ("28栋1F", "28栋2F", "28栋3F"):
+            self.assertIn(key + " 立管 28-JL-1 示意圆压住蹲便器", issues)
+
     def test_seated_wc_locations_and_clearance(self):
         import json
         import os

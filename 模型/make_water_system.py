@@ -7,7 +7,7 @@
 
 数从哪来（不写死的不写死）：
   · 房间位置、设备位置：现行模型（make_cad_dxf.floor_data，施工图模式），和 建施 / 装施 / 电施 同一套底图。
-  · 卫生间、茶水间的洁具数量：匠芯 11-30 给排水图上数出来的（本脚本 POINTS 里注明「匠芯图」），现行布局没有改卫生间。
+  · 卫生间及茶水间的器具以匠芯图和 POINTS 变更为准。28 栋三层男、女卫各有一处蹲改坐。
   · 更衣洗手台、实验室洗手盆、吧台、洗眼器：现行布局里有这些功能（layout_26.py / floors_upper.py 的说明），数量是我按功能定的，待生产确认。
   · 要排水的设备：《设备清单及用电（按楼栋楼层）》「排水」页的判断（make_equipment_power_by_floor.DRAIN_RULES），位置取现行模型。
   · 器具的额定流量、当量、同时使用百分数、管径和立管通水能力：GB 50015-2019《建筑给水排水设计标准》的表值（FIX / STD，2026-12-15 查证，出处见各项注释）。
@@ -239,18 +239,26 @@ def R(id_, bld, kind, name, pos, floors, note=""):
     return dict(id=id_, bld=bld, kind=kind, name=name, pos=pos, floors=floors, note=note)
 
 
+# 按多层现状墙线和洁具共同试排，图上表示接入侧，不代表原管实测点或穿板孔位。
+# 首层总表、干管和管综都从同一根 JL-1 取基点，避免挪位后首层仍连往旧点。
+WC_STACKS = {
+    "26-JL-1": (12.77, 47.63), "26-WL-1": (12.77, 48.48), "26-FL-1": (17.72, 47.92),
+    "28-JL-1": (12.66, 48.40), "28-WL-1": (12.66, 47.40), "28-FL-1": (17.53, 47.08),
+}
+WC_STACK_MARK_MM = 90  # 平面图示意圆半径，非实物管径或套管尺寸
+
 RISERS = [
-    R("26-JL-1", "26栋", "J", "给水立管（卫生间一带，接原入户给水主管）", (13.2, 49.3), ["1F", "2F", "3F", "楼顶"], "既有给水主管的位置、管径、水压待现场核实"),
+    R("26-JL-1", "26栋", "J", "给水立管（卫生间一带，接原入户给水主管）", WC_STACKS["26-JL-1"], ["1F", "2F", "3F", "楼顶"], "沿墙试排，实测原管位置、管径及水压后定接驳"),
     R("26-JL-2", "26栋", "J", "给水立管（西南楼梯间，新增）", (8.7, 0.7), ["1F", "2F", "3F"], "新增；从 1F 给水干管接出"),
-    R("26-WL-1", "26栋", "W", "污水立管（卫生间，利用既有立管）", (13.2, 48.3), ["1F", "2F", "3F", "楼顶"], "既有立管的位置、管径和完好情况待现场核实；不能用时原位新做"),
-    R("26-FL-1", "26栋", "F", "废水立管（茶水间，立在卫生间一侧的墙边）", (17.8, 49.55), ["1F", "2F", "3F", "楼顶"], "新增或利用既有，待现场核实；一层这一段在模具保养区北墙边，让开设备"),
+    R("26-WL-1", "26栋", "W", "污水立管（卫生间，利用既有立管）", WC_STACKS["26-WL-1"], ["1F", "2F", "3F", "楼顶"], "沿墙试排，复核原管位置、管径和状况后定接驳，禁止直接开孔"),
+    R("26-FL-1", "26栋", "F", "废水立管（茶水间，立在卫生间一侧的墙边）", WC_STACKS["26-FL-1"], ["1F", "2F", "3F", "楼顶"], "沿墙试排，一层靠模具保养区西侧，实测原管和设备后接入"),
     R("26-FL-2", "26栋", "F", "废水立管（西南楼梯间，新增）", (8.7, 1.6), ["1F", "2F", "3F", "楼顶"], "新增；出户位置待现场核实"),
     R("26-PL-1", "26栋", "P", "车间设备排水干管（1F 注塑机排水）", (1.2, 21.0), ["1F"], "只在 1F；做地漏加埋地管还是排水沟、往哪边出户，待注塑部和现场定"),
-    R("28-JL-1", "28栋", "J", "给水立管（卫生间一带，接原入户给水主管）", (12.9, 48.4), ["1F", "2F", "3F"], "既有给水主管的位置、管径、水压待现场核实"),
+    R("28-JL-1", "28栋", "J", "给水立管（卫生间一带，接原入户给水主管）", WC_STACKS["28-JL-1"], ["1F", "2F", "3F"], "沿墙试排，实测原管位置、管径及水压后定接驳"),
     R("28-JL-2", "28栋", "J", "给水立管（西南楼梯间内东南角，新增）", (7.9, 0.45), ["1F", "2F", "3F"], "新增；从 1F 给水干管接出；让开楼梯间的门"),
     R("28-JL-3", "28栋", "J", "给水立管（实验室西墙，新增）", (0.5, 29.4), ["1F", "2F", "3F"], "新增；从 1F 给水干管接出。一、二层这一段贴西墙内侧走（一层在成品仓里），管下不放货架或设接水盘，离门洞边不小于 0.5 m"),
-    R("28-WL-1", "28栋", "W", "污水立管（卫生间，利用既有立管）", (12.9, 47.4), ["1F", "2F", "3F", "楼顶"], "既有立管的位置、管径和完好情况待现场核实；不能用时原位新做"),
-    R("28-FL-1", "28栋", "F", "废水立管（茶水间，立在卫生间东墙内侧）", (17.45, 48.5), ["1F", "2F", "3F", "楼顶"], "新增或利用既有，待现场核实；一层这一段在洗手间里，不进电池仓"),
+    R("28-WL-1", "28栋", "W", "污水立管（卫生间，利用既有立管）", WC_STACKS["28-WL-1"], ["1F", "2F", "3F", "楼顶"], "沿墙试排，复核原管位置、管径和状况后定接驳，禁止直接开孔"),
+    R("28-FL-1", "28栋", "F", "废水立管（茶水间，立在卫生间东墙内侧）", WC_STACKS["28-FL-1"], ["1F", "2F", "3F", "楼顶"], "新增或利用既有，待现场核实；一层这一段在洗手间里，不进电池仓"),
     R("28-FL-2", "28栋", "F", "废水立管（西南楼梯间内东南角，新增）", (8.5, 0.45), ["1F", "2F", "3F", "楼顶"], "新增；出户位置待现场核实；让开楼梯间的门"),
     R("28-FL-3", "28栋", "F", "废水立管（实验室西墙，新增）", (0.5, 30.0), ["1F", "2F", "3F", "楼顶"], "新增；出户位置待现场核实。一、二层这一段贴西墙内侧走，要求同 JL-3"),
 ]
@@ -488,7 +496,16 @@ def riser_issues(risers, pts, M):
     for rid, r in risers.items():
         for f in r["floors"]:
             if r["bld"] + f in fds:
-                test(r["bld"] + f, r["pos"], "立管 " + rid)
+                key = r["bld"] + f
+                test(key, r["pos"], "立管 " + rid)
+                # 用水点本身可位于洁具上。这里只筛查立管符号和洁具外框。
+                x, y = r["pos"]
+                radius = (WC_STACK_MARK_MM if rid in WC_STACKS else 230) / 1000
+                for fixture in M.toilets().get(key, {}).get("fixtures", []):
+                    x0, y0, x1, y1 = fixture["box"]
+                    dist = math.hypot(max(x0-x, x-x1, 0), max(y0-y, y-y1, 0))
+                    if dist < radius:
+                        out.append("%s 立管 %s 示意圆压住%s" % (key, rid, fixture["kind"]))
     for p_ in pts:
         if p_["key"] in fds and 0 <= p_["pos"][0] <= fds[p_["key"]]["shell"]["W"]:
             test(p_["key"], p_["pos"], "用水点 %d %s" % (p_["no"], p_["name"]))
@@ -588,8 +605,8 @@ def branch_mid(p, a, b, drain):
     return a[0], b[1]
 
 
-MAIN_1F = {"26栋": [(13.2, 49.3), (13.2, 46.5), (3.24, 46.5), (3.24, 38.22), (0.6, 38.22), (0.6, 4.48), (3.0, 4.48), (3.0, 3.5), (8.7, 3.5), (8.7, 0.7)],          # 一层给水干管走向（示意）：从卫生间一带的入户点沿西墙到西南楼梯间
-           "28栋": [(12.9, 48.4), (12.9, 45.8), (0.6, 45.8), (0.6, 4.3), (7.9, 4.3), (7.9, 0.45)]}
+MAIN_1F = {"26栋": [WC_STACKS["26-JL-1"], (WC_STACKS["26-JL-1"][0], 46.5), (3.24, 46.5), (3.24, 38.22), (0.6, 38.22), (0.6, 4.48), (3.0, 4.48), (3.0, 3.5), (8.7, 3.5), (8.7, 0.7)],          # 一层给水干管走向（示意）：从卫生间一带的入户点沿西墙到西南楼梯间
+           "28栋": [WC_STACKS["28-JL-1"], (WC_STACKS["28-JL-1"][0], 45.8), (0.6, 45.8), (0.6, 4.3), (7.9, 4.3), (7.9, 0.45)]}
 SLOPE = {50: "0.026", 75: "0.026", 100: "0.026", 150: "0.007"}                                              # 排水横支管坡度（GB 50015-2019 第 4.5.6 条，见设计说明）
 
 
@@ -616,14 +633,18 @@ def plan_draw(sh, msp, key, fd, ctx):
 
     rs = [r for r in D["risers"].values() if r["bld"] == bld and fl in r["floors"]]
     mine = [p for p in D["pts"] if p["key"] == key]
-    # 三层共用前室旁空间有限。只将本张图的洁具文字、支管规格及水表说明移到图右空白处。
+    # 三层变更后，器具数量与水表说明排在右侧。其余两处男女卫仅在原位标房名。
     wc = [p for p in mine if key == "28栋3F" and p["name"] in ("男卫", "女卫")]
-    if wc:
+    if wc or key in ("26栋3F", "28栋2F"):
+        rooms = ctx["M"].toilets()[key]["rooms"]
         for e in list(msp.query('TEXT[layer=="稔田-卫生间"]')):
             pt = e.get_placement()[1]
             x, y = ctx["M"].to_local(sh, pt.x, pt.y)
-            if 12.4 < x < 17.8 and 45.1 < y < 48.9:
+            if any(x0 < x < x1 and y0 < y < y1 for r in rooms for x0, y0, x1, y1 in r["rects"]):
+                if not wc and e.dxf.text in ("男卫", "女卫"):
+                    continue
                 msp.delete_entity(e)
+    if wc:
         for p in wc:
             x = 17.12 if p["name"] == "男卫" else 15.88
             no = p["no"]
@@ -637,7 +658,7 @@ def plan_draw(sh, msp, key, fd, ctx):
                     *sh.P(x-.70, 44.38), 195, "水-排水", align=TA.MIDDLE_LEFT)
         sh.text("水箱坐便器接管详水施-13，复测坑距", *sh.P(13.53, 44.38), 190,
                 "水-标注", align=TA.MIDDLE_LEFT)
-        sh.text("JL-1 示意点与蹲位重叠，须实测原管后沿墙接入", *sh.P(13.18, 44.38), 190,
+        sh.text("立管沿墙试排，实测原管后接入，禁止据此开孔", *sh.P(13.18, 44.38), 190,
                 "水-标注", align=TA.MIDDLE_LEFT)
     # 一层给水干管（示意）
     if fl == "1F":
@@ -666,7 +687,8 @@ def plan_draw(sh, msp, key, fd, ctx):
                 continue
             mid = branch_mid(p, a, b, bool(off))
             msp.add_lwpolyline([P_(a), P_(mid), P_(b)], dxfattribs=dict(layer=lay))
-            if p in wc:
+            if rid in WC_STACKS and p["pos"][1] > 45:
+                # 卫生间短管的规格已逐点列于表中，避免在洁具与门洞上重复标字。
                 continue
             if lay == "水-给水":
                 txt = dn_txt(p["dn_s"])
@@ -691,17 +713,34 @@ def plan_draw(sh, msp, key, fd, ctx):
     # 立管
     for r in rs:
         c = P_(r["pos"])
-        msp.add_circle(c, 230, dxfattribs=dict(layer="水-立管"))
-        msp.add_lwpolyline([(c[0] - 230, c[1]), (c[0] + 230, c[1])], dxfattribs=dict(layer="水-立管"))
-        if r["kind"] != "J":
-            msp.add_lwpolyline([(c[0], c[1] - 230), (c[0], c[1] + 230)], dxfattribs=dict(layer="水-立管"))
-        up = r["kind"] == "J"                                    # 给水立管和排水立管常常挨着：一个写上面、一个写下面
-        if wc and r["id"] in ("28-FL-1", "28-JL-1", "28-WL-1"):
+        at_core = r["id"] in WC_STACKS
+        rad = WC_STACK_MARK_MM if at_core else 230
+        msp.add_circle(c, rad, dxfattribs=dict(layer="水-立管"))
+        msp.add_line((c[0]-rad, c[1]), (c[0]+rad, c[1]), dxfattribs=dict(layer="水-立管"))
+        up = r["kind"] == "J"
+        if not up:
+            msp.add_line((c[0], c[1]-rad), (c[0], c[1]+rad), dxfattribs=dict(layer="水-立管"))
+        if at_core:
+            # 同墙两根分别引往上、下空白处，外侧尺寸线不动。
             x, y = r["pos"]
-            x += {"28-FL-1": 0, "28-JL-1": .37, "28-WL-1": -.82}[r["id"]]
+            dx = {"26-JL-1": -.51, "26-WL-1": .60 if fl == "2F" else .85, "26-FL-1": .83,
+                  "28-JL-1": .51, "28-WL-1": -.48, "28-FL-1": .37 if fl == "2F" else .72}[r["id"]]
+            at = x + dx
             dn = r["seg"][fl]["dn"] if up else r["dn"]
-            sh.poly([P_((r["pos"][0], y+.23)), P_((x, y+.48)), P_((x, 49.31))], "水-立管", closed=False)
-            sh.text("%s %s" % (r["id"][3:], dn_txt(dn)), *sh.P(x, 49.42), 190, "水-标注", align=TA.MIDDLE_RIGHT)
+            if r["kind"] == "F":
+                via = [(x + rad/1000, y), (at, y+.32)]
+            elif r["id"] == "28-JL-1":
+                via = [(x, y+rad/1000), (x, y+.30), (at, Dp+.10)]
+            else:
+                via = [(x+math.copysign(rad/1000, dx), y), (at, y+.28)]
+            sh.poly([P_(a) for a in via + [(at, Dp+.16)]], "水-立管", closed=False)
+            if bld == "26栋":
+                # 北墙外两道尺寸线间仅约 900，编号与管径分行。
+                for off, txt in ((.132, r["id"][3:]), (-.132, dn_txt(dn))):
+                    sh.text(txt, *sh.P(at+off, Dp+.48), 162, "水-标注", align=TA.MIDDLE_CENTER)
+            else:
+                sh.text("%s %s" % (r["id"][3:], dn_txt(dn)), *sh.P(at, Dp+.23),
+                        167, "水-标注", align=TA.MIDDLE_RIGHT)
             continue
         sh.text("%s %s" % (r["id"][3:], dn_txt(r["seg"][fl]["dn"] if up and fl in r["seg"] else r["dn"])), c[0], c[1] + (640 if up else -640), 300, "水-标注", align=TA.MIDDLE_CENTER)
     # 水表位置（12-17 同事的计量补充，品红）：楼层表在立管旁，进楼总表在入户点；屋面那块画在三层图上
@@ -724,22 +763,43 @@ def plan_draw(sh, msp, key, fd, ctx):
             lab1 = "%s水表 %s DN%d%s" % (where, m["id"], m["dn"], "（在屋面）" if m["floor"] == "楼顶" else "")
             lab2 = "%s %s支管起点阀门后（%s）" % (m["riser"][3:], where, nm if len(nm) <= 16 else nm[:15] + "…")
         mx, my = c[0] + 700, c[1] + dy
-        if wc and m["riser"] == "28-JL-1":
-            # 水表符号在本层给水支管旁，长说明与用水点表对齐。
-            mx, my = sh.P(14.55, 47.99)
-            sh.text(lab1, *sh.P(14.56, 44.38), 205, "水-计量", align=TA.MIDDLE_LEFT)
-            sh.text(lab2, *sh.P(14.21, 44.38), 190, "水-计量", align=TA.MIDDLE_LEFT)
-        msp.add_lwpolyline([(mx - 300, my - 210), (mx + 300, my - 210), (mx + 300, my + 210), (mx - 300, my + 210)], close=True, dxfattribs=dict(layer="水-计量"))
-        sh.text("表", mx, my, 230, "水-计量", align=TA.MIDDLE_CENTER)
+        # 立管旁的示意符号与表号分开排。卫生间内不压洁具、隔间门和器具数量。
+        core_meter = m["total"] or m["riser"] in WC_STACKS
+        if core_meter:
+            extra = m["total"] or m["floor"] == "楼顶"
+            symbols = {"26栋1F": (13.51, 48.60), "26栋2F": (14.06, 47.63), "26栋3F": (14.03, 47.63),
+                       "28栋1F": (13.52, 48.40), "28栋2F": (14.48, 48.40), "28栋3F": (14.48, 48.40)}
+            offsets = {"26栋1F": (13.96, 46.18), "26栋2F": (14.63, 44.97), "26栋3F": (14.64, 44.99),
+                       "28栋1F": (11.94, 44.73), "28栋2F": (15.32, 44.55), "28栋3F": (14.56, 44.38)}
+            pos = symbols[key]
+            if m["total"]:
+                pos = (base[0], base[1]-.48)
+            mx, my = sh.P(*pos)
+            x, y = offsets[key]
+            if extra:
+                x += .91 if key != "28栋1F" else -.91
+            if key in ("26栋3F", "28栋2F"):
+                # 电梯厅窄处缩成两行，表位与支管对应关系另见水施系统图。
+                lab1, lab2 = "%s表 DN%d" % (where, m["dn"]), m["id"]
+            if m["floor"] == "楼顶":
+                # 屋面水表只在水施-09 旁注，不能把屋面表画成女卫隔间内的楼层表。
+                mx, my = sh.P(x+.32, y-.17)
+            sh.text(lab1, *sh.P(x, y), 183, "水-计量", align=TA.MIDDLE_LEFT)
+            sh.text(lab2, *sh.P(x-.34, y), 165, "水-计量", align=TA.MIDDLE_LEFT)
+        half_w, half_h = (160, 115) if core_meter else (300, 210)
+        msp.add_lwpolyline([(mx-half_w, my-half_h), (mx+half_w, my-half_h),
+                            (mx+half_w, my+half_h), (mx-half_w, my+half_h)], close=True,
+                           dxfattribs=dict(layer="水-计量"))
+        sh.text("表", mx, my, 148 if core_meter else 230, "水-计量", align=TA.MIDDLE_CENTER)
         n_wm += 1
-        if wc and m["riser"] == "28-JL-1":
+        if core_meter:
             continue
         sh.text(lab1, mx + 450, my + 150, 260, "水-计量", align=TA.MIDDLE_LEFT)
         sh.text(lab2, mx + 450, my - 230, 220, "水-计量", align=TA.MIDDLE_LEFT)
     # 用水点
     for p in mine:
         c = P_(p["pos"])
-        radius = 205 if p in wc else 300
+        radius = 190 if p["pos"][1] > 45 and p["js"] in WC_STACKS else 300
         msp.add_circle(c, radius, dxfattribs=dict(layer="水-用水点"))
         sh.text("%d" % p["no"], c[0], c[1], radius, "水-用水点", align=TA.MIDDLE_CENTER)
     # 左上角：本层用水点表
@@ -751,7 +811,7 @@ def plan_draw(sh, msp, key, fd, ctx):
             t += "  同层侧排，电池仓顶禁穿板"
         rows.append((("circle", "水-用水点"), t))
     rows.append((("line", "水-给水"), "蓝实线 给水，橙虚线 排水，绿虚线 冷凝水；线旁 = 管径、坡度（走向示意）"))
-    rows.append((("circle", "水-立管"), "红圈 = 立管（位置待现场核实）；器具见一览表"))
+    rows.append((("circle", "水-立管"), "红圈为立管试排，实测原管后定接驳，禁止据此开孔"))
     if n_wm:
         rows.append((("box", "水-计量"), "品红 = 水表（我方供，无线，不布线、不接电），装在支管起点阀门后；JL-2 不装"))
     if fl == "1F":
@@ -761,7 +821,7 @@ def plan_draw(sh, msp, key, fd, ctx):
     notes = ["圆圈里的数字 = 用水点编号，同《用水点一览表》；红圈 = 立管，蓝实线 = 给水支管、橙虚线 = 排水支管、绿虚线 = 冷凝水管，都是走向示意；线旁的字 = 这一段的管径和坡度（i），接管做法见《卫生间、茶水间接管大样》。"
              "给水支管沿墙或吊顶内敷设（标高：贴梁底或吊顶内，接器具处沿墙下到配件高度）；除 28 栋二层茶水间同层侧排外，排水横支管在本层楼板下（下一层吊顶内）敷设，按坡度坡向立管，穿楼板处做防水套管和防火封堵；具体路由由施工单位深化。",
              "空调冷凝水不进本套的排水立管：每个室外机位一根外墙冷凝水立管（绿圈，编号和位置同暖施空调平面图），室内机的冷凝水管随冷媒管到外墙接入，立管底部排到室外雨水沟。",
-             "既有给水主管、排水立管、化粪池和室外检查井的位置本套没有资料，图上的立管位置是按用水点就近放的，须现场核实后调整。"]
+             "卫生间立管沿墙试排。实测原管、结构和检修空间后定接驳与防水收口，禁止按示意坐标开孔。复核室外检查井和化粪池。"]
     if any(side_waste(p) for p in mine):
         notes.append("茶水间靠卫生间侧局部架空，地漏及洗涤盆同层侧排至 28-FL-1，禁穿电池仓顶板。复测立管接口、存水弯、坡降和防水收口后定架空高度。设接水盘和漏水报警。")
     if fl == "1F":
@@ -893,7 +953,7 @@ def build_sheets(D, plan_recs, path):
                 msp.add_line((xs[j], y - rh), (xs[j], y), dxfattribs=dict(layer="稔田-图框细线"))
             T(v, xs[j] + 1.5, y - rh / 2, 2.7, TA.MIDDLE_LEFT, maxw=cw[j] - 2.5)
         y -= rh
-    foot = ["本套按现行布局出，用来给施工单位报价、备料和深化；管径按 GB 50015-2019《建筑给水排水设计标准》的表值初选，是设计底稿，",
+    foot = ["本套供会审、估价和深化使用，禁止据此备料或开孔。管径按 GB 50015-2019《建筑给水排水设计标准》的表值初选，是设计底稿，",
             "图签的设计、校对、审核、审定和出图章留空，须经有资质的给排水设计单位复核、签字、盖章后才能作为施工依据。带「※」「待确认」的是假设或没定的。",
             "配套：《建筑施工图（报建）》建施、《装修全套图（补充）》装施、《配电系统图》电施、《用水点一览表》xlsx。",
             "本套不含：消防给水（消火栓、喷淋）、注塑冷却水和压缩空气等工艺管道、雨水、室外管网和化粪池；这些另行出图。匠芯 11-30 施工图的给排水图以本套为准。"]
@@ -908,7 +968,7 @@ def build_sheets(D, plan_recs, path):
     paras = [("h", "一、范围和依据"),
              ("p", "本套是 %s %s 的室内生活给水、排水和空调冷凝水、设备排水系统图：两栋的给水系统图、排水系统图，六层的给排水平面图和用水点一览表，共 %d 张。"
               "范围从各栋既有入户给水主管开始，到室内排水出户为止。" % (OWNER, PROJECT, len(sheets))),
-             ("p", "用水点按现行布局：卫生间、茶水间的洁具数量取匠芯 11-30 给排水图（现行布局没有改卫生间）；更衣洗手台、实验室、吧台、洗眼器按现行布局里的功能列；"
+             ("p", "卫生间及茶水间以匠芯图为底。28栋三层男、女卫各改一台水箱坐便器，两处内入口敞开。更衣洗手台、实验室、吧台、洗眼器按现行布局列入。"
               "要排水的设备取《设备清单及用电（按楼栋楼层）》「排水」页。两栋合计：%s。" % "、".join("%s %d" % (FIX[k]["name"], n) for k, n in n_fix.items() if FIX[k].get("count"))),
              ("h", "二、系统和管径规则")]
     paras.insert(len(paras) - 1, ("p", "第二版（2026-12-16）比第一版多的：空调冷凝水改成接暖施的外墙冷凝水立管（%d 根），取消原来每栋一根的室内冷凝水立管；28栋的茶水间废水立管、西南角给水和废水立管挪了位置，"
