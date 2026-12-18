@@ -43,7 +43,7 @@ h3{font-size:14px;margin:13px 0 7px}p{margin:5px 0 8px}small,.muted{color:var(--
 <h2 id="title"></h2><div id="count" class="muted"></div>
 <h3>定位视角</h3><div id="plans"></div>
 <div id="info"></div>
-<h3>交叉点　<small>按净距余量升序 · 单位 mm</small></h3>
+<h3>交叉点　<small>按余量升序 · mm · 红色试排另计</small></h3>
 <div class="muted">上段 / 下段　　　净距 / 控制　　　梁位条件</div>
 <div id="list"></div>
 <div class="alert" id="risks"></div>
@@ -76,7 +76,7 @@ function draw(){
  plane.constant=+$('cut').value/1000
  $('level').textContent=plane.constant*1000>=s.slab?'全高':Math.round(plane.constant*1000)+' mm'
  r.clippingPlanes=[plane]
- if(focus.length===2&&$('local').checked){
+ if(focus.length===2&&!focus[0].startsWith("E")&&$('local').checked){
   for(let i of [-1,1]){
    r.clippingPlanes.push(new T.Plane(new T.Vector3(i,0,0),1.421-i*frame.x))
    r.clippingPlanes.push(new T.Plane(new T.Vector3(0,i,0),1.421-i*frame.y))
@@ -125,7 +125,7 @@ function refresh(){
  for(const a of group.children){
   const [id,g]=a.userData.row, b=a.geometry.boundingBox,near=b.distanceToPoint(frame)<span
   const key=focus.includes(id),faint=focus.length&&!key
-  const slice=key&&loc&&focus.length===2?frame.x+'|'+frame.y:''
+  const slice=key&&loc&&focus.length===2&&!focus[0].startsWith("E")?frame.x+'|'+frame.y:''
   if((a.userData.slice||'')!==slice){
    let points=a.userData.row[3]
    if(slice)for(const i of [-1,1]){
@@ -139,7 +139,7 @@ function refresh(){
   }
   a.visible=visible[g]&&(!loc||near||key)
   const m=a.material
-  m.opacity=key?1:g===10?.14:g===11?.22:g===12?.18:g===9?.32:faint?.17:.98
+  m.opacity=key?1:g===13?.80:g===10?.14:g===11?.22:g===12?.18:g===9?.32:faint?.17:.98
   m.depthWrite=m.opacity>.5;a.renderOrder=m.depthWrite?0:1
   a.children[0].material.opacity=key?.88:faint?.15:g>=9?.22:.5
   a.material.emissive.setHex(a===selected?0x655233:0)
@@ -222,6 +222,18 @@ function use(i){
     zoomAt(s.w-2.4,2,2.6,6,[it[0]],'老化房 · '+code,'<p>排热风管底 2700。该房间无吊顶，未进入净区。</p>',aging);refresh()
   })
  }
+ for(const t of s.trials){
+  const plan=t.path.length>0
+  const b=button('plans',t.code+(plan?' 试排':' 仅点位'),()=>{
+   const px=plan?t.path.map(a=>a[0]):[t.x],py=plan?t.path.map(a=>a[1]):[t.y]
+   const mid=a=>(Math.max(...a)+Math.min(...a))/2
+   const z=plan?(t.lo+t.hi)/2000:2
+   const label=plan?'试排 · 外包 '+t.width+' × '+(t.hi-t.lo)+' mm':'无管线尺寸及走向'
+   const detail=plan?'<p>'+label+'</p>底 '+t.lo+'　顶 '+t.hi+'　'+t.beam+'<br>'+t.tests.map(v=>v[0]+'　净距 '+v[1]+' / 控制 '+v[2]).join('<br>')+'<p>红色为占位试算。须以实际设备、风量、阀件及检修尺寸复核，禁止据此下单。</p>':'<p>'+label+'。标签仅标平面位置，未核查排风管路。需核实发热量及现有通风设施。</p>'
+   zoomAt(mid(px),mid(py),z,Math.max(3.6,Math.max(...px)-Math.min(...px)+1),[t.code,...t.tests.map(v=>v[0]).filter(a=>!["CH","CR"].includes(a))],t.code+'　'+t.name,detail,b)
+   az=.34;el=t.code==="E18"?.065:.44;pin(t.code+' '+label,mid(px),mid(py),plan?t.hi/1000:0);refresh()
+  })
+ }
  overview()
 }
 data.groups.forEach((g,i)=>{
@@ -254,7 +266,7 @@ div.onpointerup=e=>{
  const b=div.getBoundingClientRect()
  ray.setFromCamera(new T.Vector2((e.clientX-b.x)/b.width*2-1,1-2*(e.clientY-b.y)/b.height),camera)
  const hits=ray.intersectObjects(group.children.filter(a=>a.visible),false).filter(a=>a.point.z<=plane.constant)
- const hit=hits.find(a=>a.object.userData.row[1]<9)||hits[0]
+ const hit=hits.find(a=>a.object.userData.row[1]<9||a.object.userData.row[1]===13)||hits[0]
  if(!hit)return
  selected=hit.object
  const [id,g,title,v,note]=selected.userData.row

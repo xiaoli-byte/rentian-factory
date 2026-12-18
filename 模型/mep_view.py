@@ -14,8 +14,8 @@ import ceiling_layout as cl
 import make_mep_coord as mc
 import height_table as ht
 
-GROUPS = ["送风","回风","排风","桥架","给水","冷媒","排水","灯具","末端","柱网","吊顶","运输","隔墙"]
-COLOR = ["077F89","1253AF","BC441D","CE8307","CE2B77","7F4DB9","61478B","DAC03B","47767C","7F92A4","96C7D9","566782","ACC0C9"]
+GROUPS = ["送风","回风","排风","桥架","给水","冷媒","排水","灯具","末端","柱网","吊顶","运输","隔墙","试排"]
+COLOR = ["077F89","1253AF","BC441D","CE8307","CE2B77","7F4DB9","61478B","DAC03B","47767C","7F92A4","96C7D9","566782","ACC0C9","D93B42"]
 BEAM = {"B":"走梁间","C":"避低梁","":"核梁底","P":"平面冲突","A":"空间不足"}
 
 
@@ -83,6 +83,49 @@ def inspect_paths(items):
             if max(x-v,u-y)<mc._gap(a,b):
                 raise ValueError(("复核相交",ai,bi,part.bounds,max(x-v,u-y)))
     return routes,shapes,connections
+
+
+def trial_routes(h,k,s,items,shapes,mesh,add):
+    """未取得设备数据的排风仅试留安装空间，不据此反推风量、下料或并入确定量。"""
+    from shapely.geometry import Polygon
+    spans={1:(4880,5100),2:(3900,4200),7:(3260,3560),10:(3260,3560),
+           18:(3220,3430),21:(3280,3580),22:(3280,3580)}
+    review=[]
+    for e in h["exh"]:
+        if e["key"]!=k or (e.get("size") and e.get("path")):
+            continue
+        tag="E%d"%e["no"]
+        rec=dict(code=tag,name=e["short"],x=e["pos"][0],y=e["pos"][1],tests=[],path=e.get("path") or [])
+        review.append(rec)
+        if not rec["path"]:
+            continue
+        bottom,top=spans[e["no"]]
+        g=LineString(rec["path"]).buffer(.25,cap_style=2,join_style=2)
+        rec.update(lo=bottom,hi=top,width=500,beam=BEAM["B" if top+50>s["b_high"] else "C" if top+50>s["b_low"] else ""])
+        if top+50>s["slab"]:
+            raise ValueError(tag+" 超出板底")
+        for a in items:
+            for region in pieces(g.intersection(shapes[a["id"]])):
+                ln=LineString(a["pts"])
+                levels=[profile(a,ln,v) for v in region.exterior.coords]
+                space=max(bottom-max(v[1] for v in levels),min(v[0] for v in levels)-top)
+                check=mc._gap(a,{"grp":"风管"})
+                if space<check:
+                    raise ValueError((tag,a["id"],space,check))
+                rec["tests"].append([a["id"].split("-")[-1],space,check])
+        for code,fam,_,verts,_ in mesh:
+            if fam<7 or fam==12:
+                continue
+            poly=Polygon([(x/1000,y/1000) for x,y,*_ in verts])
+            if not poly.intersects(g):
+                continue
+            margin=max(bottom-max(v[3] for v in verts),min(v[2] for v in verts)-top)
+            need={13:100,8:100,11:170}.get(fam,50)
+            if margin<need:
+                raise ValueError((tag,code,margin,need))
+            rec["tests"].append([code,margin,need])
+        add(tag,13,rec["name"]+" · 排风试排",g,bottom,top,note="仅校核空间，不作选型和下料依据")
+    return review
 
 
 def build(d,h,p,k):
@@ -162,7 +205,7 @@ def build(d,h,p,k):
         z=next((level for level,rs in s["ceil"].values() if any(box(*q).covers(Point(x,y)) for q in rs)),None)
         if kind=="exhaust" and not z:
             continue
-        z=z or (2800 if kind=="ac" else 3000)
+        z=cl.ac_height(k,lab) if kind=="ac" else z or 3000
         t={"ac":350,"hepa":300,"fresh":250,"exhaust":250}[kind]
         avoid(lab,area,z,z+t,lambda a:a["sys"]==lab or (kind=="hepa" and a["kind"]=="净化送风管") or (kind=="ac" and a["grp"]=="冷媒"))
         add("T%03d"%(i+1),8,dict(ac="天花机",fresh="新风口",hepa="高效口",exhaust="排风口")[kind]+" "+lab,
@@ -178,7 +221,8 @@ def build(d,h,p,k):
         entries.append(dict(mx=round(pt.x,3),my=round(pt.y,3),a=a["id"].split("-")[-1],b=b["id"].split("-")[-1],
                             x=q["x"],y=q["y"],z=q["upper_base"],base=b["top"],gap=q["clear_gap"],
                             req=mc._gap(a,b),head=q["headroom"],beam=BEAM[q["cls"]]))
-    return dict(k=k,w=s["W"],d=s["D"],slab=s["slab"],low=s["b_low"],high=s["b_high"],mesh=mesh,
+    trials=trial_routes(h,k,s,items,shapes,mesh,add)
+    return dict(trials=trials,k=k,w=s["W"],d=s["D"],slab=s["slab"],low=s["b_low"],high=s["b_high"],mesh=mesh,
                 joints=len(joints),num=len(items),cross=sorted(entries,key=lambda x:x["gap"]-x["req"]))
 
 
@@ -238,6 +282,14 @@ def export(out,three):
             print(s["k"],s["num"],len(s["cross"]),len(s["mesh"]),s["joints"])
             for code,group,name,points,note in s["mesh"]:
                 w.writerow([s["k"],code,GROUPS[group],name,json.dumps(points),note])
+    with (out/"排风预留试排及接口.csv").open("w",encoding="utf-8-sig",newline="") as f:
+        w=csv.writer(f)
+        w.writerow(["楼层","排风","区域","仅供协调","X m","Y m","试留宽 mm","底","顶","梁位条件","邻近构件 / 净距 / 试排控制 mm","路径 m"])
+        for s in data:
+            for t in s["trials"]:
+                w.writerow([s["k"],t["code"],t["name"],"试排，非下料尺寸" if t["path"] else "仅有位置，无管路",
+                            round(t["x"],3),round(t["y"],3),t.get("width"),t.get("lo"),t.get("hi"),t.get("beam"),
+                            "、".join("%s / %d / %d"%tuple(a) for a in t["tests"]),json.dumps(t["path"])])
     view=Path(__file__).with_name("mep_view.html").read_text(encoding="utf-8")
     payload=json.dumps(dict(floors=data,groups=GROUPS,colors=COLOR),ensure_ascii=False,separators=(",",":")).replace("<","\\u003c")
     library=(three/"build/three.min.js").read_text()

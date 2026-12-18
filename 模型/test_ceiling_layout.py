@@ -230,11 +230,21 @@ class ProjectTest(unittest.TestCase):
 
     def test_three_dimensional_paths(self):
         import mep_view
+        missing={f"E{e['no']}" for e in self.h['exh'] if not (e.get('size') and e.get('path'))}
+        trials={}
         for k in mc.ORDER:
             model=mep_view.build(self.m,self.h,self.p,k)
+            trials.update((t["code"],t) for t in model["trials"])
+            for _,group,name,pts,_ in model["mesh"]:
+                if group==8 and name.startswith("天花机"):
+                    self.assertEqual(pts[0][2],cl.ac_height(k,name.split()[-1]))
             self.assertEqual(model["num"],len(self.m["items"][k]))
             self.assertTrue(all(t["gap"]>=t["req"] for t in model["cross"]))
             self.assertEqual(len({o[0] for o in model["mesh"] if o[1]<=6 and o[0][:1].isdigit()}),model["num"])
+        self.assertEqual(missing,set(trials))
+        self.assertEqual({t["code"] for t in trials.values() if not t["path"]},{"E3","E15"})
+        self.assertIn(["060",130,100],trials["E18"]["tests"])
+        self.assertIn(["L109",70,50],trials["E18"]["tests"])
         k="28栋2F"
         mop,=[i for i in self.m["items"][k] if "用水点 23）" in i["label"] and i["kind"]=="给水管"]
         self.assertTrue(mop.get("tee"))
