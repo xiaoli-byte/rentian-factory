@@ -129,7 +129,7 @@ def child():
     if KIND in ("ceil", "light", "ac"):
         KEEP -= {M.ELEV_LAYER, "稔田-洁净送回风", "稔田-洁净区", "稔田-产线台"}
     import injection_air as IA
-    FS_LAYERS = IA.LAYERS + [("装-高效", 146, "Continuous", 30), ("装-回风柱", 34, "Continuous", 30),
+    FS_LAYERS = [("装-高效", 146, "Continuous", 30), ("装-回风柱", 34, "Continuous", 30),
                  ("装-检修", 34, "DASHED", 13), ("装-排风", 1, "Continuous", 25),
                  ("装-天车", 164, "Continuous", 35), ("装-预留", 174, "DASHED", 18),
                  ("装-填充", 8, "Continuous", 13), ("装-填充2", 82, "Continuous", 13), ("装-填充3", 6, "Continuous", 13), ("装-原状", 8, "Continuous", 13),
@@ -257,11 +257,6 @@ def child():
                 count[kind] += 1
                 if kind=="return":
                     continue
-                if kind=="exhaust" and code.startswith(("PF","JF")):
-                    lay = IA.JF if code.startswith("JF") else IA.PF
-                    sh.poly(sh.rect_pts([x-.125,y-h,x+.125,y+h]),lay)
-                    sh.text(code,*sh.P(x+.39,y),165,lay)
-                    continue
                 if kind in ("wall", "exhaust"):
                     msp.add_circle(sh.P(x, y), 250, dxfattribs=dict(layer="装-排风" if kind=="exhaust" else "装-空调"))
                     sh.text(code, *sh.P(x, y), 130, "装-标注")
@@ -282,13 +277,7 @@ def child():
             return_columns(sh, msp, key)
             rows.append((("x", "装-空调"), "天花机 %d 台（叉框）  壁挂机 %d 台（G）" % (count["ac"], count["wall"])))
             if key == IA.FLOOR:
-                air = D["industrial"]
-                for b in air["banks"]:
-                    y = b["y"]
-                    sh.poly(sh.rect_pts([.20,y-1.5,.55,y+1.5]), IA.SF)
-                    sh.text(b["sf"]+" H2250~3100", *sh.P(.93,y), 185, IA.SF)
-                rows.append((("box",IA.SF,5,1.7),"SF 西侧降温补风4处。JF 集气立管4处，PF 排热口8处"))
-                rows.append((("line",IA.JF),"JF 干管底 H4560，PF 底 H4790。见暖施-15"))
+                rows.append((None, IA.CONFIG))
             else:
                 rows.append((("circle", "装-排风"), "排风 %d（红圈 E）  新风 %d（绿斜框）" % (count["exhaust"], count["fresh"])))
             if count["hepa"]:
@@ -598,7 +587,7 @@ def child():
             CZ = M.clean26(W)
             outline(sh, cz, "装-分区线")
             area["注塑区不吊顶"] += cz.area
-            notes = IA.notes(__import__("make_hvac_system").get_design()["industrial"])[:2]
+            notes = IA.notes()
             rows.append((("line", "装-分区线"), "注塑区不吊顶，梁板刷白色乳胶漆  约 %d ㎡" % round(cz.area)))
         for typ, a in area.items():
             if typ=="注塑区不吊顶":
@@ -684,7 +673,7 @@ def child():
                  "开关、回路、照度计算、应急照明和疏散指示不在本图；应急照明点位见《消防报建底图》。房间内的字 = 房间名和盏数。"]
         if key == "26栋1F":
             CZ = M.clean26(W)
-            notes.append("注塑区内 %d 盏采用密闭防尘灯，贴梁板固定，灯底≥%d。行车跨内不设吊线灯，避开集气立管、排热风口及检修面。" % (n_clean,CZ["low"]))
+            notes.append("注塑区内 %d 盏采用密闭防尘灯，贴梁板固定，灯底≥%d。行车跨内不设吊线灯，避开天花机及检修面。" % (n_clean,CZ["low"]))
         if upper:
             notes.append("十万级组装车间及配套更衣区共 %d 盏，采用密封嵌入式洁净灯。功率暂按原灯预留，选型后复算照度，避开风口、吊杆和低梁。" % n_clean)
         if key in ("26栋3F", "28栋2F", "26栋2F"):
@@ -708,13 +697,13 @@ def child():
         for a, b in f["pipes"]:
             sh.poly([sh.P(*a), sh.P(*b)], "装-冷媒管", closed=False)
         if f["n_cancel"]:
-            desc = "十万级组装车间用净化空调" if key in FU.UPPER_CLEAN_ROOMS else "注塑改工业降温和补排风"
+            desc = "十万级组装车间用净化空调"
             rows.append((None, "%s，取消原天花机%d台" % (desc,f["n_cancel"])))
         coordinated(sh, msp, key, rows, "ac")
         notes = ["空调按暖施现行位置。N 为保留天花机，G 为壁挂机，E 为排风。冷媒与凝水管分开保温，检修侧避天车及吊杆。详暖施-09～20。",
                  "吊顶内顺梁间排管。洁净区的送风口、灯具和检修口做密封收边，低位回风正面不得堆物。"]
         if key==IA.FLOOR:
-            notes=notes[:1]+IA.notes(D["industrial"])[:2]
+            notes=notes[:1]+IA.notes()
         return notes, rows, dict(天花机=f["n_plan"]-f["n_cancel"], 取消=f["n_cancel"])
 
     # 图上的设备名（生产 11-28 设备尺寸表的叫法）→ 车间设备清单（用电需求表）里的叫法；按机型和台数对的，待生产确认
@@ -879,7 +868,7 @@ def child():
         if key == "26栋1F":
             own.append("注塑机按现行布局 %d 台逐台写功率：取车间设备清单同品牌同吨位的数，清单里没有该品牌的按同吨位取%s。车间设备清单的机型台数还是旧的（含震雄 120T、百赞立式 80T，现行布局里没有），左上角注塑机、辅机两行已按现行布局重算；《用电负荷测算》《设备清单及用电》两份表（11 月版）没有重出。"
                        % (n_mach, "；%s 清单里没有同吨位，功率待定、未计入合计" % "、".join(tbd) if tbd else ""))
-            rows.append((None, "工业降温及排风见 26-1AK1。主机及补排风见暖施-09、15"))
+            rows.append((None, "匠芯原空调见 26-1AK1。工艺通风另核"))
             own.append("辅机（模温机、干燥机、机械手）按每台注塑机 %g kW 预留计入合计，逐台点位随注塑机；空压机、冷却水在楼顶 / 室外，不在本层图上。" % PV["AUX"][0])
         if key == "28栋1F":
             own.append("本层用电设备是仓储机器人充电桩、输送线、工作站、RFID 门等（见左上角表），点位见平面布置图和仓储方案，图上没有逐台写功率。")
@@ -957,7 +946,7 @@ def child():
         n1 = len(msp)
         fr, sc = M.frame(sh, key, fd, ((ext.extmin.x, ext.extmin.y), (ext.extmax.x, ext.extmax.y)))
         ind = key=="26栋1F" and KIND in ("hvduct","hvac")
-        plot_name = ({"hvduct":"工业补风及集气排热平面图","hvac":"工业降温及辅助空调平面图"}[KIND] if ind else NAME)
+        plot_name = ({"hvduct":"辅助通风平面图","hvac":"空调平面图（匠芯原配置）"}[KIND] if ind else NAME)
         title = None
         for e in list(msp)[n1:]:
             if e.dxftype() != "TEXT":
@@ -971,7 +960,7 @@ def child():
                 if plot_name in s2 and "栋" in s2 and title is None:
                     title = s2
         if rows:
-            legend(sh, msp, fr, sc, rows, title=("工业降温与通风" if ind else (EXT or {}).get("legend")) or ("图例" if KIND != "power" else "负荷汇总"), top=ext.extmax.y)
+            legend(sh, msp, fr, sc, rows, title=("空调与辅助通风" if ind else (EXT or {}).get("legend")) or ("图例" if KIND != "power" else "负荷汇总"), top=ext.extmax.y)
         recs.append(dict(kind=KIND, set=NAME, key=key, no=M.NO[key], title=title or "%s%s" % (key, NAME), box=list(fr), notes=notes, stat=stat))
     if KIND in ("floor", "ceil"):
         order = dict(msp.get_redraw_order())

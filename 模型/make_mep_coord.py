@@ -136,10 +136,6 @@ def collect(power=None):
                 segment["bay_only"]=True
             if segment and e.get("ach") == "wc":
                 segment["wc_exhaust"] = True
-    for run in HD["industrial"]["runs"]:
-        w, h = run["size"]
-        add("26栋1F", "暖", run["id"], "排风管", "风管", run["pts"], w/1000., h,
-            "%s %s %d×%d" % (run["id"], run["name"], w, h), under=run["bottom"], rank=-.5)
     for cid, c in HD["cducts"].items():
         key = CLEAN_FLOOR[cid]
         outside = any(t in c.get("where_head", "") for t in ("屋面", "外墙外"))
@@ -228,7 +224,7 @@ def collect(power=None):
     except Exception as e:                                       # 没有这份数据就不画轨道
         say("空中输送轨道数据读不到：", e)
     space = OrderedDict()
-    cz26 = M.clean26(W)                                              # 12-16 甲方「注塑车间不做吊顶了」：26栋1F 围护保留、工业降温 → 没有吊顶区，行车运行范围上方单独算（见 over）
+    cz26 = M.clean26(W)                                              # 12-16 甲方「注塑车间不做吊顶了」：26栋1F 围护保留、匠芯原空调 → 没有吊顶区，行车运行范围上方单独算（见 over）
     for key in ORDER:
         fd = M.floor_data(key)
         H = M.HEIGHTS[key]

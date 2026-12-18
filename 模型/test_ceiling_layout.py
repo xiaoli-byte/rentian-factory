@@ -154,7 +154,11 @@ class ProjectTest(unittest.TestCase):
                 heights = cl.heights(k)[1]
                 z = next(s for s in self.m["scheme"][k] if s["zt"] == "不吊顶区")
                 for t in ["duct_bot","tray_bot","small_top"]:
-                    self.assertIn(str(z["elev"][t]), heights)
+                    if t == "duct_bot" and k == "26栋1F":
+                        self.assertNotIn("风管", z["svc"])
+                        self.assertIsNone(z["elev"][t])
+                    else:
+                        self.assertIn(str(z["elev"][t]), heights)
 
     def test_underside_service(self):
         import height_table as ht
@@ -246,7 +250,9 @@ class ProjectTest(unittest.TestCase):
         self.assertIn(["060",130,100],trials["E18"]["tests"])
         self.assertIn(["L109",70,50],trials["E18"]["tests"])
         k="28栋2F"
-        mop,=[i for i in self.m["items"][k] if "用水点 23）" in i["label"] and i["kind"]=="给水管"]
+        import make_water_system as ws
+        num, = [p["no"] for p in ws.get_design()["pts"] if p["key"] == k and p["name"] == "卫生间外一处用水点"]
+        mop,=[i for i in self.m["items"][k] if "用水点 %d）" % num in i["label"] and i["kind"]=="给水管"]
         self.assertTrue(mop.get("tee"))
         self.assertLess(mop["L"],.3)
 
@@ -303,9 +309,21 @@ class ProjectTest(unittest.TestCase):
             self.assertEqual(levels[1][0]-levels[0][0],r["transition"])
 
     def test_power_and_air(self):
-        t = self.h["industrial"]["thermal"]
-        self.assertEqual(sum(t["kw"].values()), self.p["floors"]["26栋1F"]["mach_kw"])
-        self.assertGreaterEqual(t["capacity"], t["cases"][1]["sensible"])
+        key = "26栋1F"
+        t = self.h["injection_heat"]
+        self.assertEqual(sum(t["kw"].values()), self.p["floors"][key]["mach_kw"])
+        f = self.h["floors"][key]
+        self.assertEqual((f["n_plan"], f["hp"], f["n_cancel"]), (9, 45, 0))
+        out = {o["no"]:o["indoor"] for o in f["cf"]["outdoor"] if o["st"]=="保留"}
+        self.assertEqual(len(out), 5)
+        circuits = self.p["boxes"][hv.AK_BOX[key]]["circuits"]
+        self.assertEqual(sorted(c["tag"] for c in circuits if c["tag"].startswith("KW")), sorted("K"+no for no in out))
+        self.assertEqual(out["W04"], ["N02","N04"])
+        self.assertEqual(out["W05"], ["N06","N08"])
+        self.assertFalse(any(r["sugg"] for r in f["noac"]))
+        for no in out["W04"] + out["W05"]:
+            self.assertGreaterEqual(cl.ac_height(key, no), 4350)
+        self.assertEqual(sum(self.h["floors"][k]["n_cancel"] for k in hv.ORDER), 16)
         for c in self.h["clean"]:
             cd = self.h["cducts"][c["id"]]
             self.assertAlmostEqual(sum(u["q_ret"]+u["q_fresh"] for u in cd["units"]), c["v_hi"])

@@ -491,7 +491,7 @@ def louver_checks(fds, fas, exh, d_min, d_acc):
 # ============================================================================================ 净化空调：送风口、送回风管、机组位置（方案）
 # 梳状布置：一条总管 + 垂直于总管的一排支管，送风口挂在支管上（偏置末端由刚性支管接至箱体）。
 #   axis = "y"：总管南北向，走在 lx = at 处，支管东西向（每条支管一个 ly）；axis = "x"：总管东西向，走在 ly = at 处，支管南北向（每条支管一个 lx）。
-# 总管都不放在洁净吊顶里：吊顶内梁下净空只有 0.2～0.6 m，走不了几万风量的总管。26栋1F 采用独立的工业降温及排风系统。
+# 总管都不放在洁净吊顶里：吊顶内梁下净空只有 0.2～0.6 m，走不了几万风量的总管。26栋1F 沿用匠芯原空调，工艺通风另核。
 CLEAN_DUCT = {
     "JK-26-3": dict(mode="grid", axis="x", at=24.6, lat="rows", hmax_lat=250, hmax_head=800, q_out=1000,
                     where_head="屋面明装（保温、防雨）", pass_txt="回风分 5 点接至屋面板底，穿板定位须经结构与防水复核",
@@ -786,7 +786,7 @@ def jx_floor(key):
     return json.load(open(JX_JSON, encoding="utf-8")).get(key)
 
 
-def comfort(fds, clean, ceil_items, industrial=None):
+def comfort(fds, clean, ceil_items):
     """各层的室内机、室外机、系统（哪台外机带哪几台内机）、冷媒管路由。
     有 hvac_jx_1130.json 用它；没有就退回 ceiling_items.json（11-24 版，只有带文字标签的内机，没有外机）。"""
     out = OrderedDict()
@@ -795,8 +795,6 @@ def comfort(fds, clean, ceil_items, industrial=None):
         zones = [c for c in clean if c["key"] == key]
 
         def state(x, y):
-            if key == "26栋1F" and industrial and in_rects((x,y), [industrial]):
-                return "取消"
             for c in zones:
                 if in_rects((x, y), c["rects"]):
                     return "取消" if c["decided"] else "待定"

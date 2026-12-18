@@ -134,9 +134,9 @@ def _wms():
                 a, b = g["doorN"]
                 y = g["stair"][3]
                 r.update(doors=[[a, y, b, y]], note="西南楼梯北墙原洞，安装前复测净高及防火分隔")
-    # 兼容先前导出的布局，只保留分区、围护和风淋。首层工业空调由暖施按机台热量配置。
+    # 兼容先前导出的布局，只保留分区、围护和风淋。首层空调沿用匠芯配置。
     if wms.get("CEIL26"):
-        wms["CEIL26"].update(none=True, h=None, cls="工业降温", cls_en="Industrial cooling",
+        wms["CEIL26"].update(none=True, h=None, cls="匠芯原空调", cls_en="Original AC",
                              hepa=[], grilles=[], colWraps=[])
     if not os.environ.get("RT_WMS_DATA"):
         import material_doors
@@ -524,7 +524,7 @@ def floor_26_1f():
         u = unary_union([sbox(*L(q)) for q in cl["rects"]])
         for g in getattr(u, "geoms", [u]):
             plines.append(("稔田-洁净区", list(g.exterior.coords)[:-1], True))
-        texts.append(("注塑区及配套办公室  机台工业降温", 9.2, -4.6 - oy, 200, "稔田-洁净区"))
+        texts.append(("注塑区及配套办公室  沿用匠芯空调", 9.2, -4.6 - oy, 200, "稔田-洁净区"))
         texts.append(("%s，点划线内" % ("不吊顶，隔墙封到梁底 / 楼板底" if cl.get("none") else "彩钢板吊顶底 %.2f m" % cl["h"]), 8.94, -4.6 - oy, 160, "稔田-洁净区"))
     win_done = False
     wins = list(fire_wins)                                              # 12-16 窗清单（门窗标高、门窗表用）：seg 局部坐标，sill / top m
@@ -761,10 +761,10 @@ def floor_26_1f():
              "每排两串尺寸：靠机台一串是机台连取件 / 装箱单元的占宽和人行净宽，外侧一串是机身宽、机身到机身；北头一串是横断面"]
     if cl.get("rects"):
         # 12-02 夜 洁净区缩回机台区（北头横隔墙、东侧隔墙），按消防和医疗器械洁净室检查要点补门、补辅助间
-        notes.append("注塑防尘区（点划线以内，约 %d ㎡，%s）含机台区及配套办公室，按工业降温、局部集气、高位排热及补风设计；北隔墙（ly 41.7 一条直线，连廊输送线从墙上高位穿墙口进来，输送线货淋门、提升机都在墙里）和东隔墙（lx %.2f；隔墙里 AMR 车道 %.1f m + 人行道 %.1f m，隔墙外东侧通道 1.6 m）做到顶，"
+        notes.append("注塑防尘区（点划线以内，约 %d ㎡，%s）含机台区及配套办公室，空调沿用匠芯，机台工艺通风另核；北隔墙（ly 41.7 一条直线，连廊输送线从墙上高位穿墙口进来，输送线货淋门、提升机都在墙里）和东隔墙（lx %.2f；隔墙里 AMR 车道 %.1f m + 人行道 %.1f m，隔墙外东侧通道 1.6 m）做到顶，"
                      "北头物流区、东侧通道、模仓、保养、供料均位于围护区外。西南梯下小间内隔墙连门窗拟拆，不另砌墙设门。柜位、梯下净高和分更待核，转角风淋东进北出，机身贴墙，北门对原洞，不扩洞。楼梯间分隔、原门处置、旁通与独立疏散先由消防设计复核，未定前不拆改。地牛、模具车经西北货淋直通，进料方向见箭头。满载、手柄、操作位、两端互锁和转弯净空须经厂家复核；"
                      "连廊输送线从对接台到连廊北头架高（底下净高 %.1f m，两头提升机）、在彩钢板隔墙上分段穿墙；西侧装卸口保留开门（12-03 不封）。北、东隔墙各设一樘平开门，通向室外的独立出口和路线仍待核定；风淋室、货淋室和东北卷帘门不计疏散。"
-                     "货梯前通道深 4.2 m，机台区 SF、JF、PF 直接见暖施-15。"
+                     "货梯前通道深 4.2 m，空调见暖施-09。"
                      % (round(cl.get("area") or 0), "不吊顶（甲方 12-16 定），彩钢板岩棉芯隔墙封到梁底 / 楼板底" if cl.get("none") else "彩钢板岩棉芯吊顶底 %.2f m" % cl["h"], _zr["东侧人行道"][2], _ez[2] - _ez[0], _zr["东侧人行道"][2] - _zr["东侧人行道"][0], (((W.get("LINK_CONV") or {}).get("hi") or {}).get("clear", 2.2))))
     if cranes:
         crs, gts = [c for c in cranes if not c.get("gantry")], [c for c in cranes if c.get("gantry")]   # 12-02 夜 行车 3 改移动龙门架；12-04 改回行车 3（落地钢柱）

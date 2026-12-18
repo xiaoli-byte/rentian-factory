@@ -57,12 +57,6 @@ def terminals(design, key):
                 yield Terminal("hepa", *p, 0.30, c["id"])
             for p in cd["ret"]:
                 yield Terminal("return", *p, 0, c["id"])
-    air = design.get("industrial")
-    if air and key == air["key"]:
-        for code, pos in air["mouths"]:
-            yield Terminal("exhaust", *pos, .475, code)
-        for group in air["banks"]:
-            yield Terminal("exhaust", *group["tap"], .20, group["jf"])
     for e in design["exh"]:
         if e["key"] == key and e.get("pos") and e.get("path"):
             yield Terminal("exhaust", *e["pos"], 0.25, "E%d" % e["no"])
@@ -234,7 +228,7 @@ def heights(key):
     """图例建议标高。非吊顶区管线与管综表三同步核对。"""
     from height_table import CLEAN_KEYS, CLEAN_MM, OFFICE_MM, WC_MM
     floor = {
-        "26栋1F": "注塑灯≥4350，排热4790，集气4560，小间灯3000",
+        "26栋1F": "注塑灯≥4350，机台区空调面4400，小间灯3000",
         "26栋2F": "车间灯3000，机面2800，避轨。卫浴灯及排风口%d" % WC_MM,
         "28栋1F": "高架灯4000，低架灯及机面3000，卫浴灯及排风口%d" % WC_MM,
         "28栋3F": "吊顶灯、机面及风口%d，卫生间%d，明装灯3000" % (OFFICE_MM, WC_MM),
@@ -267,7 +261,7 @@ def draw_rail(sh, key, layer, dashed):
 def ac_height(key, no):
     """天花机完成面底标高，明装机与吊顶嵌机分区定位。"""
     if key == "26栋1F":
-        return 4400 if no in ("N01", "N03", "N05") else 3000
+        return 4400 if no in ("N01", "N02", "N03", "N04", "N05", "N06", "N08") else 3000
     if key == "28栋1F":
         return 4000 if no in ("N01", "N02") else 3000
     return 2800
