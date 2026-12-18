@@ -195,6 +195,10 @@ def _floor(key):
                 else "双扇平开门" if ("双" in t or (w >= 1200 and not t.startswith("单"))) else "单扇平开门")   # 类型写明单开的按单扇（图上也画一扇），此前 ≥ 1200 一律算双扇
         seg = LineString([(s[0], s[1]), (s[2], s[3])])
         room = d.get("room") or ""
+        # 卫生间入口按门段两端实距标记。包括前室敞口和 26 栋非整模数的单扇门。
+        if room in ("男卫门", "女卫门", "卫生间门", "卫生间入口", "洗手间") or (
+                room == "电梯厅" and kind == "门洞" and key in ("28栋2F", "28栋3F")):
+            w = round(seg.length * 1000)
         at_stair = room == "楼梯间" or any(p.intersects(seg) for p in stairs)
         fire = ("甲级" if "甲级" in t or room in fire_rooms else "乙级" if "乙级" in t or at_stair or room in off_rooms else "")
         if kind in ("门洞", "卷帘门", "快速卷帘门", "推拉门") and fire:
@@ -282,6 +286,9 @@ def all_items():
             g = (it["kind"], it["w"], it["h"], it["fire"], it["ext"], it["link"])
             if g not in sig[it["base"]]:
                 sig[it["base"]].append(g)
+    # 追加非整模数门时，既有 800、850 门仍分列 a、b。
+    for base in ("M0821", "M0921"):
+        sig[base].sort(key=lambda group: group[1] % 50 != 0)
     for k in ORDER:
         for it in items[k]:
             gs = sig[it["base"]]

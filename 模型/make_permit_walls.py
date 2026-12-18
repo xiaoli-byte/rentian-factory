@@ -430,33 +430,57 @@ def draw_window(sh, w, key=None):
     sh.text(w["kind"], cx, cy, 140, "报建-门标注", rot=rot)
 
 
-def wc_opening_tags(sh, items):
-    """三层两处卫生间敞口共用双引线。外侧电梯厅洞口另标，避免误入同规格组。"""
-    pair = {it["room"]: it for it in items if it["room"] in ("男卫门", "女卫门")}
-    if set(pair) != {"男卫门", "女卫门"}:
+def wc_opening_tags(sh, items, key):
+    """三间共用前室的门标注排在厅内。相同规格共用两支引线，前室外口单列。"""
+    if key not in ("28栋2F", "28栋3F", "26栋3F"):
         return set()
-    male, female = pair["男卫门"], pair["女卫门"]
-    if male["kind"] != "门洞" or any(male.get(k) != female.get(k) for k in
-                                     ("kind", "code", "w", "h", "sill", "fire")):
+    targets = {it["room"]: it for it in items if it["room"] in ("男卫门", "女卫门", "工具间")}
+    hall = next((it for it in items if it["room"] in ("卫生间入口", "电梯厅")
+                 and it["kind"] == "门洞" and it["code"] == "DK1221"), None)
+    if hall is None or not {"男卫门", "女卫门"}.issubset(targets):
         return set()
+    male, female = targets["男卫门"], targets["女卫门"]
+    same = all(male.get(k) == female.get(k) for k in ("kind", "code", "w", "h", "sill", "fire"))
     layer = "报建-门标注"
-    def leader(*pts):
-        sh.poly([sh.P(*pt) for pt in pts], layer, closed=False)
 
-    # 两条引线都从前室绕出。墙体定位尺寸在男卫洞口上半部，箭头指向下半部。
+    def leader(*points):
+        sh.poly([sh.P(*pt) for pt in points], layer, closed=False)
+
+    def tag(it, title, x, y, note=""):
+        for txt, dx, h in ((it["code"] + " " + title, .30, 169),
+                           (M.wh_s(it["w"], it["h"]) + note, 0, 157),
+                           (M.door_elev(it["h"], it.get("sill")), -.27, 140)):
+            sh.text(txt, *sh.P(x+dx, y), h, layer)
+
+    cx, cy = hall["mid"]
+    # 台前尺寸取台盆正中横断面，引线从上下侧绕开。
     x, y = male["mid"]
-    x -= 0.19
     a, b = female["mid"]
-    leader((x, y), (x, 45.43), (15.75, 45.43), (15.75, 44.08),
-           (15.27, 44.08), (15.27, b), (a, b))
-    leader((x-.05, y-.13), (x, y), (x+.05, y-.13))
-    leader((a+.13, b-.05), (a, b), (a+.13, b+.05))
-    leader((15.51, 44.08), (15.51, 43.67))
-    for txt, dx, h in [(male["code"] + "  男、女卫各一处", .36, 205),
-                       (M.wh_s(male["w"], male["h"]) + "  无门扇", 0, 205),
-                       (M.door_elev(male["h"], male.get("sill")), -.33, 175)]:
-        sh.text(txt, *sh.P(15.51 + dx, 42.10), h, layer)
-    return {tuple(it["seg"]) for it in pair.values()}
+    t = x-.18
+    # 分两路引出，引线与台前 950 / 1080 净距和外侧前室洞口均错开。
+    lead_y = cy-.24
+    lead_x = cx+.32
+    leader((t, y), (t, cy+.35), (lead_x, cy+.35), (lead_x, lead_y))
+    leader((t-.05, y-.12), (t, y), (t+.05, y-.12))
+    leader((a+.12, b-.05), (a, b), (a+.12, b+.05))
+    if same:
+        leader((a, b), (a+.33, b), (a+.33, lead_y), (lead_x, lead_y))
+        leader((a+.33, lead_y), (a+.33, cy-.42))
+        tag(male, "男女卫各一处", a+.33, cy-1.54, "  无门扇" if male["kind"] == "门洞" else "")
+    else:
+        leader((lead_x, lead_y), (lead_x, cy-.45))
+        leader((a, b), (a+.19, b), (a+.19, cy-.45))
+        tag(male, "男卫", lead_x, cy-1.54)
+        tag(female, "女卫", a+.19, cy-1.54)
+    tx = cx+(.96 if same else 1.40)
+    leader((cx+.50, cy), (cx+.50, cy-.11), (tx, cy-.32), (tx, cy-.40))
+    tag(hall, "电梯厅", tx, cy-1.645)
+    tool = targets.get("工具间")
+    if tool:
+        px, py = tool["mid"]
+        leader((px+.04, py+.23), (px+1.02, py+.23))
+        tag(tool, "工具间", px+1.62, py+.37)
+    return {tuple(it["seg"]) for it in (male, female, hall, tool) if it}
 
 
 def process_floor(doc, msp, key, picked, base):
@@ -476,13 +500,11 @@ def process_floor(doc, msp, key, picked, base):
     drop = [e for e in ents if e.dxf.layer.startswith("稔田-") and e.dxf.layer not in KEEP]
     for e in drop:
         msp.delete_entity(e)
-    if KIND == "new" and key == "28栋3F":
+    if KIND == "new" and key in ("28栋2F", "28栋3F", "26栋3F"):
         # 墙体尺寸图只写房名，保留隔间门、工具间门和洁具图形。数量及隔板高度见平面图。
         for e in ents:
             if e.is_alive and e.dxf.layer == "稔田-卫生间" and e.dxftype() == "TEXT":
                 msp.delete_entity(e)
-        sh.text("男卫", *sh.P(16.43, 48.02), 170, "稔田-卫生间")
-        sh.text("女卫", *sh.P(14.35, 45.67), 170, "稔田-卫生间")
     stat = {}
     # 12-15 连廊门洞：draw_floor 写的「连廊门洞 4250」只有宽度，换成两行（编号 + 洞口宽×高），写在楼外
     for it in DC.floor_items(key):
@@ -523,10 +545,9 @@ def process_floor(doc, msp, key, picked, base):
         corners = M.corner_door_tags(sh, fd["rooms"], items, "报建-门标注")
         nl = int(bool(paired)) + len(corners)
         paired.update(corners)
-        if key == "28栋3F":
-            wc_pair = wc_opening_tags(sh, items)
-            nl += int(bool(wc_pair))
-            paired.update(wc_pair)
+        wc_pair = wc_opening_tags(sh, items, key)
+        nl += max(0, len(wc_pair)-1)
+        paired.update(wc_pair)
         paired.update(sh.shower_tags)
         obst = dict(text=text_boxes(sh, list(msp)[n0:]), cores=[sbox(*q) for q in M.core_rects(key, fd)], inside=sbox(0.15, 0.15, Wd - 0.15, Dp - 0.15),
                     solid=unary_union([final, existing.difference(G["demo"].buffer(0.1)), G["cols"]]))
@@ -541,12 +562,6 @@ def process_floor(doc, msp, key, picked, base):
             ux, uy = (x1 - x0) / w, (y1 - y0) / w
             nx, ny = -uy, ux
             mx, my = (x0 + x1) / 2, (y0 + y1) / 2
-            if key == "28栋3F" and it["room"] == "电梯厅" and it["code"] == "DK1221":
-                sh.poly([sh.P(mx+.45, my), sh.P(mx+.45, 44.55), sh.P(16.86, 44.0),
-                         sh.P(16.86, 43.40)], "报建-门标注", closed=False)
-                door_tag(sh, it, (16.15, 42.10), (0, 1), (1, 0), sfx=" 电梯厅")
-                nl += 1
-                continue
             if it.get("away"):                             # 楼梯间的门：字写在楼梯间外面
                 ax, ay = it["away"]
                 if (ax - mx) * nx + (ay - my) * ny > 0:
@@ -692,6 +707,9 @@ def process_floor(doc, msp, key, picked, base):
         stat["楼板开洞"] = len(fd.get("slabholes", []))   # 12-04 垂直输送机井道（make_cad_dxf._vlift_shaft 画）
     if KIND == "new":
         stat["墙体尺寸"] = wall_dims(sh, msp, key, fd, ents, final.difference(existing.buffer(0.02)), final, col_polys(sh, ents), text_boxes(sh, list(msp)[n0:]), wins)
+        if key in M.toilets():
+            stat["墙间与过道净距"] = M.wc_dimensions.draw(
+                sh, key, fd, M.toilets()[key], M.toilet_segments(key), wall_plan=True)
     stat["房间名让开门窗标注"] = _nudge_names(msp, n0)
     say("  %s %s：%s" % (key, NAME, stat))
     return sh, fd
@@ -800,6 +818,13 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
             a0, a1 = ch[0][0], ch[-1][1]
             if a1 - a0 < 0.6:
                 continue
+            # 卫生间分隔墙和厅对墙是独立的墙，不能跨过盥洗区、过道合并成同一条尺寸链。
+            # 改为从墙皮量连续净距，保留与该区域无关的同轴墙段。
+            if key in ("28栋2F", "28栋3F", "26栋3F"):
+                if ax_ == "ly" and 14.79 < c < 14.91 and a1 > 46:
+                    continue
+                if ax_ == "lx" and key == "26栋3F" and abs(c-47.26) < .02 and 14 < a0 < 15:
+                    continue
             vs = [v for p0, p1 in ch for v in (p0, p1)]
             # 沿防静电房西墙，转折处拆为门垛和内退两段，直接量至墙轴。
             if battery and ax_ == "ly" and abs(c - bay[1][0]) < 0.01 and abs(a1 - battery[1]) < 0.08:
@@ -838,9 +863,6 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
                     if best is None or sc < best[0]:
                         best = (sc, side, off)
             _sc, side, off = best
-            wc_divider = key == "28栋3F" and ax_ == "ly" and abs(c - 14.87) < 0.02 and a0 > 46
-            if wc_divider:
-                side, off = -1, 0.49  # 尺寸链与总长放在女卫隔间门外的空带
             if key == "28栋3F" and ax_ == "lx" and abs(c - 45.14) < 0.02 and 16 < a0 < 17:
                 side, off = -1, 0.45  # 工具间门旁短墙量在前室外侧
             # 电池仓西墙的短尺寸链在门洞以东标，避让南门宽度和引线。
@@ -872,16 +894,6 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
                         pos = sh.P(c + off + 0.18, pts[j + 1] + 0.32)
                     msp.add_linear_dim(base=sh.P(c + off, a0), p1=u, p2=v, angle=ang, location=pos,
                                        dimstyle="RT_WDIM", dxfattribs=dict(layer="报建-墙体尺寸")).render()
-            elif wc_divider:
-                for j, (u, v) in enumerate(zip(P, P[1:])):
-                    # 300、200 短段错行排字，避开墙线与隔间门。
-                    label_y = (pts[j]+pts[j+1])/2
-                    if pts[j+1] - pts[j] < .25 and j == 0:
-                        label_y = pts[j] - .23  # 200 墙垛的数字在尺寸界线外
-                    pos = sh.P(c - off + (.18 if j % 2 == 0 else -.16), label_y)
-                    msp.add_linear_dim(base=sh.P(c-off, a0), p1=u, p2=v, angle=ang, location=pos,
-                                       dimstyle="RT_WDIM", override={"dimtxt": 145},
-                                       dxfattribs=dict(layer="报建-墙体尺寸")).render()
             else:
                 msp.add_multi_point_linear_dim(base=sh.P(*L(ax_, c + side * off, (a0 + a1) / 2)), points=P[:-1] if short_end else P,
                                                angle=ang, dimstyle="RT_WDIM", override={"dimrnd": 0} if south else None,
@@ -892,17 +904,16 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
                 spacing = 0.75 if key in ("26栋3F", "28栋2F") and a0 < 14 and c < 15 else 0.4
                 if west:
                     spacing = 0.64
-                if wc_divider:
-                    spacing = .51
                 total_label = sh.P(c + off + spacing - 0.15, label_y) if west else None
-                if wc_divider:
-                    total_label = sh.P(c - off - spacing + .15, (a0+a1)/2)
                 d = msp.add_linear_dim(base=sh.P(*L(ax_, c + side * (off + spacing), (a0 + a1) / 2)), p1=P[0], p2=P[-1], angle=ang, dimstyle="RT_WDIM",
                                        location=total_label,
                                        dxfattribs=dict(layer="报建-墙体尺寸"))
                 d.render()
                 placed.append(strip(ax_, c + side * (off + spacing), a0, a1))
                 n += 1
+            # 前室已在卫生间专项尺寸量到两侧墙面。避免在其上再穿一条到墙轴的定位线。
+            if key in ("28栋2F", "28栋3F") and ax_ == "lx" and abs(c-45.14) < .02 and 16 < a0 < 17:
+                continue
             # 定位：墙中心线 → 最近的柱边（墙两头 3 m 以内的柱子）/ 外墙内面
             refs = [(ts, None), (Wd - ts if ax_ == "ly" else Dp - ts, None)]
             for q in cols:

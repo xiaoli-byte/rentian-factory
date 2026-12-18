@@ -2384,6 +2384,10 @@ def _mirror26_3f(floors):
     c26 = unary_union([sbox(*q) for c in own["cores"] for q in c["rects"]])
     c26in = c26.buffer(-0.05)
     near28, near26 = c28.buffer(0.15), c26.buffer(0.15)
+    # 28 栋男卫的工具间占据核心筒矩形的一角。该缺角两侧也是卫生间边墙，
+    # 不随车间镜像，否则会在 26 栋实测墙内多出一条偏移的墙皮。
+    toilet28 = unary_union([sbox(*q) for c in src["cores"]
+                            if c["name"] in ("男卫", "女卫") for q in c["rects"]]).envelope
     R = lambda q: [*mir26(q[0], q[1]), *mir26(q[2], q[3])]
 
     def keep(q):                                           # 尺寸不变、中心平移
@@ -2419,7 +2423,7 @@ def _mirror26_3f(floors):
     walls = []
     for h, at, a, b, t, k in src["walls"]:
         seg = LineString([(a, at), (b, at)] if h else [(at, a), (at, b)])
-        if seg.within(near28):
+        if seg.within(near28) or toilet28.covers(seg):
             continue
         p0, p1 = (mir26(a, at), mir26(b, at)) if h else (mir26(at, a), mir26(at, b))
         g = LineString([p0, p1]).difference(c26in)

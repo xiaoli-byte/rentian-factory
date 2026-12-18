@@ -29,6 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import floors_upper as FU  # noqa: E402
+import wc_dimensions  # noqa: E402
 
 SRC = os.path.join(ROOT, "参考资料", "装修公司图纸_20261114", "凯颜20261114.dxf")
 DATE = os.environ.get("RT_CAD_DATE") or __import__("datetime").date.today().isoformat()
@@ -1653,7 +1654,7 @@ def shower_detail(sh, key, items):
     return used
 
 
-def elev_tags(sh, key, fd, rooms):
+def elev_tags(sh, key, fd, rooms, *, wc_detail=False):
     """门窗表里的每樘门、每段窗旁写两行（图层 稔田-门窗标高）：编号 宽×高；标高。
     位置：门在门扇的另一边、窗在楼中心远的一侧先试，再试沿墙前后错开、另一侧（门扇外）；挑不压已有的字、不压墙的（12-16 用户「细心点」）。"""
     import door_codes as DC
@@ -1668,6 +1669,13 @@ def elev_tags(sh, key, fd, rooms):
     # 厕位紧邻前室，内门编号和洞高见新建墙体图，平面不把标高压在洁具上。
     paired.update(tuple(it["seg"]) for it in items if it["room"] in ("男卫门", "女卫门")
                   or (key in ("28栋2F", "28栋3F") and it["room"] == "工具间"))
+    if wc_detail and key in toilets():
+        for it in items:
+            if it["code"] == "DK1221" and it["room"] in ("卫生间入口", "电梯厅"):
+                cx, cy = it["mid"]
+                sh.text(it["code"]+" "+wh_s(it["w"], it["h"]), *sh.P(cx+.13, cy-1.52), 160, ELEV_LAYER)
+                sh.text(door_elev(it["h"], it.get("sill")), *sh.P(cx-.13, cy-1.52), 150, ELEV_LAYER)
+                paired.add(tuple(it["seg"]))
     texts = _text_boxes_local(sh, key)
     wl = fd["walls"] or walls_from_rooms(fd)
     solid = unary_union([LineString(w["seg"]).buffer(max(0.05, w.get("t", 0.1) / 2) + 0.02, cap_style=2) for w in wl] or [Polygon()])
@@ -1863,7 +1871,7 @@ def toilet_segments(key):
                 yield [(x + 0.06, y) for x, y in s]
 
 
-def draw_toilets(sh, key):
+def draw_toilets(sh, key, *, wc_detail=False):
     wc = toilets().get(key)
     if not wc:
         return
@@ -1877,6 +1885,13 @@ def draw_toilets(sh, key):
         if not r.get("label"):
             continue
         q = r["label"]
+        if wc_detail and r["name"] in ("男卫", "女卫"):
+            # 过道宽度在卫生间内部量，洁具文字移至厅侧，与入口标高分行。
+            cx = r["rects"][0][0]+1.89 if r["name"] == "男卫" else q[2]-.30
+            cy = min(b[1] for room in wc["rooms"] for b in room["rects"])-1.52
+            fit_label(sh, toilet_lines(key, r), *sh.P(cx, cy), 2250, 920,
+                      "稔田-卫生间", 175, hmin=130, rot_ok=False)
+            continue
         if len(wc["rooms"]) == 1:
             q = [15.70, 47.25, 17.66, 49.16] if key == "26栋2F" else [15.78, 46.35, 17.21, 48.18]
         elif r["name"] == "男卫":
@@ -1886,12 +1901,38 @@ def draw_toilets(sh, key):
         fit_label(sh, toilet_lines(key, r), *sh.srect(q), "稔田-卫生间", 175, hmin=105, rot_ok=False)
 
 
-def clean_toilet_base(sh, key, base):
+def clean_toilet_base(sh, key, base, doors=()):
     """只清成图中的旧厕位、旧门和男女标注。保留外墙、窗、柱、立管和拆除图。"""
     wc = toilets().get(key)
     if not wc:
         return
     x0, y0, x1, y1 = wc["clip"]
+    # 柱间旧墙线的中点可能在卫生间裁剪框外。只剪走新洞口的投影，
+    # 保留门边到相邻货梯的线，拆除图不走本函数。
+    entry = min(r[1] for s in wc["rooms"] for r in s["rects"])
+    for door in doors:
+        if door.get("room") not in {"电梯厅", "卫生间入口", "卫生间门", "洗手间"}:
+            continue
+        a, b, u, v = door["seg"]
+        if abs(b-v) > .001 or abs(entry-b) > .001:
+            continue
+        lo, hi = sorted((a, u))
+        if lo < x0-.01 or hi > x1+.01:
+            continue
+        for e in base:
+            if not e.is_alive or e.dxftype() != "LINE" or e.dxf.layer != "01-原建筑墙、柱":
+                continue
+            (m, y), (n, z) = sorted(to_local(sh, p.x, p.y) for p in (e.dxf.start, e.dxf.end))
+            if abs(z-y) > .001 or abs(abs(y-b)-(.09 if key.startswith("26") else .10)) > .001:
+                continue
+            if min(n, hi)-max(m, lo) <= .001:
+                continue
+            for i, j in ((m, lo), (hi, n)):
+                if j-i > .001:
+                    edge = e.copy()
+                    edge.dxf.start, edge.dxf.end = sh.P(i, y), sh.P(j, y)
+                    sh.msp.add_entity(edge)
+            sh.msp.delete_entity(e)
     for e in base:
         if not e.is_alive:
             continue
@@ -1925,7 +1966,7 @@ def clean_toilet_base(sh, key, base):
             sh.msp.delete_entity(e)
 
 
-def draw_floor(doc, msp, key, src_ents):
+def draw_floor(doc, msp, key, src_ents, *, wc_detail=False):
     sh = Sheet(doc, msp, key, SHEET_BOX[key], src_ents)
     fd = floor_data(key)
     # 核对坐标换算：本方案的柱子落在原图柱子上
@@ -1969,7 +2010,7 @@ def draw_floor(doc, msp, key, src_ents):
     for s in fd["segs"]:
         x0, y0, x1, y1 = s["seg"]
         sh.poly([sh.P(x0, y0), sh.P(x1, y1)], "稔田-设备", closed=False)
-    draw_toilets(sh, key)
+    draw_toilets(sh, key, wc_detail=wc_detail)
     # 楼外的房子（28栋 化学品仓）
     for o in fd.get("outb", []):
         sh.poly(sh.rect_pts(o["out"]), "稔田-说明")
@@ -2067,6 +2108,8 @@ def draw_floor(doc, msp, key, src_ents):
         elif r.get("aisle") and not r.get("nodim"):
             for q in r["rects"]:
                 w, h = q[2] - q[0], q[3] - q[1]
+                if wc_detail and wc_dimensions.hall_section(r, q, key) and key in toilets():
+                    continue
                 if min(w, h) < 0.8 or max(w, h) < 2.5:
                     continue
                 if w <= h:
@@ -2074,6 +2117,8 @@ def draw_floor(doc, msp, key, src_ents):
                 else:
                     # 电池仓通道的墙轴至分区线尺寸避开两门，另在门旁量全开扇间距。
                     at = q[0] + w * (0.51 if r["name"] == "电池仓通道" else 0.7)
+                    if wc_detail:
+                        at = wc_dimensions.aisle_position(r, q, key, at)
                     add_dim(sh, q[1], q[3], at, True)
                 nd += 1
     for a, b2, at, along in fd.get("dims", []):                    # 11-21 26栋1F：机台间隔、人行净宽、横断面、输送线、充电位
@@ -2088,7 +2133,7 @@ def draw_floor(doc, msp, key, src_ents):
             if b - a > 0.05:
                 add_dim(sh, a, b, ch["at"], False)
                 nd += 1
-    elev_tags(sh, key, fd, rooms)                                     # 12-16 门窗尺寸、标高（最后写，避开已有的字）
+    elev_tags(sh, key, fd, rooms, wc_detail=wc_detail)                                     # 12-16 门窗尺寸、标高（最后写，避开已有的字）
     say("  %s：隔墙轮廓 %d、门 %d、房间 %d、设备 / 货架 %d、尺寸 %d" % (key, nw, len(fd["doors"]), len(rooms), len(fd["objs"]), nd))
     return sh, fd
 
@@ -2514,7 +2559,7 @@ def strip_demolished(sh, key, fd, base, final, skip=None):
     base = 这张底图在 msp 里的实体（base_by_sheet）；final = 本方案的墙（plan_walls）。返回统计。"""
     G = demo_geom(sh, key, fd, base, final)
     clean_shower_base(sh, key, base)
-    clean_toilet_base(sh, key, base)
+    clean_toilet_base(sh, key, base, fd["doors"])
     n_sd = 0
     for q in STRIP_DOORS.get(key, []):                     # 门洞封堵、门挪走的：底图门扇整樘去掉
         zq = sbox(*q)
@@ -2796,7 +2841,9 @@ def main():
     allx0, ally1 = 1e18, -1e18
     for k in ORDER:
         n0 = len(msp)
-        sh, fd = draw_floor(doc, msp, k, picked[k])
+        sh, fd = draw_floor(doc, msp, k, picked[k], wc_detail=True)
+        if k in toilets():
+            wc_dimensions.draw(sh, k, fd, toilets()[k], toilet_segments(k))
         # 12-04 晚 底图里要拆的原有墙、门窗、整块拆的卫生间去掉（布置图画的是改完以后）
         say("    %s 底图去掉要拆的：%s" % (k, strip_demolished(sh, k, fd, base[k], plan_walls(sh, list(msp)[n0:])[1])))
         # 核对：本方案的柱子落在原图柱子填充里

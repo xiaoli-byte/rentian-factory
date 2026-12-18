@@ -22,3 +22,6 @@ def fit_view(doc, margin=1.05):
     doc.header["$EXTMAX"] = ext.extmax
     height = max(ext.size.y, ext.size.x / ASPECT) * margin
     doc.set_modelspace_vport(height, (ext.center.x, ext.center.y))   # *Active 视口对准全图
+    if any(view.dxf.name.startswith("WC-") for view in doc.views) and not doc.views.has_entry("ALL-PLANS"):
+        doc.views.new("ALL-PLANS", dxfattribs=dict(center=(ext.center.x, ext.center.y),
+                                                  width=height*ASPECT, height=height))

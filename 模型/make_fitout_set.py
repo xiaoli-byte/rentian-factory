@@ -394,12 +394,15 @@ def child():
             if r.get("aisle") and not r.get("nodim") and not r.get("core"):
                 for q in r["rects"]:
                     w, h = q[2] - q[0], q[3] - q[1]
+                    if M.wc_dimensions.hall_section(r, q, key) and key in M.toilets():
+                        continue
                     if min(w, h) < 0.8 or max(w, h) < 2.5:
                         continue
                     if w <= h:
                         M.add_dim(sh, q[0], q[2], q[1] + h * 0.3, False)
                     else:
-                        M.add_dim(sh, q[1], q[3], q[0] + w * 0.7, True)
+                        at = M.wc_dimensions.aisle_position(r, q, key, q[0] + w * .7)
+                        M.add_dim(sh, q[1], q[3], at, True)
                     nd += 1
         # 设备到墙 / 柱 / 相邻设备的净距（绿色）
         boxes = [sbox(*o["rect"]) for o in objs]
@@ -452,6 +455,8 @@ def child():
         if key in FU.UPPER_CLEAN_ROOMS:
             return_columns(sh, msp, key)
             rows.append((("box", "装-回风柱", 5, 1.6), "R 回风柱 1200×400，虚线前留600检修"))
+        if key in M.toilets():
+            nd += M.wc_dimensions.draw(sh, key, fd, M.toilets()[key], M.toilet_segments(key))
         return notes, rows, dict(设备=len(objs), 净距尺寸=ng, 专门尺寸=nd)
 
     def add_core_finishes(sh, msp, key, fd, ctx, rows, ceiling=False):
@@ -932,7 +937,9 @@ def child():
     recs = []
     for key in M.ORDER:
         n0 = len(msp)
-        sh, fd = M.draw_floor(doc, msp, key, picked[key])
+        sh, fd = M.draw_floor(doc, msp, key, picked[key], wc_detail=KIND == "dim")
+        if KIND == "wplan":
+            M.wc_dimensions.add_view(sh, key, fd, M.toilets().get(key), water=True)
         ents = list(msp)[n0:]
         by_layer, final = M.plan_walls(sh, ents)
         if KIND != "orig":

@@ -170,20 +170,134 @@ class DoorSwingTest(unittest.TestCase):
     def test_wc_opening_label_keeps_hall_separate(self):
         self.addCleanup(setattr, M, "DRAW_XDOORS", M.DRAW_XDOORS)
         from make_permit_walls import wc_opening_tags
+        for key in ("28栋2F", "28栋3F", "26栋3F"):
+            sh = M.Sheet.__new__(M.Sheet)
+            sh.msp = ezdxf.new().modelspace()
+            sh.xr = sh.yb = 0
+            items = DC.floor_items(key)
+            tagged = [it for it in items if it["room"] in ("男卫门", "女卫门", "工具间")
+                      or it["code"] == "DK1221"]
+            self.assertFalse(wc_opening_tags(sh, [it for it in items if it["room"] != "女卫门"], key))
+            self.assertEqual(wc_opening_tags(sh, items, key), {tuple(it["seg"]) for it in tagged})
+            labels = [e.dxf.text for e in sh.msp.query("TEXT")]
+            self.assertEqual(labels.count("宽1240×高2100"), 1)
+            self.assertEqual(labels.count("DK1221 电梯厅"), 1)
+            self.assertEqual(sum("DK0821" in t for t in labels), int(key == "28栋3F"))
+            self.assertEqual(sum("宽800×高2100" in t for t in labels), 1)
+            self.assertEqual(sum("无门扇" in t for t in labels), int(key == "28栋3F"))
+            self.assertEqual(sum("宽780×高2100" in t for t in labels), int(key == "26栋3F"))
+            self.assertEqual(sum("工具间" in t for t in labels), int(key.startswith("28")))
+            for it in tagged:
+                self.assertAlmostEqual(LineString([it["seg"][:2], it["seg"][2:]]).length*1000, it["w"])
+        main, = [it for it in DC.floor_items("26栋2F") if it["room"] == "卫生间门"]
+        self.assertEqual(main["w"], 880)
+
+    def test_wc_dimensions_between_faces(self):
+        expected = {
+            "28栋2F": (5100, 3630, 2760, 100, 2240, 1220, 1070, 1000, 950, 2800),
+            "28栋3F": (5160, 3630, 2760, 100, 2300, 1220, 1070, 1060, 950, None),
+            "26栋3F": (5300, 3760, 2960, 100, 2240, 1420, 1270, 1000, 1080, 2866),
+            "26栋2F": (5300, 3760, 1340, 3160),
+            "28栋1F": (5140, 3630, 1150, 3080),
+        }
+        for key, values in expected.items():
+            wc = M.toilets()[key]
+            fd = M.floor_data(key)
+            spans = M.wc_dimensions.measurements(key, fd, wc, M.toilet_segments(key))
+            fields = ("墙内总距", "进深")
+            if "双排过道" in spans:
+                fields += ("双排过道", "台前墙间")
+            else:
+                fields += ("男卫墙间", "隔墙", "女卫墙间", "男卫斗前", "男卫屏端", "女卫过道", "台前至洞内边", "厅内墙间")
+                self.assertEqual(sum(spans[n].mm for n in fields[2:5]), spans["墙内总距"].mm)
+                self.assertEqual(spans["男卫斗前"].mm-spans["男卫屏端"].mm, 150)
+            self.assertEqual(tuple(spans[n].mm if n in spans else None for n in fields), values, key)
+            hall = [r for r in fd["rooms"] if r["name"] == "电梯厅"]
+            self.assertEqual(sum(M.wc_dimensions.hall_section(r, q, key)
+                                 for r in hall for q in r["rects"]), int("厅内墙间" in spans))
+            # 写 DXF 后读数必须等于实体两端距离，兼容只显示 TEXT 的查看器。
+            sh = M.Sheet.__new__(M.Sheet)
+            sh.msp = ezdxf.new().modelspace()
+            sh.xr, sh.yb = 301725.2, -392169.6
+            sh.msp.doc.dimstyles.new("RT_WDIM")
+            n = M.wc_dimensions.draw(sh, key, fd, wc, M.toilet_segments(key), wall_plan=True)
+            dims = list(sh.msp.query("DIMENSION"))
+            self.assertEqual(n, len(dims))
+            self.assertCountEqual([round(d.get_measurement()) for d in dims], [s.mm for s in spans.values()])
+            for d in dims:
+                self.assertEqual(d.dxf.layer, M.wc_dimensions.DIM_LAYER)
+                note, = list(d.get_geometry_block().query("TEXT MTEXT"))
+                self.assertEqual((note.dxftype(), note.dxf.text), ("TEXT", str(round(d.get_measurement()))))
+
+    def test_wc_door_leaves_and_aisles(self):
+        for key, male_gap, female_tip in (("28栋2F", 850, 250), ("26栋3F", 950, 270)):
+            fd = M.floor_data(key)
+            spans = M.wc_dimensions.measurements(key, fd, M.toilets()[key], M.toilet_segments(key))
+            doors = {d["room"]: sweep(d, fd["rooms"]) for d in fd["doors"]
+                     if d["room"] in ("男卫门", "女卫门")}
+            # 门扇全开时的局部余量单独记录，不用作过道尺寸。
+            self.assertAlmostEqual((doors["男卫门"].bounds[2]-spans["男卫屏端"].lo)*1000, male_gap)
+            self.assertAlmostEqual((doors["女卫门"].bounds[0]-spans["女卫过道"].lo)*1000, female_tip)
+            for name in ("男卫斗前", "男卫屏端", "女卫过道", "台前至洞内边"):
+                s = spans[name]
+                section = LineString([s.point(a, s.at) for a in (s.lo, s.hi)])
+                self.assertTrue(section.disjoint(unary_union(list(doors.values()))), (key, name))
+
+    def test_wc_open_leaf_spans_from_lines(self):
+        expected = {"28栋2F": [250, 850], "26栋3F": [270, 950], "28栋3F": [],
+                    "26栋2F": [2370], "28栋1F": [2330]}
+        for key, values in expected.items():
+            sh = M.Sheet.__new__(M.Sheet)
+            sh.xr = sh.yb = 0
+            sh.msp = ezdxf.new().modelspace()
+            fd = M.floor_data(key)
+            for d in fd["doors"]:
+                if d["room"] in ("男卫门", "女卫门", "卫生间门", "洗手间"):
+                    M.draw_door(sh, d, fd["rooms"])
+            leaves = [[M.to_local(sh, x, y) for x, y in e.get_points("xy")]
+                      for e in sh.msp.query("LWPOLYLINE")]
+            spans = M.wc_dimensions.measurements(key, fd, M.toilets()[key], M.toilet_segments(key))
+            rem = M.wc_dimensions.open_leaf_spans(spans, leaves)
+            self.assertCountEqual([q.mm for q in rem.values()], values, key)
+
+    def test_wc_dimensions_follow_partition(self):
+        from copy import deepcopy
+        import dxf_view
+        key = "28栋2F"
+        fd = deepcopy(M.floor_data(key))
+        for w in fd["walls"]:
+            if all(abs(p[0]-14.82) < .001 for p in w["seg"]):
+                w["t"] += .02
+        # 同轴但不相交的墙不改变本处的取值。
+        fd["walls"].append({"kind": "隔墙", "t": .4, "seg": [(14.82, 5), (14.82, 13)]})
+        spans = M.wc_dimensions.measurements(key, fd, M.toilets()[key], M.toilet_segments(key))
+        self.assertEqual([spans[k].mm for k in ("墙内总距", "男卫墙间", "隔墙", "女卫墙间", "女卫过道")],
+                         [5100, 2750, 120, 2230, 990])
+        sh = M.Sheet.__new__(M.Sheet)
+        sh.xr = sh.yb = 0
+        doc = ezdxf.new()
+        sh.msp = doc.modelspace()
+        sh.msp.add_line((0, 0), (100, 100))
+        M.wc_dimensions.add_view(sh, key, fd, M.toilets()[key])
+        dxf_view.fit_view(doc)
+        self.assertTrue(doc.views.has_entry("WC-28-2F"))
+        self.assertTrue(doc.views.has_entry("ALL-PLANS"))
+        self.assertEqual(tuple(doc.views.get("ALL-PLANS").dxf.center)[:2], (50, 50))
+
+    def test_wc_trim_base_only_at_opening(self):
+        key = "28栋2F"
         sh = M.Sheet.__new__(M.Sheet)
         sh.msp = ezdxf.new().modelspace()
         sh.xr = sh.yb = 0
-        items = DC.floor_items("28栋3F")
-        pair = [it for it in items if it["room"] in ("男卫门", "女卫门")]
-        self.assertEqual(len(pair), 2)
-        self.assertFalse(wc_opening_tags(sh, DC.floor_items("28栋2F")))
-        self.assertFalse(wc_opening_tags(sh, [pair[0], dict(pair[1], h=2200)]))
-        self.assertEqual(wc_opening_tags(sh, items), {tuple(it["seg"]) for it in pair})
-        labels = [e.dxf.text for e in sh.msp.query("TEXT")]
-        self.assertEqual(sum("DK0821" in t for t in labels), 1)
-        self.assertEqual(sum("宽800×高2100" in t and "无门扇" in t for t in labels), 1)
-        self.assertEqual(sum(e.dxf.layer == "报建-门标注" and len(e) == 3
-                             for e in sh.msp.query("LWPOLYLINE")), 2)
+        for y in (45.04, 45.24, 48.87):
+            sh.msp.add_line(sh.P(17.76, y), sh.P(11.67, y), dxfattribs={"layer": "01-原建筑墙、柱"})
+        M.clean_toilet_base(sh, key, list(sh.msp), M.floor_data(key)["doors"])
+        lines = [(p.dxf.start.y, p.dxf.end.y, -p.dxf.start.x) for p in sh.msp.query("LINE")]
+        for y in (45040, 45240):
+            self.assertIn((11670, 14870, y), lines)
+            self.assertIn((16110, 17760, y), lines)
+        self.assertIn((17760, 11670, 48870), lines)
+        self.assertEqual(len(lines), 5)
 
     def test_wc_water_legend_shares_points_without_covering_fixtures(self):
         from ezdxf.enums import TextEntityAlignment as TA
