@@ -41,7 +41,13 @@ class CleanPartitionTest(unittest.TestCase):
             sh.msp, sh.key = msp, key
             with patch.object(pw, "KIND", "new"):
                 pw.legend(sh, msp, (0, 0, 42000, 29700), 100)
-            shapes = list(msp.query("HATCH"))
+            shapes = list(msp.query('HATCH[layer=="报建-新建墙填充"]'))
+            symbols = [e for e in msp.query("HATCH") if e.dxf.layer == pw.GLASS_FILL]
+            self.assertEqual(len(symbols), 6)
+            for base in symbols[::3]:
+                self.assertEqual((base.dxf.pattern_name, base.dxf.color, base.rgb),
+                                 ("SOLID", cad.GLASS_COLOR, None))
+            self.assertEqual(sum(e.rgb == (248, 254, 255) for e in symbols), 4)
             samples = [e for e in shapes if e.paths[0].vertices[0][0] < 26900]
             panes = [box(*p.paths[0].vertices[0][:2], *p.paths[0].vertices[2][:2])
                      for p in shapes if p not in samples]

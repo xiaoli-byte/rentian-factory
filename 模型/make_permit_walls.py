@@ -53,7 +53,7 @@ FILL = {
     "稔田-洁净隔墙": ("SOLID", 1, M.PANEL_FILL, "洁净隔墙（岩棉芯彩钢板，封顶做法见对应楼层）"),
     "稔田-其它隔断": ("ANSI31", 8, 8, "其它隔断 / 隔板"),
     "稔田-井道隔墙": ("ANSI37", 16, M.SHAFT_COLOR, "垂直输送机井道防火隔墙（100 厚，耐火 ≥ 1.00 h；进出箱口防火卷帘）"),   # 12-04
-    "稔田-玻璃隔断": (None, 0, M.GLASS_COLOR, "观察窗 / 防火窗 / 玻璃隔断（三线窗，旁注窗型、宽度 mm）"),
+    "稔田-玻璃隔断": (None, 0, M.GLASS_COLOR, "观察窗 / 防火窗 / 玻璃隔断（青绿实色，双斜杠，见窗号及尺寸）"),
 }
 # 自动比较抓不到的（原有墙上的门、窗把墙断成小段；核心筒墙上新开的门），按定版手工补；replace = 这一块里自动算出的碎段不再单独标
 MANUAL_DEMO = M.MANUAL_DEMO   # 12-04 晚 挪到 make_cad_dxf（新建墙体图、平面布置图的底图也按它去掉整段拆的墙）
@@ -75,7 +75,9 @@ FLOOR_NOTES = {
             "26栋1F": ["西北卷帘门维持原洞口，门旁不补墙、不开新门。卷帘门不计入疏散，车间第二出口须由消防设计核定。",
                      "西南风淋按设备门净高2100控制，原洞不扩。西南外门门槛抬高150，须从槛顶复测净高，不足2100报设计处理。"]},
 }
-PW_LAYERS = [("报建-新建墙填充", 5, "Continuous", 13), ("报建-拆除墙", 1, "DASHED", 35), ("报建-拆除填充", 1, "Continuous", 13),
+GLASS_FILL = "报建-观察窗底色"
+PW_LAYERS = [(GLASS_FILL, M.GLASS_COLOR, "Continuous", 13),
+             ("报建-新建墙填充", 5, "Continuous", 13), ("报建-拆除墙", 1, "DASHED", 35), ("报建-拆除填充", 1, "Continuous", 13),
              ("报建-开洞", 1, "Continuous", 35), ("报建-门标注", 7, "Continuous", 13), ("报建-图例", 7, "Continuous", 18), ("报建-窗", M.GLASS_COLOR, "Continuous", 30),
              ("报建-墙体尺寸", 94, "Continuous", 13)]
 
@@ -402,6 +404,31 @@ def draw_open_edits(sh, msp, key, fd):
         fd.setdefault("pw_notes", []).append("%s（原有 120 墙）：%s。" % (nm, "；".join(parts)))
 
 
+def glass_symbol(msp, corners):
+    """图例、窗身和窗立面共用实色及反光斜杠。关闭底色图层还原窗线。"""
+    a, b, _, d = corners
+    span, depth = math.dist(a, b), math.dist(a, d)
+    if min(span, depth) <= 0:
+        raise ValueError("窗符号必须有长度和宽度")
+
+    def patch(pts, highlight=False):
+        entity = msp.add_hatch(color=M.GLASS_COLOR, dxfattribs=dict(layer=GLASS_FILL))
+        entity.set_solid_fill(color=M.GLASS_COLOR)
+        if highlight:
+            entity.rgb = (248, 254, 255)
+        entity.paths.add_polyline_path(pts, is_closed=True)
+
+    def at(u, v):
+        return tuple(a[i] + (b[i]-a[i])*u + (d[i]-a[i])*v for i in range(2))
+
+    patch(corners)
+    # 实际墙宽在 A3 上只有约 0.75 mm，两道反光标记按纸上最小宽度控制。
+    dx = min(.13, .22*depth/span)
+    r = min(.032, max(.008, .06*depth/span))
+    for x in (.5-dx-r*2, .5+dx+r*2):
+        patch([at(x-dx-r,.87), at(x-dx+r,.87), at(x+dx+r,.13), at(x+dx-r,.13)], True)
+
+
 def draw_window(sh, w, key=None):
     (x0, y0), (x1, y1) = w["seg"]
     if abs(x1 - x0) < abs(y1 - y0) and y1 < y0:            # 12-16 竖向窗段统一从南往北，标注都落在同一侧（28栋3F 留样室那段线是反着画的，标注跑到走廊那边、四行倒排）
@@ -411,9 +438,11 @@ def draw_window(sh, w, key=None):
     nx, ny = -uy, ux
     h = th / 2
     corners = [(x0 + nx * h, y0 + ny * h), (x1 + nx * h, y1 + ny * h), (x1 - nx * h, y1 - ny * h), (x0 - nx * h, y0 - ny * h)]
-    sh.poly([sh.P(*p) for p in corners], "报建-窗")
+    frame = [sh.P(*p) for p in corners]
+    sh.poly(frame, "报建-窗")
     for o in (-h / 3, h / 3):
         sh.poly([sh.P(x0 + nx * o, y0 + ny * o), sh.P(x1 + nx * o, y1 + ny * o)], "报建-窗", closed=False)
+    glass_symbol(sh.msp, frame)
     rot = 90 if abs(uy) < abs(ux) else 0
     it = DC.find_win(key, [x0, y0, x1, y1], tol=0.4) if key else None
     if key in FU.UPPER_CLEAN_ROOMS:
@@ -1143,6 +1172,7 @@ def legend(sh, msp, fr, sc):
         if KIND == "new" and lay == "稔田-玻璃隔断":
             for d in (-h/3, 0, h/3):
                 msp.add_line((x0, y+d*sc), (x0+w*sc, y+d*sc), dxfattribs=dict(layer="报建-窗"))
+            glass_symbol(msp, [pts[3],pts[2],pts[1],pts[0]])
         if KIND == "demo" and lay == "报建-拆除墙":
             h = msp.add_hatch(color=1, dxfattribs=dict(layer="报建-拆除填充"))
             h.set_pattern_fill("ANSI31", scale=16, color=1)
@@ -1169,8 +1199,7 @@ def legend(sh, msp, fr, sc):
             gold.paths.add_polyline_path([pt(x,y),pt(u,y),pt(u,v),pt(x,v)], is_closed=True)
         rect(0, 0, 24, 18, "稔田-洁净隔墙")
         rect(6, 4.8, 18, 12, "报建-窗")
-        sh.poly([pt(8, 11), pt(11, 6.2)], "报建-窗", closed=False)
-        sh.poly([pt(13, 11), pt(16, 6.2)], "报建-窗", closed=False)
+        glass_symbol(msp, [pt(6,4.8),pt(18,4.8),pt(18,12),pt(6,12)])
         for y, label in [(1.2, "固定窗宽 2000  /  同墙窗间净距最小 1500"),
                          (6, "JQ 后数字为墙体总厚度 mm，窗下及窗上均为彩钢板"),
                          (10.8, "窗下 1000  +  固定窗 1200  +  窗上 800  =  3000"),
