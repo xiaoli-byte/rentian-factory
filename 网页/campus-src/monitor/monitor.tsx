@@ -1,5 +1,5 @@
 import type {Vector3, Camera} from 'three';
-import {api,viewer} from './player';
+import {api,viewer,siteView} from './player';
 
 type Point={site:string;x:number;y:number;angle:number|null;name:string;tilt?:number|null;pending?:boolean;basis?:string};
 const compass=['北','东北','东','东南','南','西南','西','西北'];
@@ -252,7 +252,8 @@ export function installMonitor(model:Model){
     $('cam-evidence').classList.toggle('pending',!!p?.pending);
     $('cam-basis').textContent=p?.basis||'';
     $('cam-source').textContent=p?.pending?'待确认':'画面估算';
-    $('cam-confirm').hidden=!p?.pending;
+    $('cam-confirm').hidden=siteView||!p?.pending;
+    $('cam-edit').hidden=siteView;
     $('cam-confirm').toggleAttribute('disabled',saving||busy||!loaded||revision<0||site!==p?.site);
     $('cam-action').textContent=p?'调整':'定位';
     $('cam-location').hidden=editing;$('cam-editor').hidden=!editing;
@@ -311,7 +312,7 @@ export function installMonitor(model:Model){
     if(buttons.get(id)!.hidden){filter.value='all';grid()}
   }
   function edit(){
-    if(saving||revision<0)return;
+    if(siteView||saving||revision<0)return;
     const p=points[selected];
     editing=true;draft=p?{...p}:null;
     title.value=p?.name||'';angle.value=String(p?.angle??'');tilt.value=String(p?.tilt??'');
@@ -326,7 +327,7 @@ export function installMonitor(model:Model){
   }
   async function save(action:'next'|'stay'|'remove'|'confirm'){
     const confirmOnly=action==='confirm',remove=action==='remove';
-    if(saving||revision<0||(confirmOnly?(editing||!points[selected]?.pending||points[selected].site!==site):!editing))return;
+    if(siteView||saving||revision<0||(confirmOnly?(editing||!points[selected]?.pending||points[selected].site!==site):!editing))return;
     if(remove&&!confirm('解除 '+code(selected)+' 的位置关联？实时画面不受影响。'))return;
     if(!remove&&(busy||!loaded||(!confirmOnly&&(!draft||!validAngles()))))return;
     // A manual save or confirmation supersedes the inferred position.
@@ -451,7 +452,7 @@ export function installMonitor(model:Model){
         choose(channels.find(i=>points[i]?.pending)!,false);
       }
       view(points[selected]?.site??site,false);
-    }catch{revision=-1;view(site,false);note('无法读取点位。请运行“启动稔田三维监控”，再重新进入监控。')}
+    }catch{revision=-1;view(site,false);note(siteView?'点位暂时无法加载，请稍后重新进入监控。':'无法读取点位。请运行“启动稔田三维监控”，再重新进入监控。')}
   }
   window.addEventListener('hashchange',()=>{
     if(!active||editing||saving)return;

@@ -8,6 +8,7 @@
  * 楼层明细由 exportTourV5.mts 从本地 V4 Blender 工程提取。
  * 其他输出：--zip <文件> 出单文件离线包（影片页、发给别人用）；--split <新目录> 出到别的目录（页面叫 index.html）。
  * --v61 另加注塑东墙观察窗方案，只用于方案比较，别覆盖首页：配 --split 或 --zip 用。
+ * --split <新目录> --site-monitor 生成同源只读监控页，须配合监控服务和反向代理。
  * 运行环境：Node 24、Python 3.11。首次运行先在 无人仓储系统/web 中执行 npm ci。
  * 按仓库约定，实拍、效果图及含这些素材的成品仅在本地使用。
  * 校验：node 网页/campus-src/checkTourV5.mts <单文件包>
@@ -243,11 +244,14 @@ const v61=process.argv.includes('--v61');
   upgrade({base,doc,content,patch,inject});
   if(v61)addObservationStudy({base,doc,content,patch,inject});
 }
-// Only local previews use the camera bridge. Offline exports and site archives
-// must remain independent of the workstation's live service.
-if(splitDir && !process.env.CAMPUS_SITE_ZIP && (inPlace || process.argv.includes('--local-monitor'))){
-  for(const file of ['preview.tsx','monitor.tsx','player.tsx','styles.mts']){
-    const src=readFileSync(path.join(import.meta.dirname,'monitor',file),'utf8');
+// Shared live mode is opt-in. Do not replace the editable workstation page.
+const siteMonitor=process.argv.includes('--site-monitor');
+if(siteMonitor && (!splitDir || inPlace || process.argv.includes('--local-monitor')))
+  throw Error('--site-monitor 需单独指定 --split <新目录>');
+if(siteMonitor || (splitDir && !process.env.CAMPUS_SITE_ZIP && (inPlace || process.argv.includes('--local-monitor')))){
+  for(const file of ['preview.tsx','monitor.tsx','player.tsx','styles.mts','transport.tsx']){
+    const sourceFile=siteMonitor && file==='transport.tsx'?'siteTransport.tsx':file;
+    const src=readFileSync(path.join(import.meta.dirname,'monitor',sourceFile),'utf8');
     content.set(base+'monitor/'+file.replace(/\.mts$/,'.ts'),Buffer.from(src.replace('__CAMPUS_KEY__','')));
   }
   inject('const clock = new THREE.Clock();',`import {mountPreview} from './monitor/preview';

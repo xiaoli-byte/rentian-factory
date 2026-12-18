@@ -76,7 +76,7 @@ insert('const clock = new THREE.Clock();', local('bridge.tsx')+'\nconst clock = 
 insert('placeLabels(c, W, H);\n});','placeLabels(c, W, H); monitor.project(c,W,H);\n});');
 insert('void apply().then(() => { frame(); ui(); if (!/nodemo/.test(location.hash)) void setDemo(true); });','monitor.open();');
 sources.set(base+'campus.ts',main);
-for(const file of ['monitor.tsx','player.tsx'])sources.set(base+'monitor/'+file,local(file));
+for(const file of ['monitor.tsx','player.tsx','transport.tsx'])sources.set(base+'monitor/'+file,local(file));
 const {outputFiles}=await esbuild.build({
   entryPoints:[base+'campus.ts'],write:false,bundle:true,minify:true,charset:'utf8',format:'iife',
   target:'es2020',legalComments:'inline',tsconfigRaw:'{}',define:{__DEBUG__:'false'},

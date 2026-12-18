@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 import hmac
-import io
 import json
 from pathlib import Path
 import re
@@ -14,69 +13,26 @@ import struct
 import subprocess
 import sys
 import threading
-import time
-import urllib.error
 import urllib.request
 from urllib.parse import quote
 import webbrowser
-import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = Path(__file__).resolve().parent
 WEB = HERE.parents[1]
 LOCAL = WEB.parent / ".local" / "cameras"
 sys.path.insert(0, str(LOCAL / "vendor"))
-import av
+sys.path.insert(0, str(HERE))
+from recorder import CHANNELS, DirectOnly, Recorder
 
-# libavformat diagnostics can contain an authenticated URL. Never forward them.
-av.logging.set_level(av.logging.PANIC)
+recorder = Recorder(LOCAL)
 TOKEN = secrets.token_urlsafe(32)
 TOUR_TOKEN = secrets.token_urlsafe(32)
 TOUR_ORIGINS = frozenset(("http://localhost:8776", "http://127.0.0.1:8776"))
 TOUR_API = re.compile(r"/api/(session|status|points|live/([1-9]|[1-3][0-9]|40)/(sd|hd))")
-CHANNELS = range(1, 41)
 SLOTS = threading.BoundedSemaphore(6)
 DB = LOCAL / "campus-points.sqlite3"
-STATUS_LOCK = threading.Lock()
-LAST_STATUS = (0., {})
 APP_ID = "rentian-campus-live-1"
-
-
-def config():
-    data = json.loads((LOCAL / "nvr.json").read_text(encoding="utf-8-sig"))
-    data["password"] = (LOCAL / data["passwordFile"]).read_text(encoding="utf-8").strip()
-    return data
-
-
-class DirectOnly(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args):
-        return None
-
-
-def online():
-    global LAST_STATUS
-    with STATUS_LOCK:
-        if time.monotonic() - LAST_STATUS[0] < 6 and LAST_STATUS[0]:
-            return LAST_STATUS[1]
-        cfg = config()
-        base = f"http://{cfg['host']}:{int(cfg['httpPort'])}/"
-        pm = urllib.request.HTTPPasswordMgrWithDefaultRealm()
-        pm.add_password(None, base, cfg["username"], cfg["password"])
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), DirectOnly(),
-                                             urllib.request.HTTPDigestAuthHandler(pm))
-        try:
-            with opener.open(base + "ISAPI/ContentMgmt/InputProxy/channels/status", timeout=4) as r:
-                root = ET.fromstring(r.read(1024 * 1024))
-            result = {}
-            for item in root.findall(".//{*}InputProxyChannelStatus"):
-                channel = int(item.findtext("{*}id", "0"))
-                flag = item.findtext("{*}online")
-                if channel in CHANNELS and flag in ("true", "false"):
-                    result[channel] = flag == "true"
-        except (OSError, ValueError, ET.ParseError, urllib.error.URLError):
-            result = {}
-        LAST_STATUS = (time.monotonic(), result)
-        return result
 
 
 def init_db():
@@ -134,30 +90,6 @@ def points(edit=None):
             db.execute("UPDATE revision SET n=n+1")
             rev += 1
         return {"revision": rev, "points": {i: json.loads(s) for i, s in db.execute("SELECT * FROM points")}}
-
-
-def frames(channel, hd):
-    cfg = config()
-    user = quote(cfg["username"], safe="")
-    password = quote(cfg["password"], safe="")
-    track = channel * 100 + (1 if hd else 2)
-    url = f"rtsp://{user}:{password}@{cfg['host']}:{int(cfg['rtspPort'])}/Streaming/Channels/{track}"
-    opts = {"rtsp_transport": "tcp", "analyzeduration": "450000", "probesize": "350000"}
-    with av.open(url, options=opts, timeout=(7., 5.)) as container:
-        video = container.streams.video[0]
-        video.thread_count = 4 if hd else 2
-        deadline = 0.
-        for frame in container.decode(video):
-            now = time.monotonic()
-            if now < deadline:
-                continue
-            deadline = now + (0.115 if hd else 0.074)
-            width = min(frame.width, 1920 if hd else 800)
-            height = round(width * frame.height / frame.width)
-            image = frame.reformat(width=width, height=height, format="rgb24").to_image()
-            buf = io.BytesIO()
-            image.save(buf, "JPEG", quality=84 if hd else 81)
-            yield buf.getvalue()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -258,7 +190,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({"key": TOUR_TOKEN})
         if self.path == "/api/status":
             try:
-                return self.reply(online())
+                return self.reply(recorder.online())
             except (OSError, ValueError, KeyError):
                 return self.reply({})
         if self.path == "/api/points":
@@ -286,7 +218,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self.connection.settimeout(3)
             self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-            for jpg in frames(channel, hd):
+            for jpg in recorder.frames(channel, hd):
                 if not started:
                     self.start(200, "application/octet-stream")
                     started = True
@@ -342,7 +274,7 @@ def main():
             return
         raise
     with server:
-        cfg = config()
+        cfg = recorder.config()
         if not cfg["password"] or not cfg["host"]:
             raise ValueError("Check local NVR configuration")
         init_db()

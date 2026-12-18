@@ -1,6 +1,6 @@
 import type {Camera,PerspectiveCamera,Vector3} from 'three';
 import {installMonitor} from './monitor';
-import {localTour} from './player';
+import {localTour,siteView} from './player';
 import styles from './styles';
 
 type View={mode:string;bld:string;floor:string;demo:boolean;lang:string};
@@ -19,7 +19,7 @@ type Host={
 // Use the existing tour renderer and the camera it rendered with this frame.
 // Live video and installation records are never part of the static tour.
 export function mountPreview(h:Host){
-  if(!localTour||window.top!==window.self||document.getElementById('cam-panel'))return;
+  if(!(localTour||siteView)||window.top!==window.self||document.getElementById('cam-panel'))return;
   const {stage,canvas,cam,show,pv,data}=h;
   const css=document.createElement('style');
   css.textContent=styles+`
