@@ -703,6 +703,17 @@ def walls(mb, fl, extra_doors):
                 mb.pbox(*q, WC_BOTTOM, WC_TOP, "part")
                 continue
             t = max(0.08, t)
+            if typ == "洁净隔墙":
+                from clean_partitions import panel_parts
+                for lo, hi, win in panel_parts(fl, h, at, a, b):
+                    rect = (lo, at-t/2, hi, at+t/2) if h else (at-t/2, lo, at+t/2, hi)
+                    if win is None:
+                        mb.pbox(*rect, 0, H_PART, "part")
+                    else:
+                        mb.pbox(*rect, 0, win["sill"], "part")
+                        mb.pbox(*rect, win["sill"], win["top"], "glass")
+                        mb.pbox(*rect, win["top"], H_PART, "part")
+                continue
             if typ == "玻璃":
                 for z0, z1, mr in ((0, 0.1, "part"), (0.1, H_PART - 0.05, "glass"), (H_PART - 0.05, H_PART, "wall_top")):
                     mb.pbox(*((a, at - t / 2, b, at + t / 2) if h else (at - t / 2, a, at + t / 2, b)), z0, z1, mr)

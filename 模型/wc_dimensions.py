@@ -59,7 +59,7 @@ def measurements(key, fd, wc, segments):
     # 只在对面确有围护的截面标墙间净距。开放式厅的分区线不能当墙皮。
     x = left + (1.33 if key == "26栋3F" else .60)
     opp = [y+w["t"]/2 for w in fd["walls"] for (a, y), (u, v) in [w["seg"]]
-           if w["kind"] == "隔墙" and y == v and min(a, u) < x < max(a, u)
+           if w["kind"] in ("隔墙", "洁净隔墙") and y == v and min(a, u) < x < max(a, u)
            and entry-4 < y < entry-.3]
     if opp and any(r["name"] == "电梯厅" for r in fd["rooms"]):
         out["厅内墙间"] = Span(max(opp), entry-thickness(1, entry)/2, x, True)

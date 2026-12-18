@@ -2542,6 +2542,8 @@ def toilet_layout(key, original):
     return wc
 
 # 甲方确认两层组装车间按十万级设计。更衣区同做洁净地坪、吊顶并计入空调估算，单独核压差。
+import clean_partitions
+
 CLEAN_WORKSHOP = "塑料包胶类组装车间"
 UPPER_CLEAN_ROOMS = {key: (CLEAN_WORKSHOP, "更衣区") for key in ("26栋3F", "28栋2F")}
 
@@ -2607,6 +2609,7 @@ def _packaging_swings(fl):
 
 FLOORS = _mirror26_3f(_exit28_1204(_fire_fix_1203(_apply_cad({"26栋2F": floor_26_2f(), "26栋3F": floor_26_3f(), "28栋2F": floor_28_2f(), "28栋3F": floor_28_3f()}))))   # 11-17 起四层都按实测布置图还原；12-03 晚 消防改两部楼梯；12-16 晚 26栋3F 套用 28栋2F
 for _k, _fl in FLOORS.items():                       # 垂直输送机井道：楼上按实测布置图的位置（1F 和厂区三维页的井道还是原位置）
+    clean_partitions.classify(_k, _fl, UPPER_CLEAN_ROOMS)
     _packaging_swings(_fl)
     _toilet_swings(_k, _fl)
     for _nm, _q in _fl.get("equip", []):

@@ -70,14 +70,14 @@ LAYERS = [  # 名称, 颜色(ACI), 线型, 线宽(1/100 mm)
     ("稔田-设备文字", 94, "Continuous", 13), ("稔田-尺寸", 1, "Continuous", 13), ("稔田-说明", 7, "Continuous", 18),
     ("稔田-图框", 7, "Continuous", 50), ("稔田-图框细线", 7, "Continuous", 18),
     ("稔田-AMR路线", 40, "DASHED", 18),            # 11-21 AMR 环线、对接台、充电位
-    ("稔田-洁净隔墙", 170, "Continuous", 35), ("稔田-洁净区", 82, "DASHDOT", 25), ("稔田-洁净送回风", 8, "Continuous", 13),   # 12-02 26栋1F 百万级洁净
+    ("稔田-原墙洁净覆板", 96, "Continuous", 35), ("稔田-洁净隔墙", 170, "Continuous", 35), ("稔田-洁净区", 82, "DASHDOT", 25), ("稔田-洁净送回风", 8, "Continuous", 13),   # 12-02 26栋1F 百万级洁净
     ("稔田-行车", 210, "DASHED", 18), ("稔田-管廊", 32, "DASHED", 18),
     ("稔田-防火墙", 1, "Continuous", 50),             # 12-03 26栋1F 原料暂存间（丙类中间仓库）的防火墙
     ("稔田-井道隔墙", 6, "Continuous", 35), ("稔田-楼板开洞", 1, "Continuous", 25),
     ("稔田-卫生间", 8, "Continuous", 13),             # 12-17 用户「我们的图纸卫生间都没标注好，蹲位、隔板、吊顶 高度这些」：蹲位、小便斗、洗手台、厕位隔板 + 标注（export_toilets.py）
     ("稔田-门窗标高", 3, "Continuous", 13),           # 12-16 用户「全部图纸这些门窗的标高都要标出来」：每樘门、每段窗旁的标高   # 12-04 用户「打垂直提升机的楼板需要体现吗？」「跨楼层的」→「加进图纸」：垂直输送机井道防火隔墙、楼上楼板开洞
 ]
-WALL_LAYER = {"隔墙": "稔田-新建隔墙", "装配式": "稔田-装配式隔墙", "玻璃": "稔田-玻璃隔断", "其它": "稔田-其它隔断"}
+WALL_LAYER = {"原墙洁净覆板": "稔田-原墙洁净覆板", "洁净隔墙": "稔田-洁净隔墙", "隔墙": "稔田-新建隔墙", "装配式": "稔田-装配式隔墙", "玻璃": "稔田-玻璃隔断", "其它": "稔田-其它隔断"}
 
 
 def say(*a):
@@ -208,8 +208,10 @@ def floor_upper(name):
         objs.append(dict(name=f.get("name") or "", rect=f["rect"], cls="furn", type=f["type"]))
     segs = [dict(name=e["name"], seg=e["seg"]) for e in fl.get("equip_cad", []) if "seg" in e]
     zlines = [(z["a"], z["b"]) for z in fl.get("zone_lines", [])]
+    windows = fl.get("clean_windows", [])
+    plines = [("稔田-玻璃隔断", [w["seg"][:2], w["seg"][2:]], False) for w in windows]
     return dict(rooms=rooms, walls=walls, doors=doors, objs=objs, segs=segs, zlines=zlines, newdoors=[], labels=[], cad=True,
-                shell=FU.fl_shell(fl), notes=[], wins=upper_wins(name, walls))
+                shell=FU.fl_shell(fl), notes=[], wins=upper_wins(name, walls) + windows, plines=plines)
 
 
 def _dedup_wins(wins):
@@ -1977,6 +1979,11 @@ def draw_floor(doc, msp, key, src_ents, *, wc_detail=False):
         walls = [w for w in walls if not (w["kind"] == "其它" and 12.5 <= w["seg"][0][0] <= 17.3
                                          and w["seg"][0][1] >= 45.2 and w["seg"][1][1] >= 46.4)]
     nw = draw_walls(sh, walls, shower_wall_cuts(key, fd["doors"]))
+    for w in walls:
+        if w["kind"] == "原墙洁净覆板":
+            (x, a), (_, b) = w["seg"]
+            sh.poly([sh.P(x-w["t"]/2, v) for v in (a,b)], "稔田-原墙洁净覆板",
+                    closed=False, lineweight=70)
     for d in fd["doors"]:
         if key in ("28栋2F", "28栋3F") and key in toilets() and d.get("room") == "工具间":
             continue  # 匠芯隔板图层已带工具间门
@@ -2372,7 +2379,7 @@ def cover(msp, doc, x0, y1, sc, sheets):
 # 12-04 用户看新建墙体图 28栋2F 东南角「这个区域里面的东西不是都要拆除吗」：底图是实测图整张照搬的，要拆的原有墙、门、洁具也画着。
 # 新建墙体图、平面布置图画的是改完以后的样子，底图里要拆的东西去掉（strip_demolished）；拆除墙体图要画原样，不调。
 # 下面几个原在 make_permit_walls.py，拆除墙体图和这里共用同一套算法，挪过来。
-PLAN_WALL_LAYERS = ["稔田-新建隔墙", "稔田-装配式隔墙", "稔田-玻璃隔断", "稔田-其它隔断", "稔田-防火墙", "稔田-洁净隔墙", "稔田-井道隔墙"]
+PLAN_WALL_LAYERS = ["稔田-新建隔墙", "稔田-装配式隔墙", "稔田-玻璃隔断", "稔田-其它隔断", "稔田-防火墙", "稔田-洁净隔墙", "稔田-原墙洁净覆板", "稔田-井道隔墙"]
 BASE_WALL = "01-原建筑墙、柱"
 # 自动比较抓不到的（原有墙上的门、窗把墙断成小段；核心筒墙上新开的门），按定版手工补；replace = 这一块里自动算出的碎段不再单独标、整段拆
 MANUAL_DEMO = {
