@@ -109,12 +109,17 @@ class ProjectTest(unittest.TestCase):
                         g=box(*e[name])
                         self.assertFalse(cl.obstacles(self.h,k).intersects(g))
                         risers.append(("E16",g))
+            # 柱身与高位风管可以平面错层，须由模型中的实际柱顶复核垂直余量。
+            import mep_view
+            tops={r["id"]:r["top"] for r in mep_view.build(self.m,self.h,self.p,k)["risers"]} if risers else {}
             for code,g in risers:
                 for a in items:
                     if a["sys"]==code or (code.startswith("R") and a["kind"]=="净化回风管"):
                         continue
                     path=LineString(a["pts"]).buffer(a["w"]/2,cap_style=2,join_style=2)
-                    self.assertGreaterEqual(g.distance(path),.05,(k,code,a["id"]))
+                    if g.distance(path)<.05:
+                        self.assertIn(code,tops)
+                        self.assertGreaterEqual(a["under"]-tops[code],100,(k,code,a["id"]))
                 for l in self.p["lights"][k]["lamps"]:
                     x,y,w,h=l["x"],l["y"],l["w"]/2,l["h"]/2
                     self.assertFalse(g.intersects(box(x-w,y-h,x+w,y+h)),(k,code,l))
@@ -275,7 +280,7 @@ class ProjectTest(unittest.TestCase):
     def test_return_revision(self):
         from shapely.geometry import Polygon
         import mep_view
-        for k,n,adjacent,taps in [("26栋3F",8,5,4),("28栋2F",8,4,0)]:
+        for k,n,adjacent,taps in [("26栋3F",8,5,4),("28栋2F",8,2,0)]:
             model=mep_view.build(self.m,self.h,self.p,k)
             self.assertEqual(len(model["risers"]),n)
             self.assertEqual(sum(r["dist"]==50 for r in model["risers"]),adjacent)
@@ -299,8 +304,10 @@ class ProjectTest(unittest.TestCase):
             used=set()
             for r in model["risers"]:
                 self.assertIn(r["seg"],r["segments"])
-                self.assertFalse(used.intersection(r["segments"]))
-                used.update(r["segments"])
+                # 西柱同时接入东侧横管和本地低位百叶，横管按东柱只计一次。
+                if r["id"]!=r.get("receiver"):
+                    self.assertFalse(used.intersection(r["segments"]))
+                    used.update(r["segments"])
                 port=r["port"]
                 if port.startswith("U"):
                     g,=[s[2] for s in solids if s[0]==port]
@@ -308,7 +315,12 @@ class ProjectTest(unittest.TestCase):
                     self.assertGreater(g.intersection(end).area,0)
                 else:
                     start,=[s[2] for s in solids if s[0]==r["segments"][0]]
-                    self.assertLess(start.bounds[0],0)
+                    self.assertGreaterEqual(start.bounds[0],200)
+                    west,=[g for tag,_,g,*_ in solids if tag==r["receiver"]]
+                    stub,=[g for tag,_,g,*_ in solids if tag==port]
+                    self.assertGreater(start.intersection(west).area,0)
+                    self.assertTrue(west.touches(stub))
+                    self.assertLess(stub.bounds[0],0)
             self.assertEqual(used,{a for a in ids if a.isdecimal()})
             routes=[item["id"] for item in self.m["items"][k]]
             self.assertEqual(len(routes),len(set(routes)))
@@ -321,9 +333,12 @@ class ProjectTest(unittest.TestCase):
             unit,=cd["units"]
             branches=[a for a in self.m["items"][system] if a["kind"]=="净化回风管"]
             ports={r["source"] for r in branches}
-            self.assertEqual(ports,set(cd["ret_ids"]))
-            self.assertAlmostEqual(sum(r["flow"] for r in branches if r["riser"]),unit["q_ret"])
-            self.assertEqual(len({r["port"] for r in branches}),4 if system=="26栋3F" else 8)
+            receivers={r["receiver"] for r in branches if r.get("receiver")}
+            self.assertEqual(ports|receivers,set(cd["ret_ids"]))
+            self.assertFalse(ports & receivers)
+            local=sum(t["local"] for t in unit.get("outlets",[]))
+            self.assertAlmostEqual(local+sum(r["flow"] for r in branches if r["riser"]),unit["q_ret"])
+            self.assertEqual(len({r["port"] for r in branches}),4)
             for tag in ports:
                 pipes=[a for a in branches if a["source"]==tag]
                 leg,=[r for r in pipes if r["riser"]]
@@ -332,7 +347,7 @@ class ProjectTest(unittest.TestCase):
                     self.assertGreaterEqual(hl.duct_v(a["flow"]/n,(w,h)),2)
                     self.assertLessEqual(hl.duct_v(a["flow"]/n,(w,h)),5)
                     self.assertEqual(a["flow"],leg["flow"])
-                    self.assertGreaterEqual(a["under"],2880)
+                    self.assertGreaterEqual(a["under"]-2850,70)
                 # 相邻分段的水平外包须相接，高程须连续，弯头按完整转角外包检查。
                 shapes=[LineString(a["pts"]).buffer(a["w"]/2,cap_style=2) for a in pipes]
                 for j,(a,b) in enumerate(zip(pipes,pipes[1:])):
@@ -350,6 +365,33 @@ class ProjectTest(unittest.TestCase):
             for _,size,flow in unit.get("takeoffs",[]):
                 self.assertLessEqual(hl.duct_v(flow,size),5)
 
+    def test_west_outlets(self):
+        import hvac_layout as hl
+        import mep_view
+        k="28栋2F"
+        model=mep_view.build(self.m,self.h,self.p,k)
+        win=self.h["win"][k]
+        self.assertEqual(len(model["outlets"]),4)
+        self.assertEqual(len({tuple(t["span"]) for t in model["outlets"]}),3)
+        self.assertEqual(len({r["port"] for r in model["risers"]}),4)
+        self.assertAlmostEqual(sum(o["flow"] for o in model["outlets"]),model["plant"]["ret"])
+        for o in model["outlets"]:
+            pair=[r for r in model["risers"] if r["port"]==o["port"]]
+            self.assertEqual({r["id"] for r in pair},{o["west"],o["east"]})
+            self.assertAlmostEqual(sum(r["flow"] for r in pair),o["flow"])
+            self.assertLessEqual(hl.duct_v(o["flow"],o["size"]),5)
+            x,y,u,v=o["rect"]
+            self.assertAlmostEqual(u,.21)
+            self.assertTrue(any(lo+.10<=y and v+.10<=hi for lo,hi in win["W"]))
+            self.assertGreaterEqual(win["ch"]+win["ld"]-o["top"],500)
+            self.assertGreaterEqual(o["under"]-win["ld"],500)
+        for r in model["risers"]:
+            self.assertEqual(r["top"],2920)
+        for tag,group,_,v,_ in model["mesh"]:
+            if group==1 and tag.isdecimal():
+                self.assertGreaterEqual(min(p[0] for p in v),200)
+                self.assertGreaterEqual(min(p[2] for p in v),2920)
+
     def test_return_transitions(self):
         import mep_view
         rows=[r for r in self.m["items"]["28栋2F"] if r.get("transition")]
@@ -357,7 +399,7 @@ class ProjectTest(unittest.TestCase):
         for r in rows:
             start,end=r["pts"]
             levels=[mep_view.profile(r,LineString(r["pts"]),v) for v in (start,end)]
-            self.assertEqual(sorted(levels),[(2880,3100),(3060,3280)])
+            self.assertEqual(sorted(levels),[(2920,3100),(3060,3240)])
             self.assertEqual(levels[1][0]-levels[0][0],r["transition"])
 
     def test_power_and_air(self):

@@ -168,23 +168,56 @@ def build(d,h,p,k,recorded=None):
     openings=[]
     cols=fu.fl_cols(fu.FLOORS[k]) if k in fu.FLOORS else h["W"]["COLS"+k[:2]]
     band=cl.track(k).buffer(ht.TRACK_HALF)
+    outlets=h["cducts"]["JK-28-2"]["units"][0]["outlets"] if k=="28栋2F" else []
+    for port in outlets:
+        pid=port["port"]
+        throat=box(*port["rect"])
+        avoid(pid,throat,port["under"],port["top"],lambda a:False)
+        add(pid,1,"西墙密闭接管 550×750",throat,port["under"],port["top"],
+            note="%s + %s · %g m³/h · 室外预留 500，非外总管"%(port["west"],port["east"],port["flow"]))
+    # WX03、WX04 共用一跨原窗，按洞口切分，避免封板盖住相邻套管。
+    for i,(start,end) in enumerate(sorted({o["span"] for o in outlets}),1):
+        sill=h["win"][k]["ld"]
+        head=sill+h["win"][k]["ch"]
+        cursor=start
+        cuts=[]
+        for outlet in sorted((o for o in outlets if o["span"]==(start,end)),key=lambda o:o["y"]):
+            _,lo,_,hi=outlet["rect"]
+            if cursor>lo:
+                raise ValueError("窗内接管相互重叠")
+            cuts.extend([(cursor,lo,sill,head),(lo,hi,sill,outlet["under"]),(lo,hi,outlet["top"],head)])
+            cursor=hi
+        cuts.append((cursor,end,sill,head))
+        for j,(a,b,lo,hi) in enumerate(cuts):
+            add("FP%d%d"%(i,j),12,"窗洞范围示意，接管处密封",box(.08,a,.12,b),lo,hi)
     for tag,r in cl.returns(h,k):
         g=box(*r)
-        branch,=[a for a in items if a["kind"]=="净化回风管" and a.get("riser")==tag]
-        avoid(tag,g,0,branch["top"],lambda a:a["kind"]=="净化回风管")
+        branch,=[a for a in items if a["kind"]=="净化回风管" and tag in (a.get("riser"),a.get("receiver"))]
+        pair=next((o for o in outlets if tag in (o["east"],o["west"])),None)
+        # 柱身密封接至横管外包底，转向段计入横管。R05 柱身与上方送风 009 分层。
+        body_top=branch["under"] if pair else branch["top"]
+        avoid(tag,g,0,body_top,lambda a:a["kind"]=="净化回风管")
+        if pair and tag==pair["west"]:
+            west=box(*pair["rect"])
+            if west.distance(g)>1e-7 or not g.bounds[1]<=west.bounds[1]<west.bounds[3]<=g.bounds[3]:
+                raise ValueError((pair["port"],"柱背接驳超界"))
         if g.intersection(shapes[branch["id"]]).area<.05:
             raise ValueError((k,tag,"接管没有落在柱顶"))
-        add(tag,1,"通顶回风柱",g,0,branch["top"],note="密封接 "+branch["id"])
+        add(tag,1,"通顶回风柱",g,0,body_top,note="密封接 "+branch["id"])
         x,y,u,v=r
         front=box(u,y,u+.6,v) if x<9 else box(x-.6,y,x,v)
         gap,ci=min((g.distance(box(*c)),j+1) for j,c in enumerate(cols))
-        connected=[a["id"].split("-")[-1] for a in items if a.get("source")==tag and a["kind"]=="净化回风管"]
+        connected=[a["id"].split("-")[-1] for a in items if a.get("source")==branch["source"] and a["kind"]=="净化回风管"]
         n,w,h0=(1,*branch["size"]) if len(branch["size"])==2 else branch["size"]
-        risers.append(dict(segments=connected,port=branch["port"],flow=branch["flow"],
+        meta={}
+        if pair:
+            meta=dict(receiver=pair["west"],remote=pair["east"],total=pair["flow"],portY=pair["y"])
+        risers.append(dict(**meta,segments=connected,port=branch["port"],
+                           flow=pair["local"] if pair and tag==pair["west"] else branch["flow"],
                            speed=round(branch["flow"]/3600*1.e6/(n*w*h0),3),
                            spec=("%d 根 "%n if n>1 else "")+"%d×%d"%(w,h0),id=tag,x=round(g.centroid.x,3),y=round(g.centroid.y,3),
                            col="C%02d"%ci,dist=round(gap*1000),track=round(g.distance(band)*1000),
-                           access=round(front.distance(band)*1000),top=branch["top"],
+                           access=round(front.distance(band)*1000),top=body_top,
                            seg=branch["id"].split("-")[-1],clear=list(front.bounds)))
     # 26 栋三层室内段止于板底。上翻外包计入沿程复核，不能当作穿板开洞图。
     if k=="26栋3F":
@@ -279,7 +312,7 @@ def build(d,h,p,k,recorded=None):
         add("W"+uid,12,"窗上板",g,hi,ht.CLEAN_MM)
     for r in risers:
         add("F"+r["id"],19,"百叶前检修带",box(*r["clear"]),0,1050,note="600 留空 · 非实体")
-    return dict(risers=risers,study=study,plant=mb.unit_zone(h,k),trials=trials,k=k,w=s["W"],d=s["D"],slab=s["slab"],low=s["b_low"],high=s["b_high"],mesh=mesh,
+    return dict(risers=risers,outlets=outlets,study=study,plant=mb.unit_zone(h,k),trials=trials,k=k,w=s["W"],d=s["D"],slab=s["slab"],low=s["b_low"],high=s["b_high"],mesh=mesh,
                 joints=len(joints),num=len(items),cross=sorted(entries,key=lambda x:x["gap"]-x["req"]))
 
 
@@ -336,14 +369,16 @@ def solid_cad(s,out):
         raise ValueError(filename)
 
 
-def export(out,three,beam_csv=None,revision=False):
+def export(out,three,beam_csv=None,revision=False,west=False):
     import make_hvac_system as hv
     import make_power_system as ps
     d,h,p=mc.get_design(),hv.get_design(),ps.get_design()
     records=mb.read_beams(beam_csv,d["space"]) if beam_csv else {}
     keys=[k for k in mc.ORDER if not revision or k in ht.CLEAN_KEYS]
+    if west:
+        keys=["28栋2F"]
     data=[build(d,h,p,k,records.get(k)) for k in keys]
-    title="R2_两层各8根回风柱" if revision else "六层"
+    title="R3_28栋二层回风" if west else "R3_两层回风" if revision else "六层"
     out.mkdir(exist_ok=True,parents=True)
     with (out/(title+"三维构件坐标.csv")).open("w",encoding="utf-8-sig",newline="") as f:
         w=csv.writer(f)
@@ -374,6 +409,7 @@ if __name__=="__main__":
     ap.add_argument("--three",type=Path,required=True)
     ap.add_argument("--out",type=Path,required=True)
     ap.add_argument("--beam-csv",type=Path,help="补录矩形梁的西南、东北外边角与本层梁底，单位 mm，输出单独 D 工况")
-    ap.add_argument("--return-review",action="store_true",help="仅导出 R2 两层回风专项")
+    ap.add_argument("--return-review",action="store_true",help="仅导出两层回风专项")
+    ap.add_argument("--west-review",action="store_true",help="仅导出 28 栋二层回风改线专项")
     args=ap.parse_args()
-    export(args.out,args.three,args.beam_csv,args.return_review)
+    export(args.out,args.three,args.beam_csv,args.return_review,args.west_review)

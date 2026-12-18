@@ -162,7 +162,7 @@ def collect(power=None):
                         under=lt.get("under"), rank=-.5 if lt.get("under")==4770 else 1)
                     if ret_run and lt.get("under"):
                         ret_run.update(fixed_height=True,riser=lt.get("riser"),transition=lt.get("rise",0),
-                                       source=lt["source"],port=lt["port"],size=sz,flow=lt["q"])
+                                       source=lt["source"],receiver=lt.get("receiver"),port=lt["port"],size=sz,flow=lt["q"])
                         ret_run["hb"]+=abs(ret_run["transition"])
         # 接管和送风支管同系统，避让其余各专业。按各末端实需流量变径。
         for lt in c["tails"]:
@@ -263,16 +263,16 @@ def collect(power=None):
         piece=add(e["key"],"暖","E%d"%e["no"],"排风管","风管",[n["start"],n["end"]],
                   n["width"]/1000,100,"E%d 窗端短接 700×100 外包740×140 GD-14"%e["no"],under=n["base"])
         piece.update(hb=n["top"]-n["base"],fixed_height=True,window_link=True)
-    # 两层 R2 独用 201 起段号，R1 的其他专业保持原索引。
+    # 26 栋保持 R2 段号，28 栋 R3 从 301 起，其他专业保持原索引。
     for floor,first,count in [("26栋3F",9,16),("28栋2F",11,11)]:
         original=[it for it in items[floor] if it["kind"]!="净化回风管"]
         returns=[it for it in items[floor] if it["kind"]=="净化回风管"]
         for n,it in enumerate(original,1):
             it["id"]="%s-%03d"%(floor,n if n<first else n+count)
-        for n,it in enumerate(returns,201):
+        for n,it in enumerate(returns,301 if floor=="28栋2F" else 201):
             it["id"]="%s-%03d"%(floor,n)
         if len({i["id"] for i in items[floor]})!=len(items[floor]):
-            raise ValueError("R2 回风段号与原有专业冲突")
+            raise ValueError("回风段号与原有专业冲突")
     runs = {k:[piece for it in water_tees(its) for piece in split_service(it)] for k,its in items.items()}
     return dict(items=runs, space=space, crane=crane, cz26=cz26)
 

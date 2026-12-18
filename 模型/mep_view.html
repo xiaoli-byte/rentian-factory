@@ -74,9 +74,9 @@ const group=new T.Group(), marks=new T.Group();scene.add(group,marks)
 const plane=new T.Plane(new T.Vector3(0,0,-1),6)
 const ray=new T.Raycaster(), center=new T.Vector3(), visible=data.groups.map(()=>true)
 let mode,activeBeam,roofMode=false,rows,selectedPair,az,s,el,size,focus=[],pins=[],selected,span,frame,outline
-const revision=data.floors.length===2
+const revision=data.floors.length<=2
 if(revision){
- document.title='R2 · 两层各 8 根回风柱'
+ document.title=data.floors.length===1?'R3 · 28栋二层回风改线':'R3 · 两层各 8 根回风柱'
  document.querySelector('header b').textContent=document.title
  document.querySelector('header small').textContent='专项变更 · 会审'
 }
@@ -161,7 +161,7 @@ function refresh(){
   }
   a.visible=visible[g]&&(!loc||near||key)
   const m=a.material
-  m.color.set(id===activeBeam?'#de3c26':'#'+data.colors[g])
+  m.color.set(id===activeBeam?'#de3c26':id.startsWith('WX')?'#b34413':'#'+data.colors[g])
   m.opacity=beam?(key?.64:focus.length?.23:.48):g===19?.30:g===18?.82:g===17?.22:key?1:g===13?.80:g===10?.14:g===11?.22:g===12?.18:g===9?.32:faint?.17:.98
   m.depthWrite=!beam&&m.opacity>.5;a.renderOrder=m.depthWrite?0:1
   a.children[0].material.opacity=key?.88:beam?.45:faint?.15:g>=9?.22:.5
@@ -253,7 +253,7 @@ function populate(){
  const tally=a=>a.filter(q=>q.checks[scenario.value].st===3).length+' 碰梁 · '+a.filter(q=>q.checks[scenario.value].st===2).length+' 顶留不足'
  const local=s.cross.filter(q=>q.beam==='走梁间')
  const alerts=[...mode.runs,...mode.extra].filter(t=>s.mesh.some(r=>r[1]===1&&r[0]===t.id))
- $('summary').innerHTML=(s.risers.length?'<b>本层回风柱 '+s.risers.length+' 根　回风梁预警 '+alerts.length+' 组</b><br>':'')+(revision?(s.k==='26栋3F'?'U01–04 只到板底，穿板另核。':'西墙 8 路均超原窗顶，禁止按图开孔。')+'<br>':'')+'<b>'+(scenario.value==='D'?'已补录层走梁间 ':revision?'两层走梁间 ':'六层走梁间 ')+all.length+' 处</b>　'+tally(all)+'<br>本层 '+local.length+' 处　'+tally(local)
+ $('summary').innerHTML=(s.risers.length?'<b>本层回风柱 '+s.risers.length+' 根　回风梁预警 '+alerts.length+' 组</b><br>':'')+(revision?(s.k==='26栋3F'?'U01–04 只到板底，穿板另核。':'4 组柱背接 3 跨原窗 · 管底距板顶 70 mm')+'<br>':'')+'<b>'+(scenario.value==='D'?'已补录层走梁间 ':revision?(data.floors.length===1?'本层走梁间 ':'两层走梁间 '):'六层走梁间 ')+all.length+' 处</b>　'+tally(all)+(data.floors.length===1?'':'<br>本层 '+local.length+' 处　'+tally(local))
  $('roof').hidden=revision||!s.plant
  $('roof').onclick=()=>showUnit('错开试排')
  $('switches').replaceChildren()
@@ -306,6 +306,16 @@ function use(i){
    az=1.78;el=.39;pin('E16 梁间段',14.05,47.94,3.41);pin('北窗短接',14.05,48.96,3.08);pin('上层排水',13.42,47.4,3.59);refresh()
   })
  }
+ for(const t of s.outlets||[]){
+  const b=button('plans',t.port,()=>{
+   const w=s.risers.find(r=>r.id===t.west),id=t.port
+   const edge=Math.round(1000*Math.min(t.rect[1]-t.span[0],t.span[1]-t.rect[3]))
+   zoomAt(.15,t.y,1.95,5.15,[id,t.west,w.seg],
+    id+'　柱背密闭接管　/　'+t.west+' + '+t.east,
+    '<p>'+t.flow+' m³/h　·　净截面 550×750</p>外包 H1650 至 H2500，距窗顶 540 mm<br>距最近侧边 '+edge+' mm，窗台以上 650 mm<br>用密闭板替换对应窗扇，复核分格、过梁和室外接驳。',b)
+   az=-1.14;el=.21;pin(id+' · 顶 2500',-.5,t.y,2.5);pin('窗顶 3040',.1,t.span[1]-.25,3.04);refresh()
+  })
+ }
  if(s.risers.length){
   const panel=document.createElement('div')
   panel.className='row';panel.style.cssText='flex-basis:100%;gap:4px'
@@ -314,25 +324,29 @@ function use(i){
    const b=document.createElement('button')
    b.textContent=a.id;b.style.cssText='font-size:12px;padding:3px 7px';panel.append(b)
    b.onclick=()=>{
-    const path=[a.id,...a.segments,a.port]
+    const path=a.receiver?[a.receiver,a.remote,...a.segments,a.port]:[a.id,...a.segments,a.port]
+    const spec=a.receiver?'本柱 '+a.flow+' m³/h　合流 '+a.total+' m³/h<br>东侧横管 '+a.spec+'　'+a.speed+' m/s':a.spec+'　'+a.flow+' m³/h　'+a.speed+' m/s'
     const hit=[...mode.extra,...mode.runs].find(t=>path.includes(t.id))
-    zoomAt(a.x,a.y,1.85,Math.max(5.4,3.5+a.dist/1000),[a.id,a.col,a.seg,'F'+a.id],
+    zoomAt(a.x,a.y,1.85,Math.max(5.4,3.5+a.dist/1000),[a.id,a.col,a.seg,'F'+a.id,...(a.id===a.receiver?[a.port]:[])],
      a.id+'　通顶回风柱　/　接管 '+a.seg,
-     '<p><span class="num">'+a.dist+'</span> mm 至 '+a.col+' 结构柱外边</p>X '+Math.round(1000*a.x)+'　Y '+Math.round(1000*a.y)+'　顶 '+a.top+' mm<br>至轨道预留边 '+a.track+' mm<br>橙色为柱前 600 检修带，青色为观察窗。<br>'+a.spec+'　'+a.flow+' m³/h　'+a.speed+' m/s<br><button id="routeAll">查看整路至 '+a.port+'</button>'+
+     '<p><span class="num">'+a.dist+'</span> mm 至 '+a.col+' 结构柱外边</p>X '+Math.round(1000*a.x)+'　Y '+Math.round(1000*a.y)+'　顶 '+a.top+' mm<br>至轨道预留边 '+a.track+' mm<br>橙色为柱前 600 检修带，青色为观察窗。<br>'+spec+'<br><button id="routeAll">查看整路至 '+a.port+'</button>'+
      (hit?'<p class="warn">'+hit.bm+' 顶留扣后 '+hit.left+' mm</p>':'<p>本工况本路无梁预警，实际梁位待核。</p>'),b)
     $('routeAll').onclick=()=>{
      const pts=s.mesh.filter(r=>path.includes(r[0])).flatMap(r=>r[3])
      const bounds=i=>[Math.min(...pts.map(p=>p[i]))/1000,Math.max(...pts.map(p=>p[i]))/1000]
      const [x,u]=bounds(0),[y,v]=bounds(1)
-     const detail='<p>'+a.flow+' m³/h　'+a.spec+'　'+a.speed+' m/s</p>管段 '+a.segments.join('、')+
+     const detail='<p>'+spec+'</p>管段 '+a.segments.join('、')+
         '<br>安装外包含保温和支吊空间。并管按整组外包展示。转接箱、阀件须深化。'+
         (hit?'<p class="warn">'+hit.bm+' 余量 '+hit.left+' mm</p>':'<p>本工况本路无梁预警。实梁、接口须复核。</p>')
      const d=Math.max(7,Math.hypot(u-x,v-y)*Math.max(1,div.clientHeight/div.clientWidth)+4)
      zoomAt((x+u)/2,(y+v)/2,2.25,d,[...path,a.col],a.id+'　至　'+a.port,detail,b)
      activeBeam=hit?.bm;az=Math.atan2(u-x,v-y);el=.98
-     pin(a.id,a.x,a.y,a.top/1000)
+     if(a.receiver){
+      const east=s.risers.find(r=>r.id===a.remote)
+      pin(east.id,east.x,east.y,east.top/1000)
+     }else pin(a.id,a.x,a.y,a.top/1000)
      const outlet=s.mesh.find(m=>m[0]===a.port)
-     if(outlet)pin(a.port,...[0,1].map(i=>outlet[3].reduce((sum,p)=>sum+p[i],0)/outlet[3].length/1000),s.slab/1000)
+     if(outlet)pin(a.receiver?a.receiver+' → '+a.port:a.port,...[0,1].map(i=>outlet[3].reduce((sum,p)=>sum+p[i],0)/outlet[3].length/1000),outlet[3][0][3]/1000)
      else pin(a.port,0,(s.mesh.find(m=>m[0]===a.segments[0])[3].reduce((sum,p)=>sum+p[1],0))/4000,3.1)
      refresh()
     }

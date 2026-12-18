@@ -497,7 +497,7 @@ CLEAN_DUCT = {
                     where_head="屋面明装（保温、防雨）", pass_txt="回风分 4 点接至屋面板底，穿板定位须经结构与防水复核",
                     units=[dict(id="JK-26-3A", rng=(-1e9, 1e9), ahu=(22.6, 24.6), where="屋面（包装车间 2 上方），做基础、减振")]),
     "JK-28-2": dict(mode="grid", axis="y", at=-0.9, lat="windows", wall="W", hmax_lat=200, hmax_head=800, q_out=1000,
-                    where_head="西外墙外侧明装（保温、防雨）", pass_txt="回风八路至西墙，按安装外包复核开口及室外接驳，禁止擅自开孔",
+                    where_head="西外墙外侧明装（保温、防雨）", pass_txt="四对回风柱在西柱内合流，柱背密闭接原窗替换板，外总管另核",
                     units=[dict(id="JK-28-2A", rng=(-1e9, 1e9), ahu=(-0.9, 45.6), where="屋面，送、回风竖管沿西外墙外侧下到二层")]),
 }
 
@@ -553,7 +553,17 @@ RETURN_IDS = {"JK-26-3": ("R01","R02","R04","R06","R08","R09","R11","R12"),
               "JK-28-2": tuple("R%02d"%i for i in range(1,9))}
 
 
-def return_pieces(cid, u, ret, v):
+# R3 西柱收本地百叶和东柱横管。坐标 m，尺寸 mm，风量 m³/h。
+# 依次为西柱 Y、东柱 Y、窗接 Y、横管 Y、并管规格、东西两侧初调量、抬升区间。
+RETURN_PAIRS = (
+    (14.05,14.25,14.05,15.00,(4,590,80),3250,3350,()),
+    (21.90,18.50,21.90,21.755,(2,400,80),1100,3770,((1.60,7.65),(11.26,16.55))),
+    (32.96,26.40,33.16,29.36,(2,525,80),1450,3780,((4.05,5.20),)),
+    (36.60,37.42,36.50,36.93,(3,550,80),2300,3680,((4.05,5.20),)),
+)
+
+
+def return_pieces(cid, u, ret, v, windows=None):
     """侧接、汇集和接入总管的分段。风量为平衡初值，现场逐口调平。单位 m、mm、m³/h。"""
     segs = []
 
@@ -585,43 +595,55 @@ def return_pieces(cid, u, ret, v):
                 run((x,b+(.375 if b>y else -.375)),(x,y),q/8,(700,250),"分臂",2920)
                 segs[-1].update(source=codes[j],port=tap)
     elif cid == "JK-28-2":
-        # 低梁下与跨轨段等截面。成对支管之间留 100，外侧保温在管综统一计入。
-        # 各路风量为调平起点，合计保持机组回风量。窄区 R02、04、07 单独限流。
-        west=u["rhead"][0][0]
-        low,high=2880,3060
-        routes=[
-            (16.43,3260,(2,800,120),[]),
-            (9.81,2100,(2,500,120),[]),
-            (23.31,3260,(2,800,120),[]),
-            (21.755,2000,(950,120),[(1.60,7.65),(11.26,16.55)]),
-            (27.36,3260,(2,800,120),[]),
-            (29.36,3260,(2,800,120),[(4.05,5.20)]),
-            (39.25,2280,(2,550,120),[]),
-            (37.04,3260,(2,800,120),[(4.05,5.20)])]
-        for j,(y,weight,size,lifts) in enumerate(routes):
-            tag=codes[j]
-            def part(a,b,typ="低段",z=low,dz=0):
-                run(a,b,q*weight/22680,size,typ,z)
-                segs[-1].update(source=tag,port="W"+tag[1:],rise=dz)
-            last=west
+        # 低位管底距板顶 70，过轨整体抬升 140。两端及折弯按整组安装外包定位。
+        low,high=2920,3060
+        u["outlets"]=[]
+        if sum(e+w for *_,e,w,_ in RETURN_PAIRS)!=22680:
+            raise ValueError("回风初调总量不符")
+        for j,(yw,ye,yout,y,size,e,w,lifts) in enumerate(RETURN_PAIRS):
+            ln,rn=codes[2*j:2*j+2]
+            port="WX%02d"%(j+1)
+            east,west=q*e/22680,q*w/22680
+            # 550×750 净，四边各预留 50。与窗边、窗台和窗顶至少留 100。
+            lo,hi=yout-.325,yout+.325
+            span=next(((a,b) for a,b in windows["W"] if a+.10<=lo and hi<=b-.10),None)
+            if not span or lo<yw-.60 or hi>yw+.60 or windows["ld"]+100>1650 or windows["ld"]+windows["ch"]<2600:
+                raise ValueError((port,"窗内接管余量不足"))
+            if duct_v(east+west,(550,750))>v:
+                raise ValueError((port,"合流支管过速"))
+            u["outlets"].append(dict(port=port,west=ln,east=rn,local=west,remote=east,
+                                     flow=east+west,span=span,size=(550,750),y=yout,
+                                     rect=(-.50,lo,.21,hi),under=1650,top=2500))
+            def part(a,b,typ="平段",z=low,dz=0):
+                run(a,b,east,size,typ,z)
+                segs[-1].update(source=rn,port=port,rise=dz)
+            first=len(segs)
+            half=(bank_width(size)+50)/2000
+            last=.26
+            if j==2:
+                # 避开 C21、T012 和排水横支管，沿西侧空档转北进柱顶。
+                part((.26,32.55),(.78,32.55),"西端短接")
+                part((1.38,32.55+half),(1.38,y-half),"西端转向")
+                last=1.38+half
             for a,b in lifts:
                 part((last,y),(a-.60,y))
                 part((a-.60,y),(a,y),"抬升过渡",low,high-low)
                 part((a,y),(b,y),"跨轨",high)
-                end=16.94 if b>16 else b+.60
-                part((b,y),(end,y),"下降过渡",low,low-high)
-                last=end
-            if j in (3,5):
-                x=17.44 if j==3 else 17.055
-                half=(bank_width(size)+50)/2000
+                last=16.965 if b>16 else b+.60
+                part((b,y),(last,y),"下降过渡",low,low-high)
+            if j in (1,2):
+                x=17.44 if j==1 else 17.25
                 if last<x-half-.001:
                     part((last,y),(x-half,y))
-                part((x,y+half),(x,ret[j][1]-.55),"柱顶转接")
+                part((x,y+half),(x,ye-.55),"东柱转接")
             else:
-                part((last,y),(ret[j][0]+.20,y),"柱顶直接")
-            segs[-1]["riser"]=tag
-        u["rhead"]=[(west,min(r[0] for r in routes)),(west,max(r[0] for r in routes))]
-    if not math.isclose(sum(t["q"] for t in segs if t.get("riser")),q):
+                part((last,y),(17.94,y),"东柱直接")
+            segs[first]["receiver"]=ln
+            segs[-1]["riser"]=rn
+        west=u["rhead"][0][0]
+        u["rhead"]=[(west,u["outlets"][0]["y"]),(west,u["outlets"][-1]["y"])]
+    local=sum(t["local"] for t in u.get("outlets",[]))
+    if not math.isclose(local+sum(t["q"] for t in segs if t.get("riser")),q):
         raise ValueError((cid,"回风量不平衡"))
     u["rlat"] = segs
     u["rlat_size"] = max((r["size"] for r in segs), key=bank_width)
@@ -681,7 +703,7 @@ def clean_ducts(fds, clean, win, model, V):
             if c["id"]=="JK-28-2":
                 # 在补开口位置确定后再偏移，避免改变相邻补开口的基准。
                 pos_s=[20.13 if abs(v-19.63)<.01 else 34.46 if abs(v-33.39)<.01 else v for v in pos_s]
-                pos_r=[9.81,21.755,29.36,37.04]  # 东侧回风分四路从西侧引出
+                pos_r=[p[3] for p in RETURN_PAIRS]
             pos_s.sort()
             pos_r.sort()
         else:
@@ -713,7 +735,7 @@ def clean_ducts(fds, clean, win, model, V):
                     continue
                 # 面向室内，避让工位、门扇及检修面，接管折向同跨支管。
                 x0, x1 = 0.41, 17.74
-                ys = [(16.72, 9.36), (23.35, 18.50), (27.06, 26.40), (39.18, 37.42)]
+                ys = [p[:2] for p in RETURN_PAIRS]
                 yw, ye = ys[len(rlat)]
                 ret += [(x0, yw), (x1, ye)]
                 rlat.append(dict(a=v, lo=at, hi=x1))
@@ -766,7 +788,7 @@ def clean_ducts(fds, clean, win, model, V):
             u["q_fresh"] = int(round(c["fresh"] * u["q"] / q_tot, -1))
             u["q_ret"] = u["q"] - u["q_fresh"]  # 混风段质量平衡初算，排风、泄压另核
             u["rhead_size"] = duct_multi(u["q_ret"], V["clean_main"], cfg["hmax_head"])
-            return_pieces(c["id"], u, ret, V["clean_branch"])
+            return_pieces(c["id"], u, ret, V["clean_branch"], win[c["key"]])
             units.append(u)
         extra = []  # 回风接管均纳入分段与工程量
         # 分组管外的偏置末端用独立硬管。共线的两个出风口先合并、后变径。

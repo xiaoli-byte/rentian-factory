@@ -733,6 +733,9 @@ def plan_duct(sh, msp, key, fd, ctx):
                     a, b = la["seg"]
                     _along_text(sh, a, b, "%s  %d" % (HL.size_txt(la["size"]), round(la["q"], -1)), 240, "暖-管注", side=0.65)
             # 室内回风止于板底或西墙接口，不把室外估算总管投进室内做定位。
+            for port in u.get("outlets",[]):
+                sh.poly(sh.rect_pts(port["rect"]), "暖-回风管")
+                sh.text(port["port"], *sh.P(-.22,port["y"]), 130, "暖-管注")
             for i,((x,y),(w,h),q) in enumerate(u.get("takeoffs",[]),1):
                 sh.poly(sh.rect_pts((x-w/2000,y-h/2000,x+w/2000,y+h/2000)), "暖-回风管")
                 sh.text("U%02d"%i, *sh.P(x,y), 185, "暖-管注")
@@ -891,6 +894,9 @@ def materials(D):
             duct[("净化末端接管",HL.size_txt(run["size"]))] += HL.poly_len(run["seg"])
         for u in cd["units"]:
             duct[("净化送风总管", HL.size_txt(u["head_size"]))] += HL.poly_len(u["head"]) + (HL.poly_len(u["link"]) if u["link"] else 0)
+            if u.get("outlets"):
+                rows.append(("西墙柱背回风密闭接管", "550×750", "组", len(u["outlets"]),
+                             "每组接两柱，含窗内密封及转接，复核窗扇分格"))
             rows.append(("净化回风室外总管", HL.size_txt(u["rhead_size"]), "m", "另计",
                          "仅供选型，屋面或外墙实际接口确定后复量"))
             for la in u["lat"]:
@@ -1241,8 +1247,8 @@ def build_sheets(D, recs_ac, recs_duct, path):
             gap = "主梁下 %d，副梁下 %d" % (c["gap_main"], c["gap_sub"])
             lim = min(c["gap_main"], c["gap_sub"])
             if key in CLEAN_KEYS:
-                ok = ("板顶至低梁 %d。送风支管高 %d，回风管高 %d。外包另加 100、上留 50，过轨按 R2 变高，禁止降顶。"
-                      % (lim, D["cducts"]["JK-%s-%s"%(key[:2],key[3])]["hmax_lat"],250 if key=="26栋3F" else 120))
+                ok = ("板顶至低梁 %d。送风支管高 %d，回风管高 %d。外包另加 100、上留 50，跨轨段按管综变高，禁止降顶。"
+                      % (lim, D["cducts"]["JK-%s-%s"%(key[:2],key[3])]["hmax_lat"],250 if key=="26栋3F" else 80))
             else:
                 ok = "板顶至低梁 %d。另扣保温、横担及上部预留 150，局部不足处改走梁间。" % lim
         else:
