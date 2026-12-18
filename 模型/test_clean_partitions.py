@@ -52,13 +52,15 @@ class CleanPartitionTest(unittest.TestCase):
             panes = [box(*p.paths[0].vertices[0][:2], *p.paths[0].vertices[2][:2])
                      for p in shapes if p not in samples]
             self.assertEqual(len(panes), 4)
-            self.assertAlmostEqual(unary_union(panes).area, (24*18 - 12*7.2)*100**2)
+            self.assertAlmostEqual(unary_union(panes).area, (24*16.8 - 12*7.2)*100**2)
             self.assertFalse(unary_union(panes).contains(box(27600, 27600, 28600, 28100)))
             self.assertCountEqual([(e.dxf.pattern_name, e.dxf.color) for e in samples],
                                   [("SOLID", cad.PANEL_FILL), ("ANSI31", cad.BRICK_COLOR),
                                    ("ANSI37", cad.SHAFT_COLOR)])
             self.assertEqual(len(msp.query('LINE[layer=="报建-窗"]')), 3)
             texts = [e.dxf.text for e in msp.query("TEXT")]
+            self.assertTrue(any("窗上 600" in s and "2800" in s for s in texts))
+            self.assertTrue(any("H+2.800" in s for s in texts))
             self.assertEqual(sum("J01～J11" in s for s in texts), 1)
             self.assertEqual(sum("洁净彩钢板" in s for s in texts), 1)
 

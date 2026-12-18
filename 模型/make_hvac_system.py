@@ -3,7 +3,7 @@
 
 2026-12-15 用户：「我们要给施工单位提供系统图」「整套施工图纸」→ 电施、水施之后「出空调通风系统图」。
 匠芯 11-30 施工图的空调只有各层「空调布置图」：全部是普通变频天花机（10 匹一拖二为主），没有系统图，没有净化空调、新风和排风；
-现行布局里 26栋1F 有约 812 ㎡ 的洁净区，26栋3F、28栋2F 有无尘车间，还有老化房、刷胶房、电池仓、实验室这些要排风的房间 → 按现行布局出一套。
+26栋1F 为工业降温及机台排风，26栋3F、28栋2F 有无尘车间，还有老化房、刷胶房、电池仓、实验室这些要排风的房间 → 按现行布局出一套。
 
 数从哪来（不写死的不写死）：
   · 房间、面积、设备位置：现行模型（make_cad_dxf.floor_data，施工图模式）。
@@ -11,7 +11,7 @@
     （匠芯 11-24 空调图，28栋3F 的位置比 11-30 清单少 6 台，图上注明）。
   · 冷负荷指标、空调能效：make_power_load.py 的参数（普通车间 200、无尘车间 450、仓库 120 W/㎡，取经验范围下限），和《设备清单及用电》、电施同一套数。
   · 洁净室换气次数、新风量、压差、事故排风换气次数等：规范条文（STD，2026-12-15 查证，出处见各项注释）。
-  · 洁净区的范围和等级：26栋1F 按模型 CEIL26（百万级，已定）；26栋3F、28栋2F 组装车间按十万级设计，含配套更衣区估算。
+  · 洁净区的范围和等级：26栋3F、28栋2F 组装车间按十万级设计，含配套更衣区估算。
   · 排风点怎么设：本脚本 EXH（我按房间功能定的，风量是估算）。
 风量、冷量都是按指标估的，不是有资质的暖通设计：图签的设计、校对、审核、审定和出图章留空。
 
@@ -36,7 +36,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 os.environ["RT_CD"] = "1"
-from height_table import GRID_MM
+from height_table import GRID_MM, CLEAN_MM, CLEAN_KEYS, CLEAN_TOP
 from floors_upper import UPPER_CLEAN_ROOMS
 
 DATE = os.environ.get("RT_CAD_DATE") or __import__("datetime").date.today().isoformat()
@@ -48,10 +48,10 @@ CN_FLOOR = {"1F": "一层", "2F": "二层", "3F": "三层", "楼顶": "屋面"}
 PLAN_NO0 = 9                    # 空调平面图起始图号：前面是 目录、说明、负荷对照表、舒适性空调系统图、净化空调原理图、排风一览表、新风系统表、主要设备材料表、安装说明和净空表
 PLAN_NO1 = PLAN_NO0 + 6         # 通风及净化风管平面图起始图号
 # 吊顶底标高 mm（《各层高度控制表》height_table.py，12-15 施工协调会）：None = 本层大部分不吊顶
-CEIL_H = {"26栋1F": 4250, "26栋2F": None, "26栋3F": GRID_MM, "28栋1F": None, "28栋2F": GRID_MM, "28栋3F": GRID_MM}
-CEIL_TXT = {"26栋1F": "洁净区彩钢板吊顶底 4250，洁净区外不吊顶", "26栋2F": "不吊顶，风管明装", "26栋3F": "十万级车间及更衣区吊顶底 %d。其余不吊顶" % GRID_MM,
-            "28栋1F": "不吊顶（个别房间 3000）", "28栋2F": "十万级车间及更衣区吊顶底 %d。其余不吊顶" % GRID_MM, "28栋3F": "吊顶的房间 3000，其余不吊顶"}
-# 新风、排风风管允许的最大高度 mm：不吊顶的明装在梁下，取 320；吊顶 3000 的按梁底到吊顶的净空再扣保温和吊架
+CEIL_H = {"26栋1F": None, "26栋2F": None, "26栋3F": CLEAN_MM, "28栋1F": None, "28栋2F": CLEAN_MM, "28栋3F": GRID_MM}
+CEIL_TXT = {"26栋1F": "注塑车间不吊顶，板底及梁刷白色乳胶漆", "26栋2F": "不吊顶，风管明装", "26栋3F": "十万级车间及更衣区不上人密封吊顶，净高 %d，板厚向上。其余不吊顶" % CLEAN_MM,
+            "28栋1F": "不吊顶（个别房间 3000）", "28栋2F": "十万级车间及更衣区不上人密封吊顶，净高 %d，卫生间 3000。其余不吊顶" % CLEAN_MM, "28栋3F": "吊顶的房间 3000，其余不吊顶"}
+# 新风、排风风管允许的最大高度 mm：不吊顶的明装在梁下，取 320；吊顶区域按梁底到吊顶的净空再扣保温和吊架
 HMAX = {"26栋1F": 400, "26栋2F": 320, "26栋3F": 320, "28栋1F": 320, "28栋2F": 320, "28栋3F": 200}
 
 
@@ -82,7 +82,6 @@ STD = {}
 
 # 洁净区：rooms = 现行模型里的房间名；decided = 等级定没定
 CLEAN = [
-    dict(id="JK-26-1", key="26栋1F", name="注塑车间洁净区", rooms=None, decided=True, people=None, people_src="按清单注塑机台数，每台 1 人估", note=""),
     *[dict(id="JK-%s-%s" % (key[:2], key[3]), key=key, name="组装无尘车间", rooms=rooms, decided=True,
            people=None, people_src="按产线座位数（三维模型 0.8 m 一个）", note="含配套更衣区，验收状态与检测项目按工艺核定")
       for key, rooms in UPPER_CLEAN_ROOMS.items()],
@@ -97,8 +96,8 @@ def E(key, name, room=None, pos=None, area=None, how="", ach=None, q=None, heat=
 
 
 EXH = [
-    E("26栋1F", "非洁净区通风降温（模仓、模具保养、原料 / 供料区）", pos=(24.0, 33.0), how="负压风机或环保空调", to="东外墙",
-      note="用电清单按 15 W/㎡ 留了通风降温；洁净区建成后只剩东侧这一带，做法和风量待定", st="待确认", wall="E"),
+    E("26栋1F", "东侧辅助区通风（模仓、保养、原料及供料）", pos=(24.0, 33.0), how="负压风机或环保空调", to="东外墙",
+      note="辅助区独立通风，避开打磨排风及机台补风。不得向原料仓串风", st="待确认", wall="E"),
     E("26栋1F", "打磨台局部抽风（模具保养维修·北）", pos=(22.5, 48.9), how="局部排风罩 + 风机", to="北外墙", note="12-04 定打磨台带局部抽风；风量按打磨台厂家", st="待确认", wall="N"),
     E("26栋1F", "电房（现有）排热", pos=(22.5, 2.0), how="利用既有通风", to="南外墙", note="既有通风够不够，待电气设计按变压器、低压柜发热核", st="待确认"),
     E("26栋2F", "卫生间", pos=(15.3, 48.0), area=WC_AREA["26栋2F"], how="吊顶排气扇 + 排风管", ach="wc", to="北外墙或屋面", wall="N"),
@@ -178,45 +177,32 @@ def design():
 
     # ---- 洁净区
     clean = []
-    c26 = W["CEIL26"]
-    cz26 = M.clean26(W)                                              # 12-16 甲方「注塑车间不做吊顶了」：洁净区保留、不吊顶 → 净高按楼板底算（梁的体积没扣）
+    import injection_air as IA
+    import hvac_layout as HL
+    cz26 = M.clean26(W)
+    x0, y0, x1, y1 = W["CEIL26"]["rects"][0]
+    area = (x1-x0)*(y1-y0)
+    machines = [o for o in fds[IA.FLOOR]["objs"] if o["cls"] == "mach"]
+    # 只取机位、辅机、人员、围护与照明的室内负荷。冷源按一次通过的焓差另算。
+    base = injection_heat(machines, ROWS, KX, PS.SUPP["AUX_SIDE"], area, 0, IA.SUPPLY*len(IA.BAYS), 0)
+    industrial = IA.design(machines, base, (x0,y0+30,x1,y1+30), HL.windows()[IA.FLOOR], STD["out_wb"], COP, W["CRANE26"])
     for c in CLEAN:
         c = dict(c)
         key = c["key"]
-        if c["rooms"] is None:                                       # 26栋1F：模型 CEIL26（世界坐标，楼内 ly = y + 30）
-            c["rects"] = [[q[0], q[1] + 30.0, q[2], q[3] + 30.0] for q in c26["rects"]]
-            c["area"], c["h"], c["cls"] = float(c26["area"]), (cz26["slab"] / 1000.0 if cz26["none"] else float(c26["h"])), STD["cls_26_1"]
-            c["hepa"] = len(c26["hepa"]) if isinstance(c26["hepa"], list) else int(c26["hepa"])
-            c["cls_txt"] = "%s（已定）" % c26["cls"]
-            machines = [o for o in fds[key]["objs"] if o["cls"] == "mach"]
-            c["people"] = len(machines)
-        else:
-            rs = rooms_of(key)
-            c["rects"] = [q for nm in c["rooms"] if nm in rs for q in rs[nm]["rects"]]
-            assert all(nm in rs for nm in c["rooms"]), (key, c["rooms"])
-            c["area"], c["h"], c["cls"] = round(sum(r_area(rs[nm]) for nm in c["rooms"])), CEIL_H[key] / 1000, STD["cls_upper"]
-            c["hepa"] = None
-            c["cls_txt"] = "十万级（设计目标）"
-            g = PLN.line_groups(fds[key])
-            c["people"] = sum(ln["seats"] or 0 for ln in g["lines"] if ln["room"] in c["rooms"])
+        rs = rooms_of(key)
+        c["rects"] = [q for nm in c["rooms"] if nm in rs for q in rs[nm]["rects"]]
+        assert all(nm in rs for nm in c["rooms"]), (key, c["rooms"])
+        c["area"], c["h"], c["cls"] = round(sum(r_area(rs[nm]) for nm in c["rooms"])), CEIL_H[key] / 1000, STD["cls_upper"]
+        c["hepa"] = None
+        c["cls_txt"] = "十万级（设计目标）"
+        g = PLN.line_groups(fds[key])
+        c["people"] = sum(ln["seats"] or 0 for ln in g["lines"] if ln["room"] in c["rooms"])
         lo, hi = STD["ach_clean"][c["cls"]]
         vol = c["area"] * c["h"]
         c["vol"], c["ach"] = vol, (lo, hi)
         c["v_lo"], c["v_hi"] = round(vol * lo, -2), round(vol * hi, -2)
         c["fresh"] = round(c["people"] * STD["fresh_clean"], -1)
-        if key == "26栋1F":
-            # 先按机台热量中档核显热，在换气指标和温差送风所需的风量中取大值，向上取整。
-            base = injection_heat(machines, ROWS, KX, PS.SUPP["AUX_SIDE"], c["area"], c["fresh"], c["v_hi"], PV["COOL_C"][0])
-            c["v_hi"] = max(c["v_hi"], math.ceil(base["cases"][1]["flow"]/2000)*2000)
-            # 首层初排回风 85%，新风至少补齐混风差额，另核局排与维持正压需要的补风。
-            c["fresh"] = max(c["fresh"], round(.15 * c["v_hi"]))
         c["cool"] = round(c["area"] * PV["COOL_C"][0] / 1000.0, 1)
-        if key == "26栋1F":
-            th = c["thermal"] = injection_heat(machines, ROWS, KX, PS.SUPP["AUX_SIDE"], c["area"], c["fresh"], c["v_hi"], PV["COOL_C"][0])
-            c["cool"] = th["reserve"]
-            c["note"] = "现行%d台共%g kW。冷量为配电预留，含新风。按10 K送风温差核机台散热。" % (len(machines), sum(th["kw"].values()))
-            c["warn"] = "注塑区净高%.2f m，换气指标仅对照。按满产实测热平衡复核。主机计算功率的60%%散入室内时需送风约%d m³/h，现风量仅可带走%.1f kW显热。" % (
-                c["h"], th["cases"][1]["flow"], th["capacity"])
         clean.append(c)
 
     def in_clean(key, x, y):
@@ -227,7 +213,7 @@ def design():
 
     # ---- 舒适性空调：匠芯配置、图上的天花机、没有天花机的房间
     import hvac_layout as HL
-    comfort = HL.comfort(fds, clean, CEIL)                             # 匠芯 11-30 图上的内外机和系统；没有 hvac_jx_1130.json 时退回 11-24 版带标签的内机
+    comfort = HL.comfort(fds, clean, CEIL, industrial["rect"])                             # 匠芯 11-30 图上的内外机和系统；没有 hvac_jx_1130.json 时退回 11-24 版带标签的内机
     floors = OrderedDict()
     for key in ORDER:
         b, fl = key[:3], key[3:]
@@ -235,7 +221,7 @@ def design():
         for d in comfort[key]["indoor"]:
             x, y = d["x"], d["y"]
             c = in_clean(key, x, y)
-            units.append(dict(x=x, y=y, room=room_at(key, x, y), clean=c["id"] if c else None, decided=bool(c and c["decided"]), no=d["no"], sys=d["sys"], hp=d["hp"], label=d["label"]))
+            units.append(dict(x=x, y=y, room=room_at(key, x, y), clean=c["id"] if c else None, decided=d["st"]=="取消", industrial=key==IA.FLOOR and d["st"]=="取消", no=d["no"], sys=d["sys"], hp=d["hp"], label=d["label"]))
         conf = CONF[key]
         n_in = sum(g[2] * g[4] for g in conf)
         hp = sum(g[1] * g[4] for g in conf)
@@ -245,8 +231,8 @@ def design():
                 idx = PV[r["how"][1]][0]
                 zones.append(dict(name=r["name"].replace("空调预留：", ""), area=r["qty"], idx=idx, cool=round(r["qty"] * idx / 1000.0, 1), clean="无尘" in r["name"], src="用电清单"))
         if key == "26栋1F":
-            c = clean[0]
-            zones.append(dict(name="注塑车间洁净区（净化空调）", area=c["area"], idx=round(c["cool"]*1000/c["area"]), cool=c["cool"], clean=True, src="机台热平衡比选，指标折算"))
+            zones.append(dict(name="注塑机台区（工业降温）", area=round(area,1), idx=round(industrial["thermal"]["reserve"]*1000/area),
+                              cool=industrial["thermal"]["reserve"], clean=False, industrial=True, src="全新风冷源预留，折算指标"))
         have = defaultdict(int)
         for u in units:
             have[u["room"]] += 1
@@ -350,9 +336,10 @@ def design():
         h, bm, bs = M.HEIGHTS[key]
         ch, ctxt = CEIL_H[key], CEIL_TXT[key]
         if key == "26栋1F" and cz26["none"]:                             # 12-16 洁净区不吊顶
-            ch, ctxt = None, "不吊顶，板底及梁刷白色乳胶漆，洁净区风管和高效送风口在梁间明装"
-        clear[key] = dict(h=h, main=bm, sub=bs, ceil=ch, txt=ctxt, low26=(cz26["low"] if key == "26栋1F" and cz26["none"] else None), gap_main=(bm - ch) if ch else None, gap_sub=(bs - ch) if ch else None, hmax=HMAX[key])
-    return dict(M=M, W=W, PV=PV, COP=COP, clean=clean, floors=floors, exh=exh, fds=fds, win=win, ppl=ppl, fas=fas, cducts=cducts, comfort=comfort, checks=checks,
+            ch, ctxt = None, "不吊顶，板底及梁刷白色乳胶漆，机台集气与高位排热分设"
+        top = CLEAN_TOP if key in CLEAN_KEYS else ch+100 if ch else None
+        clear[key] = dict(h=h, main=bm, sub=bs, ceil=ch, panel_top=top, txt=ctxt, low26=(cz26["low"] if key == "26栋1F" and cz26["none"] else None), gap_main=(bm - top) if top else None, gap_sub=(bs - top) if top else None, hmax=HMAX[key])
+    return dict(M=M, W=W, PV=PV, COP=COP, industrial=industrial, clean=clean, floors=floors, exh=exh, fds=fds, win=win, ppl=ppl, fas=fas, cducts=cducts, comfort=comfort, checks=checks,
                 risers=risers, clear=clear, HL=HL, cz26=cz26)
 
 
@@ -360,21 +347,7 @@ _D = None
 
 
 def noceil26(t, cz):
-    """12-16 甲方「注塑车间不做吊顶了」（洁净区保留）：说明里按 26栋1F 有洁净吊顶写的句子换成不吊顶的写法。cz = make_cad_dxf.clean26()；有吊顶时原样返回"""
-    if not cz["none"]:
-        return t
-    gir = cz["gir"] or 4180
-    for a, b in (
-        ("总管不放在洁净吊顶内（梁下净空不够），支管顺着梁间走。",
-         "总管不放在洁净吊顶内（梁下净空不够），支管顺着梁间走；26栋一层洁净区不吊顶，支管和高效送风口明装在梁窝里，行车跨内管底、风口不低于 %d。" % cz["low"]),
-        ("送风支管 → 吊顶高效送风口（末端高效过滤器）", "送风支管 → 高效送风口（末端高效过滤器；26栋一层不吊顶，明装在梁窝里）"),
-        ("26栋1F 行车主梁顶 4180，离洁净吊顶底只有 70。", "26栋1F 洁净区不吊顶：行车主梁顶 %d，离最低梁底 %d 只有 %d，行车跨内的风管只能走梁窝里。" % (gir, cz["beam"], cz["beam"] - gir)),
-        ("总管不放在洁净吊顶里（梁下净空不够），26栋1F 在行车跨间明装，",
-         "总管不放在洁净吊顶里（梁下净空不够），26栋1F 洁净区不吊顶（甲方 12-16 定）、总管放在洁净区东侧的非洁净区明装、支管和高效送风口明装在梁窝里，"),
-        ("洁净区先装行车再定吊顶标高（行车主梁顶离吊顶底只有 70 mm）。",
-         "26栋一层洁净区不吊顶，行车跨内的风管、风口按不低于 %d 定位（行车主梁顶 %d 以上），行车装完再逐跨复核。" % (cz["low"], gir)),
-    ):
-        t = t.replace(a, b)
+    """保持旧调用端兼容。各房间说明现在直接按本层系统编写。"""
     return t
 
 
@@ -410,6 +383,8 @@ PLAN_LAYERS = [["暖-天花机", 5, "Continuous", 25], ["暖-取消", 8, "Contin
                ["暖-外机", 5, "Continuous", 35], ["暖-建议", 1, "DASHED", 25], ["暖-立管", 3, "Continuous", 30], ["暖-新风管", 3, "Continuous", 30],
                ["暖-排风管", 1, "Continuous", 30], ["暖-送风管", 5, "Continuous", 30], ["暖-回风管", 30, "Continuous", 25], ["暖-风口", 4, "Continuous", 18],
                ["暖-百叶", 6, "Continuous", 50], ["暖-设备", 6, "Continuous", 35], ["暖-管注", 7, "Continuous", 13]]
+import injection_air as IA
+PLAN_LAYERS += IA.LAYERS
 PLAN_KEEP = ["稔田-产线台", "稔田-设备", "稔田-货架"]
 M3 = "m3/h"                      # 图上不用上标 ³：黑体里没有这个字，会出方框
 WALL_CN = {"W": "西", "E": "东", "S": "南", "N": "北"}
@@ -434,7 +409,7 @@ def _room_labels(sh, ctx, f, busy, with_ac=True):
     for nm, p in ctx["regions"]:
         if not nm or p.area < 6:
             continue
-        n = sum(1 for u in f["units"] if p.contains(Point(u["x"], u["y"])))
+        n = sum(1 for u in f["units"] if not u["decided"] and p.contains(Point(u["x"], u["y"])))
         tail = ""
         if with_ac:
             tail = "天花机 %d 台" % n if n else ("无天花机" if nm in noac else "")
@@ -523,6 +498,9 @@ def plan_ac(sh, msp, key, fd, ctx):
     TA = ctx["TA"]
     f = D["floors"][key]
     cf = f["cf"]
+    first = key == IA.FLOOR
+    if first:
+        cf = dict(cf, **{k:[v for v in cf[k] if v.get("st")!="取消"] for k in ("systems","outdoor")})
     cz = _clean_hatch(sh, msp, key, ctx, D)
     LAY = {"保留": "暖-冷媒管", "取消": "暖-取消", "待定": "暖-待定"}
     if cf["jx"]:
@@ -537,10 +515,14 @@ def plan_ac(sh, msp, key, fd, ctx):
                 continue
             sh.poly([sh.P(*a), sh.P(*b)], "暖-冷媒管", closed=False)
     for u in f["units"]:
+        if u.get("industrial"):
+            continue
         lay = "暖-取消" if u["decided"] else ("暖-待定" if u["clean"] else "暖-天花机")
         _unit_sym(sh, u["x"], u["y"], lay)
         px, py = sh.P(u["x"] + 0.72, u["y"])
-        sh.text(u["no"] + ("（%s匹）" % ("%g" % u["hp"]) if u.get("hp") else ""), px, py, 260, lay)
+        from ceiling_layout import ac_height
+        ht = " H%d" % ac_height(key, u["no"]) if not u["decided"] and not u["no"].startswith("G") else ""
+        sh.text(u["no"] + (" %g匹" % u["hp"] if u.get("hp") else "") + ht, px, py, 220, lay)
     last = {}
     for o in sorted(cf["outdoor"], key=lambda o: ((o.get("wall") or "E"), o["y"] if (o.get("wall") or "E") in "WE" else o["x"])):
         lay = {"保留": "暖-外机", "取消": "暖-取消", "待定": "暖-待定"}[o["st"]]
@@ -573,7 +555,7 @@ def plan_ac(sh, msp, key, fd, ctx):
     rows = []
     if n_ok:
         rows.append((("x", "暖-天花机"), "室内机（天花机）%d 台保留，编号 N；本层图上共 %d 台" % (n_ok, f["n_plan"])))
-    if f["n_cancel"]:
+    if f["n_cancel"] and not first:
         rows.append((("x", "暖-取消"), "洁净区内的 %d 台和它们的室外机：取消，改净化空调" % f["n_cancel"]))
     if f["n_pending"]:
         rows.append((("x", "暖-待定"), "无尘车间内的 %d 台：等级定为洁净室后取消" % f["n_pending"]))
@@ -600,9 +582,15 @@ def plan_ac(sh, msp, key, fd, ctx):
     own = []
     if f["n_plan"] != f["n_in"]:
         own.append("%s：图上读到室内机 %d 台，《工程量清单》按文字标签统计的是 %d 台，以匠芯更新后的空调布置图为准，清单要跟着改。" % (key, f["n_plan"], f["n_in"]))
+    if first:
+        IA.draw(sh, msp, D["industrial"], ducts=False)
+        rows = [(("box", IA.SF, 6.0, 2.0), "SF01~04 西侧工业补风，每组16000 m3/h，箱底 H2250"),
+                (("line", IA.JF), "JF01~04 每组4罩，机台接管及立管见暖施-15"),
+                (None, "机台区原天花机%d台取消。辅助区保留%d台，标机面高度" % (f["n_cancel"],n_ok))] + rows[1:]
+        notes = IA.notes(D["industrial"])[:2]+["辅助区室内机冷媒管单独保温，冷凝水自流。SF 每机单独排凝。"]
     from ceiling_layout import heights
     rows.insert(0, (None, heights(key)[0]))
-    return notes + own, rows, dict(室内机=f["n_plan"], 室外机=n_out, 取消=f["n_cancel"], 待定=f["n_pending"], 建议增设=len(sug), 无机房间=len(f["noac"]))
+    return notes + own, rows, dict(室内机=n_ok, 室外机=n_out, 取消=f["n_cancel"], 待定=f["n_pending"], 建议增设=len(sug), 无机房间=len(f["noac"]))
 
 
 def _duct(sh, ctx, pts, width, lay):
@@ -615,6 +603,21 @@ def _duct(sh, ctx, pts, width, lay):
         ctx["outline"](sh, poly, lay)
     else:
         sh.poly([sh.P(p[0], p[1]) for p in pts], lay, closed=False)
+
+
+def _bank(sh, ctx, pts, size, lay):
+    """按净宽分别画各根平行风管，管综用同一总包络。"""
+    import hvac_layout as HL
+    n = size[0] if len(size) == 3 else 1
+    w = size[-2]
+    if n == 1:
+        return _duct(sh, ctx, pts, w/1000, lay)
+    if len(pts) != 2 or (pts[0][0] != pts[1][0] and pts[0][1] != pts[1][1]):
+        raise ValueError("并管须按直段拆分")
+    for i in range(n):
+        d = (i-(n-1)*.5)*(w+HL.BANK_SEP)/1000
+        dx, dy = (d, 0) if pts[0][0] == pts[1][0] else (0, d)
+        _duct(sh, ctx, [(x+dx,y+dy) for x,y in pts], w/1000, lay)
 
 
 def _along_text(sh, a, b, s, h, lay, side=0.38):
@@ -677,7 +680,7 @@ def plan_duct(sh, msp, key, fd, ctx):
         busy.append(tuple(e["pos"]))
         if not e.get("path"):
             continue
-        sh.poly([sh.P(p[0], p[1]) for p in e["path"]], "暖-排风管", closed=False)
+        _duct(sh, ctx, e["path"], HL.bank_width(e["size"])/1000 if e.get("size") else .0, "暖-排风管")
         lv = e["louver"]
         w = (lv["size"][0] / 1000.0) if lv["size"] else 0.5
         _wall_box(sh, lv["pos"], lv["wall"], w, 0.3, "暖-百叶")
@@ -705,10 +708,12 @@ def plan_duct(sh, msp, key, fd, ctx):
             for code, q in CL.returns(D, key):
                 sh.poly(sh.rect_pts(q), "暖-回风管")
                 sh.text(code, *sh.P(q[0]+.2, q[1]+.6), 180, "暖-管注")
-            rows.append((("box", "暖-回风管", 5, 1.7), "R 回风柱 %d 根 1200×400，百叶1100×900 底150，面前净空600" % cd["n_ret"]))
+            rows.append((("box", "暖-回风管", 5, 1.7), "R 回风柱 %d 根 1200×400，柱通顶接回风管，百叶1100×900 底150，前净600" % cd["n_ret"]))
         else:
             for p in cd["ret"]:
                 msp.add_circle(sh.P(*p), 170, dxfattribs=dict(layer="暖-回风管"))
+        for run in cd["tails"]:
+            _bank(sh, ctx, run["seg"], run["size"], "暖-送风管")
         for st in cd["stubs"]:
             sh.poly([sh.P(p[0], p[1]) for p in st], "暖-送风管", closed=False)
         for ex in cd["extra"]:
@@ -721,7 +726,7 @@ def plan_duct(sh, msp, key, fd, ctx):
             a, b = _longest(u["head"])
             _along_text(sh, a, b, "送风总管 %s  %d" % (HL.size_txt(u["head_size"]), round(u["q"], -2)), 280, "暖-管注", side=hw / 2 + 0.4)
             for i, la in enumerate(u["lat"]):
-                _duct(sh, ctx, la["seg"], la["size"][0] / 1000.0 if la["size"][0] >= 800 else 0.0, "暖-送风管")
+                _bank(sh, ctx, la["seg"], la["size"], "暖-送风管")
                 if i % 2 == 0:
                     a, b = la["seg"]
                     _along_text(sh, a, b, "%s  %d" % (HL.size_txt(la["size"]), round(la["q"], -1)), 240, "暖-管注", side=0.65)
@@ -732,7 +737,9 @@ def plan_duct(sh, msp, key, fd, ctx):
             a, b = _longest(u["rhead"])
             _along_text(sh, a, b, "回风总管 %s" % HL.size_txt(u["rhead_size"]), 280, "暖-管注", side=-(rw / 2 + 0.5) if cd["axis"] == "y" else rw / 2 + 0.35)
             for r in u["rlat"]:
-                sh.poly([sh.P(p[0], p[1]) for p in r["seg"]], "暖-回风管", closed=False)
+                _bank(sh, ctx, r["seg"], r["size"], "暖-回风管")
+                if math.dist(*r["seg"]) > 6:
+                    _along_text(sh, *r["seg"], "回 " + HL.size_txt(r["size"]), 205, "暖-管注", side=0)
             ax_, ay_ = u["ahu"]
             sh.poly(sh.rect_pts([ax_ - 1.1, ay_ - 2.0, ax_ + 1.1, ay_ + 2.0]), "暖-设备")
             px, py = sh.P(ax_, ay_)
@@ -742,16 +749,28 @@ def plan_duct(sh, msp, key, fd, ctx):
         busy += [tuple(p) for p in cd["hepa"]]
     _room_labels(sh, ctx, f, busy, with_ac=False)
     rows.append((("line", "暖-新风管"), "绿 = 新风管，红 = 排风管，蓝 = 净化送风，橙 = 净化回风；管旁的字 = 宽×高 风量"))
-    notes = ["通风及净化风管平面图：已协调现行喷淋干管、桥架和灯具，施工前按实测梁位和检修净距复核；管旁的字 = 宽 × 高（mm）和风量（%s）。"
+    notes = ["通风及净化风管平面图：按桥架和灯具避让。原喷淋保留，施工前复测并核梁位、遮挡和检修净距；管旁的字 = 宽 × 高（mm）和风量（%s）。"
              "新风百叶、排风百叶尽量开在现有窗洞的上部（拆上部窗扇，做百叶和保温封板），窗洞对不上的在墙上新开洞，开洞避开梁、柱并经结构确认。" % M3,
              "新风机吊装在靠外墙的吊顶内或梁下，带粗效、中效过滤和冷却段；送风口用方形散流器，支管接散流器用软管（不超过 2 m）。排风机装在排风点附近的吊顶内或墙上，出墙处做防雨百叶和防虫网。",
-             noceil26("净化空调：机组位置、总管和支管是方案；总管不放在洁净吊顶内（梁下净空不够），支管顺着梁间走。注塑区按机台散热中档与换气上限取大值，组装区按换气上限。按热平衡复核。", D["cz26"])]
+             noceil26("净化空调：机组位置、总管和支管是方案；总管不放在洁净吊顶内（梁下净空不够），支管顺着梁间走。组装区按换气上限初排。按热平衡复核。", D["cz26"])]
     stat = dict(新风系统=len(fas), 送风口=sum(len(x["outlets"]) for x in fas), 排风点=len(mine), 净化机组=sum(len(D["cducts"][c["id"]]["units"]) for c in cz))
     from ceiling_layout import heights
     rows.insert(0, (None, heights(key)[1]))
-    if key == "26栋1F":
-        th = D["clean"][0]["thermal"]
-        rows.insert(1, (None, "注塑16台  装机%g kW  冷量预留%d kW  跨内底≥4350" % (sum(th["kw"].values()), th["reserve"])))
+    if key == IA.FLOOR:
+        air = D["industrial"]
+        IA.draw(sh,msp,air)
+        stat = dict(工业补风=len(air["banks"]), 集气罩=len(air["taps"]), 排热口=len(air["mouths"]), 辅助排风点=len(mine))
+        rows = [(("box", IA.SF, 5, 1.8), "SF01~04 工业降温补风  4×16000  喷口 H2250~3100"),
+                (("line", IA.JF), "JF01~04 机罩16处  各800  合计12800  总管底 H4560"),
+                (("line", IA.PF), "PF01~04 高位排热  8口×6400  合计51200  底 H4790"),
+                (None,"管旁标系统、宽×高、风量 m3/h 及安装包络底 H（mm）"),
+                (None,"支管在供料架上方，A排 H2810~2950  B排 H3020~3160"),
+                (None,"工业补风不循环。西墙引出转屋面，废气分流治理后排放"),
+                (None,"注塑机台不做整间洁净度验收。保留隔墙、风淋、货淋和更衣")] + rows[1:-1]
+        notes = IA.notes(air)
+    elif not cz:
+        rows[-1] = (("line", "暖-新风管"), "新风管绿色，排风管红色。管旁标宽×高和风量")
+        notes = notes[:2]
     return notes, rows, stat
 
 
@@ -832,7 +851,8 @@ def materials(D):
     for k, n in sorted(idr.items()):
         rows.append(("嵌入式天花机（室内机）", k, "台", n, "匠芯 11-30 图" + ("；其中 %d 台在无尘车间内，定为洁净室后取消" % n_id_pend if n_id_pend else "")))
     if n_id_cancel or n_od_cancel:
-        rows.append(("洁净区内取消的空调", "室内机 %d 台、室外机 %d 台" % (n_id_cancel, n_od_cancel), "—", "—", "不装，改净化空调"))
+        rows.append(("取消的原空调（两类车间）", "室内机 %d 台、室外机 %d 台" % (n_id_cancel, n_od_cancel), "—", "—", "注塑改工业降温，组装改净化"))
+    rows.extend(IA.materials(D["industrial"]))
     sg = defaultdict(int)
     for key in ORDER:
         for r in D["floors"][key]["noac"]:
@@ -862,7 +882,7 @@ def materials(D):
     for cid, cd in D["cducts"].items():
         for u in cd["units"]:
             rows.append(("组合式净化空调机组 " + u["id"], "送风约 %d %s，新风不小于 %d %s" % (round(u["q"], -2), M3, u["q_fresh"], M3), "台", 1, u["where"]))
-        rows.append(("高效送风口（%s）" % cid, "约 %d %s / 个" % (round(cd["q_out"], -1), M3), "个", cd["n_out"], "模型里的位置" if cd["mode"] == "model" else "按送风量均布，待专项"))
+        rows.append(("高效送风口（%s）" % cid, "约 %d %s / 个" % (round(cd["q_out"], -1), M3), "个", cd["n_out"], "室内侧检漏及更换，箱体及接头总高≤300"))
         rows.append(("回风口 / 回风柱（%s）" % cid, "低位回风", "处", cd["n_ret"], "模型里的位置" if cd["mode"] == "model" else "R柱1200×400，前留600，设可拆洗百叶"))
     duct = defaultdict(float)
     for f in D["fas"]:
@@ -873,13 +893,15 @@ def materials(D):
         if e["size"]:
             duct[("排风管", HL.size_txt(e["size"]))] += e["len"]
     for cid, cd in D["cducts"].items():
+        for run in cd["tails"]:
+            duct[("净化末端接管",HL.size_txt(run["size"]))] += HL.poly_len(run["seg"])
         for u in cd["units"]:
             duct[("净化送风总管", HL.size_txt(u["head_size"]))] += HL.poly_len(u["head"]) + (HL.poly_len(u["link"]) if u["link"] else 0)
             duct[("净化回风总管", HL.size_txt(u["rhead_size"]))] += HL.poly_len(u["rhead"]) + (HL.poly_len(u["rlink"]) if u.get("rlink") else 0)
             for la in u["lat"]:
                 duct[("净化送风支管", HL.size_txt(la["size"]))] += HL.poly_len(la["seg"])
             for r in u["rlat"]:
-                duct[("净化回风支管", HL.size_txt(u["rlat_size"]))] += HL.poly_len(r["seg"])
+                duct[("净化回风支管", HL.size_txt(r["size"]))] += HL.poly_len(r["seg"])
     for (nm, sz), L in sorted(duct.items()):
         rows.append((nm + "（镀锌钢板）", sz, "m", int(round(L)), "图上量的水平长度，不含竖管、弯头和软接"))
     return rows
@@ -967,11 +989,11 @@ def build_sheets(D, recs_ac, recs_duct, path):
     rows = []
     for key, f in floors.items():
         for i, z in enumerate(f["zones"]):
-            rows.append([key if i == 0 else "", z["name"], "%.0f" % z["area"], "%g" % z["idx"], "%.1f" % z["cool"], "净化空调" if z["clean"] else "舒适性空调", z["src"], "", "", "", ""])
+            rows.append([key if i == 0 else "", z["name"], "%.0f" % z["area"], "%g" % z["idx"], "%.1f" % z["cool"], "工业降温" if z.get("industrial") else "净化空调" if z["clean"] else "舒适性空调", z["src"], "", "", "", ""])
         ratio = f["kw"] / f["cool"] if f["cool"] else 0
         concl = []
         if f["n_cancel"]:
-            concl.append("洁净区 %d 台取消" % f["n_cancel"])
+            concl.append(("注塑区 %d 台取消" if key==IA.FLOOR else "洁净区 %d 台取消") % f["n_cancel"])
         if f["n_pending"]:
             concl.append("无尘车间 %d 台待定" % f["n_pending"])
         if f["noac"]:
@@ -1054,7 +1076,8 @@ def build_sheets(D, recs_ac, recs_duct, path):
             if f["n_plan"] != f["n_in"]:
                 warn.append("图上 %d 台，清单 %d 台，对不上：以匠芯更新后的图为准" % (f["n_plan"], f["n_in"]))
             if f["n_cancel"]:
-                warn.append("图上 %d 台在洁净区内：取消，改净化空调（%s-04）" % (f["n_cancel"], PFX))
+                warn.append("注塑机台区原内机%d台取消，改工业降温，见暖施-15" % f["n_cancel"] if key==IA.FLOOR
+                            else "十万级组装区取消%d台，改净化空调（%s-04）" % (f["n_cancel"], PFX))
             if f["n_pending"]:
                 warn.append("图上 %d 台在无尘车间内：等级定为洁净室后取消，改净化空调" % f["n_pending"])
             if f["noac"]:
@@ -1113,10 +1136,10 @@ def build_sheets(D, recs_ac, recs_duct, path):
         L([(xh, ymain), (xh, yr1)], "暖-风管")
         R(xh - 6, yr1 - 4, xh + 6, yr1, "暖-风管")
         bk.arrow((xh, yr1 - 4), (xh, yr1 - 13), "暖-风管")
-    T(noceil26("送风支管 → 吊顶高效送风口（末端高效过滤器）", D["cz26"]), (xr0 + xr1) / 2, ymain + 2.6, 2.2, TA.MIDDLE_CENTER, "图-表格")
+    T(noceil26("送风支管 → 齐平高效口（室内侧检漏、下拆）", D["cz26"]), (xr0 + xr1) / 2, ymain + 2.6, 2.2, TA.MIDDLE_CENTER, "图-表格")
     yret = yr0 + 4
     R(xr0, yret - 3, xr0 + 3, yret + 3, "暖-回风")
-    T("低位回风口 / 回风柱", xr0 + 5, yret + 1, 2.1, TA.MIDDLE_LEFT, "图-表格")
+    T("回风柱通顶，低位吸风", xr0 + 5, yret + 1, 2.1, TA.MIDDLE_LEFT, "图-表格")
     L([(xr0, yret), (xmix, yret)], "暖-回风")
     bk.arrow((xmix, yret), (xmix, yc - 8), "暖-回风")
     T("回风总管（调节阀）", (xr0 + xmix) / 2, yret + 2, 2.0, TA.MIDDLE_CENTER, "图-表格")
@@ -1187,7 +1210,7 @@ def build_sheets(D, recs_ac, recs_duct, path):
                            "新风冷量 = 风量 × 室内外焓差：室外取深圳夏季空调计算干球 %g ℃、湿球 %g ℃（GB 50736-2012 附录 A），室内按 %g ℃、%g%% 估，每 1000 %s 新风约 %.1f kW。"
                            "%d 套新风合计 %d %s、约 %.0f kW，匠芯的天花机配置里没有这部分冷量；新风机带冷却段（直膨或接冷水）时这部分由新风机承担。" % (
                                STD["out_db"], STD["out_wb"], STD["room_t"], STD["room_rh"], M3, fa_cool(1000), len(D["fas"]), tot_q, M3, fa_cool(tot_q)),
-                           "无尘车间（JK-26-3、JK-28-2）和注塑洁净区的新风由净化空调机组带，不在这张表里；仓库大厅（28栋1F）是无人仓储，靠装卸门自然进风。小房间（治具房、冲磁房等）靠门下百叶从相邻车间进风。",
+                           "无尘车间（JK-26-3、JK-28-2）由净化机组供新风。26栋一层工业补风另见暖施-15；仓库大厅（28栋1F）是无人仓储，靠装卸门自然进风。小房间（治具房、冲磁房等）靠门下百叶从相邻车间进风。",
                            "新风机吊装在靠外墙处，风管尺寸按干管 %g m/s、支管 %g m/s 定，风管最大高度见 %s-08 净空表；送风口位置见各层通风及净化风管平面图。" % (
                                STD["vel"]["main"], STD["vel"]["branch"], PFX)]):
         lns = RS.wrap_tok("%d. %s" % (i + 1, t), 2.3, (x1 - x0) / 1.02)
@@ -1219,14 +1242,18 @@ def build_sheets(D, recs_ac, recs_duct, path):
         if c["ceil"]:
             gap = "主梁下 %d，副梁下 %d" % (c["gap_main"], c["gap_sub"])
             lim = min(c["gap_main"], c["gap_sub"])
-            ok = "梁下最小 %d：%s" % (lim, "高 250 的风管加保温、吊架过不去，要顺着梁间走或把吊顶降低" if lim < 350 else "高 %d 以内的风管能过" % (int((lim - 100) / 10) * 10))
+            if key in CLEAN_KEYS:
+                ok = ("板顶至低梁 %d。送风支管高 %d，回风汇管高 250。风管外包另加 100、上留 50，按管综走梁间，禁止降顶。"
+                      % (lim, D["cducts"]["JK-%s-%s"%(key[:2],key[3])]["hmax_lat"]))
+            else:
+                ok = "板顶至低梁 %d。另扣保温、横担及上部预留 150，局部不足处改走梁间。" % lim
         else:
             gap, ok = "不吊顶", "风管明装在梁下，管底不低于设备和通道要求的净高"
             if c.get("low26"):
                 ok = "行车跨内管底、风口不低于 %d（行车主梁顶以上），离最低梁底只有 %d，过不了梁，只能顺着梁窝走；跨外明装在梁下" % (c["low26"], min(c["main"], c["sub"]) - c["low26"])
         rows.append([key, "%d" % c["h"], "%d / %d" % (c["main"], c["sub"]), c["txt"], gap, "%d" % c["hmax"], ok])
-    yb = bk.table(x0, x1, y1 - 9, ["楼层", "层高", "主梁底 / 副梁底", "吊顶", "梁底到吊顶的净空", "本套风管最大高度", "说明"], [16, 14, 26, 90, 44, 26, 150], rows, rh=6.4, left=(3, 4, 6), maxlines=1)
-    T(noceil26("单位 mm。层高、梁底是装修公司 11-13 实测；吊顶标高取《各层高度控制表》（12-15 施工协调会）。梁的走向没有资料，风管穿梁还是顺梁走要现场定；26栋1F 行车主梁顶 4180，离洁净吊顶底只有 70。", D["cz26"]),
+    yb = bk.table(x0, x1, y1 - 9, ["楼层", "层高", "主梁底 / 副梁底", "吊顶", "板顶至梁底", "普通风管限高", "说明"], [16, 14, 26, 90, 44, 26, 150], rows, rh=6.4, left=(3, 4, 6), maxlines=1)
+    T(noceil26("单位 mm。吊顶下表面从完成地面起量。净区板顶暂按 2850，普通吊顶构造取 100。净化机组在屋面，空轨独立吊挂。按实测梁位复核，不得开梁或降顶。", D["cz26"]),
       x0, yb - 4.5, 2.3, maxw=x1 - x0)
     paras = [("h", "安装要求")] + [("p", "%d. %s" % (i + 1, noceil26(t, D["cz26"]))) for i, t in enumerate(STD["install"])]
     bk.flow((x0, y0, x1, yb - 8), "", paras, ncol=2, fh=2.4)
@@ -1270,12 +1297,12 @@ def write_xlsx(D, path):
     rows = []
     for key, f in D["floors"].items():
         for z in f["zones"]:
-            rows.append([key, z["name"], z["area"], z["idx"], z["cool"], "净化空调" if z["clean"] else "舒适性空调", z["src"], None, None, None, ""])
+            rows.append([key, z["name"], z["area"], z["idx"], z["cool"], "工业降温" if z.get("industrial") else "净化空调" if z["clean"] else "舒适性空调", z["src"], None, None, None, ""])
         rows.append([key + " 小计", "匠芯：" + conf_txt(f["conf"]), None, None, round(f["cool"], 1), "", "", f["n_in"], f["hp"], f["kw"],
-                     "；".join(t for t in ("图上读到室内机 %d 台" % f["n_plan"], "洁净区 %d 台取消" % f["n_cancel"] if f["n_cancel"] else "", "无尘车间 %d 台待定" % f["n_pending"] if f["n_pending"] else "",
+                     "；".join(t for t in ("图上读到室内机 %d 台" % f["n_plan"], ("注塑区 %d 台取消" if key==IA.FLOOR else "洁净区 %d 台取消") % f["n_cancel"] if f["n_cancel"] else "", "无尘车间 %d 台待定" % f["n_pending"] if f["n_pending"] else "",
                                           "%d 间房没有天花机" % len(f["noac"]) if f["noac"] else "",
                                           "名义冷量是估算负荷的 %d%%" % round(100.0 * f["kw"] / f["cool"]) if f["cool"] else "") if t)])
-    sheet(ws, "稔田厂区空调负荷对照（%s）" % DATE, "冷负荷 = 面积 × 经验指标下限，不是负荷计算；名义冷量按 1 匹 ≈ %g kW。蓝色行 = 各层小计和匠芯配置（%s）。" % (KW_PER_HP, SRC_CONF),
+    sheet(ws, "稔田厂区空调负荷对照（%s）" % DATE, "注塑按全新风焓差预留，其他区域按面积指标估算；名义冷量按 1 匹 ≈ %g kW。蓝色行 = 各层小计和匠芯配置（%s）。" % (KW_PER_HP, SRC_CONF),
           ["楼层", "分区 / 匠芯配置", "面积 ㎡", "指标 W/㎡", "冷负荷 kW", "空调方式", "依据", "室内机 台", "匹数", "名义冷量 kW", "对照"], [12, 60, 9, 10, 11, 12, 14, 10, 8, 12, 56], rows,
           fill=lambda r: fill_m if "小计" in str(r[0]) else None)
     w0 = wb.create_sheet("室内外机")
@@ -1306,6 +1333,14 @@ def write_xlsx(D, path):
     sheet(wf, "新风系统", "新风量 = 人数 × %g m³/h；人数是估的，待生产确认。系统风量、新风机档、新风冷量是整套系统的数，同一系统各行相同。" % STD["fresh_gen"],
           ["系统", "楼层", "房间", "人数", "人数依据", "新风 m³/h", "送风口", "系统风量", "新风机档", "新风冷量 kW", "新风百叶", "百叶位置", "出机组干管", "备注"],
           [14, 9, 26, 7, 24, 10, 8, 10, 10, 11, 20, 10, 12, 44], rows)
+    wa = wb.create_sheet("26栋一层工业通风")
+    ia = D["industrial"]
+    sheet(wa, "注塑机台区工业降温、局部集气和补风", "坐标自西、南外墙起，米。四组全新风，机台罩、主风管及立管详暖施-15。功率为电气预留。",
+          ["编号","类别","服务机位","风量 m³/h","预留 kW","接口 X","接口 Y","标高 mm","备注"],[10,25,25,14,13,10,10,22,54],
+          [[code,name," / ".join(b["tags"]),b[typ],kw,*pos,lev,note]
+           for b in ia["banks"] for code,name,kw,note in IA.power(ia) if code[2:]==b["sf"][2:]
+           for typ,pos,lev in [dict(SF=("supply",(0,b["y"]),"2250~3100"),JF=("local",b["tap"],"干管底4560"),
+                                  PF=("general",(0,None),"双支路底4790"))[code[:2]]]])
     w2 = wb.create_sheet("净化空调")
     sheet(w2, "洁净区风量估算", "送风量 = 面积 × 净高 × 换气次数；新风只按人数算了下限，补偿排风和保持正压的风量由净化专项计算。组装车间按十万级设计，含配套更衣区估算。",
           ["编号", "楼层", "洁净区", "面积 ㎡", "净高 m", "洁净度等级", "换气次数下限", "换气次数上限", "送风量下限 m³/h", "送风量上限 m³/h", "人数", "人数依据", "新风下限 m³/h", "冷量 kW", "高效风口", "备注"],
@@ -1317,7 +1352,7 @@ def write_xlsx(D, path):
     for cid, cd in D["cducts"].items():
         for u in cd["units"]:
             rows.append([u["id"], cid, u["where"], round(u["q"], -2), u["q_fresh"], u["n"], HL.size_txt(u["head_size"]), cd["where_head"], len(u["lat"]),
-                         "、".join(sorted(set(HL.size_txt(la["size"]) for la in u["lat"]))), HL.size_txt(u["rhead_size"]), HL.size_txt(u["rlat_size"]), cd["pass_txt"]])
+                         "、".join(sorted(set(HL.size_txt(la["size"]) for la in u["lat"]))), HL.size_txt(u["rhead_size"]), "、".join(sorted({HL.size_txt(r["size"]) for r in u["rlat"]})), cd["pass_txt"]])
     sheet(w2b, "净化空调机组和送回风管（方案）", "按换气次数上限估的风量排的，机组台数、位置和风管尺寸由净化专项按热负荷复核。",
           ["机组", "洁净区", "机组位置", "送风 m³/h", "新风 m³/h", "送风口", "送风总管", "总管位置", "送风支管 条", "支管尺寸", "回风总管", "回风支管", "支管怎么进洁净区"],
           [12, 10, 44, 10, 10, 8, 14, 40, 10, 22, 12, 12, 44], rows)
@@ -1334,8 +1369,8 @@ def write_xlsx(D, path):
           ["序号", "名称", "规格", "单位", "数量", "备注"], [7, 44, 40, 7, 9, 60], [[i + 1] + list(m) for i, m in enumerate(materials(D))])
     wc = wb.create_sheet("净空")
     sheet(wc, "各层净空（mm）", "层高、梁底是装修公司 11-13 实测；吊顶标高取《各层高度控制表》。",
-          ["楼层", "层高", "主梁底", "副梁底", "吊顶", "吊顶底标高", "主梁下净空", "副梁下净空", "本套风管最大高度"], [9, 8, 8, 8, 48, 10, 10, 10, 14],
-          [[key, c["h"], c["main"], c["sub"], c["txt"], c["ceil"], c["gap_main"], c["gap_sub"], c["hmax"]] for key, c in D["clear"].items()])
+          ["楼层", "层高", "主梁底", "副梁底", "吊顶", "吊顶下表面", "构造顶暂按", "板顶至主梁底", "板顶至副梁底", "普通风管限高"], [9, 8, 8, 8, 55, 14, 14, 16, 16, 16],
+          [[key, c["h"], c["main"], c["sub"], c["txt"], c["ceil"], c["panel_top"], c["gap_main"], c["gap_sub"], c["hmax"]] for key, c in D["clear"].items()])
     w4 = wb.create_sheet("说明")
     w4.column_dimensions["A"].width = 150
     r = 1
@@ -1469,17 +1504,17 @@ STD.update(dict(
         "净化空调按已定设计目标核算机组、冷源、风管、过滤器、风口、压差梯度、温湿度及自控。按产品注册和质量体系要求确定验收方法，出净化专项施工图。",
         "普通车间和办公的新风系统；人员密集的车间按人数核新风量。",
         "排风：风机选型、风管、排放口位置；刷胶房等有机废气要不要处理、排放高度按环评。",
-        "注塑车间洁净区的冷量按机台发热复核；非洁净区的通风降温方式。",
+        "注塑机台逐机捕集、独立补风及高位排热。核算水侧带走热量、风阻、风量平衡和环境治理工艺。",
         "防排烟、防火阀和消防联动（消防设计）；电池仓、化学品仓的火灾危险性类别和防爆要求。",
         "噪声和减振；屋面、外墙荷载复核。",
     ],
     clean_notes=[
         "原理图是示意：粗效 + 中效 + 末端高效是常见配置，功能段次序、冷源形式、要不要加湿和再热由净化专项定。GB 50073-2013 第 6.4.1 条：中效（高中效）过滤器宜集中设在空调箱正压段，"
-        "高效过滤器作末端过滤器时宜设在系统末端。",
-        "送风量 = 面积 × 净高 × 换气次数（GB 50073-2013 表 6.3.3：8 级、9 级 10～15 次/h；表注：适用于层高小于 4.0 m 的洁净室）。第 6.3.2 条要求取洁净度、热湿负荷、新鲜空气量三项的最大值，表里只是第一项。",
+        "高效过滤器作末端过滤器时宜设在系统末端。两层净区采用室内侧检漏、下拆型，风口与吊顶下表面齐平。",
+        "送风量 = 面积 × 净高 × 换气次数（GB 50073-2013 表 6.3.3：8 级按 10～15 次/h；表注：适用于层高小于 4.0 m 的洁净室）。第 6.3.2 条要求取洁净度、热湿负荷、新鲜空气量三项的最大值，表里只是第一项。",
         "新风 = 人数 × 40 m3/h（GB 50073-2013 第 6.1.5 条第 2 款）是下限，还要和「补偿排风 + 保持正压」所需的风量比，取大值。JK-26-3、JK-28-2 的人数按产线座位数，人多，新风量大。",
         "JK-26-3、JK-28-2 组装车间按十万级设计，取消区内普通天花机。面积含配套更衣区，分室核算压差、风量。按产品工艺确定静态或动态检测状态、粒径、限值和采样方案。",
-        "组装区按面积指标估算。注塑按机台与新风热量比选预留。压差：不同等级的洁净室之间不宜小于 5 Pa，洁净区对非洁净区不应小于 5 Pa、对室外不应小于 10 Pa（第 6.2.2 条）。",
+        "组装区按面积指标估算。压差：不同等级的洁净室之间不宜小于 5 Pa，洁净区对非洁净区不应小于 5 Pa、对室外不应小于 10 Pa（第 6.2.2 条）。",
     ],
     exh_notes=[
         "风量 = 面积 × 净高 %g m × 换气次数：卫生间 10 次/h、茶水间 10 次/h（民用建筑的取值，出处见设计说明）；电池仓、化学品仓按事故通风不应小于 12 次/h（GB 50019-2015 第 6.4.3 条）；"
@@ -1513,7 +1548,7 @@ STD.update(dict(
         "本套单台室内机支管取 DN25、一个室外机位的汇合管和外墙立管取 DN32。",
     ],
     clean_notes2=[
-        "机组和风管的布置是方案：总管不放在洁净吊顶里（梁下净空不够），26栋1F 在行车跨间明装，26栋3F 放在屋面，28栋2F 挂在西外墙外侧；支管顺着梁间进洁净区。"
+        "机组和风管的布置是方案：总管不放在洁净吊顶里（梁下净空不够），26栋3F 放在屋面，28栋2F 挂在西外墙外侧；支管顺着梁间进洁净区。"
         "屋面开洞、外墙开洞、屋面和外墙挂风管的荷载都要结构复核。位置和尺寸见各层通风及净化风管平面图。",
         "新风管设电动密闭阀和调节阀，送、回风管设调节阀，排风管设止回阀或电动密闭阀防室外空气倒灌；风管穿防火分区隔墙、机房隔墙和楼板处设防火阀；"
         "一般送回风用镀锌钢板，厚度按压力及长边选。洁净风管内壁光洁、接缝密封，保温用不燃铝箔面玻璃棉并封闭隔汽层（GB 50073-2013 第 6.6.1、6.6.2、6.6.6、6.5.4 条）。",
@@ -1534,7 +1569,7 @@ STD.update(dict(
         "新风进风口：设在空气清洁处，下缘离室外地坪不宜小于 2 m，附近有排风口时进风口要低于排风口，避免进排风短路（GB 50019-2015 第 6.3.5 条）。本套的百叶都在二、三层窗洞上部或一层窗洞上部，离地高于 2 m。",
         "事故排风口：不朝向人员经常停留或通行的地方，和机械送风进风口的水平距离不应小于 20 m，不够时排风口高出进风口不得小于 6 m；排气含可燃气体时离可能有火花的地点大于 20 m（GB 50019-2015 第 6.4.5 条）。",
         "外墙开洞：优先利用现有窗洞上部（拆上部窗扇，装百叶和保温封板）；要新开洞的避开梁、柱，位置和尺寸经结构确认，洞口做防水和收口。",
-        "施工顺序：先做管线综合（风管、喷淋、桥架、灯具、行车和天车轨道），再放线、开洞；洁净区先装行车再定吊顶标高（行车主梁顶离吊顶底只有 70 mm）。",
+        "施工顺序：先按实测原喷淋叠核风管、桥架、灯具和行车轨道，再放线、开洞；注塑区不吊顶，先核实梁格、行车动界及供料管廊，再放样集气与排热风管。",
     ],
 ))
 

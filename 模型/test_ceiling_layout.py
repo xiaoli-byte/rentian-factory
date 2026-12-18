@@ -22,6 +22,10 @@ class CoordinationTest(unittest.TestCase):
         self.assertEqual(end - start, 208)
         self.assertEqual(end, a["ct"] + a["hb"] + mc._gap(a, b) + b["hb"])
 
+    def test_parallel_rail(self):
+        self.assertFalse(mc.rail_parallel((0,0),(10,0),(5,5),(5,-5)))
+        self.assertTrue(mc.rail_parallel((0,0),(10,0),(5,0),(1,0)))
+
     def test_rail_clearance(self):
         for key in ("26栋3F", "28栋2F", "26栋2F"):
             track = cl.track(key)
@@ -65,7 +69,7 @@ class ProjectTest(unittest.TestCase):
                         self.assertFalse(q.intersects(fixed) or q.intersects(pts))
                         self.assertFalse(any(q.intersects(p) for p in occupied))
                         if not track.is_empty:
-                            self.assertGreaterEqual(track.distance(q), .35)
+                            self.assertGreaterEqual(track.distance(q), cl.TRACK_HALF)
                             if kind == "ac":
                                 self.assertGreaterEqual(track.distance(Point(x,y)), 1)
                         occupied.append(q)
@@ -76,15 +80,46 @@ class ProjectTest(unittest.TestCase):
                     self.assertFalse(q.intersects(fixed) or q.intersects(pts))
                     self.assertFalse(any(q.intersects(p) for p in occupied))
                     if not track.is_empty:
-                        self.assertGreaterEqual(track.distance(q), .35)
+                        self.assertGreaterEqual(track.distance(q), cl.TRACK_HALF)
                     occupied.append(q)
                 result = self.m["res"][k]
                 self.assertEqual((result["cnt"]["A"],result["cnt"]["P"]), (0,0))
                 self.assertFalse(any(s["kind"] in ("室内机和管线重叠", "和空中输送轨道重合") for s in result["special"]))
                 heights = cl.heights(k)[1]
                 z = next(s for s in self.m["scheme"][k] if s["zt"] == "不吊顶区")
-                for t in ["duct_bot","spr","tray_bot","small_top"]:
+                for t in ["duct_bot","tray_bot","small_top"]:
                     self.assertIn(str(z["elev"][t]), heights)
+
+    def test_underside_service(self):
+        import height_table as ht
+        import hvac_layout as hl
+        for k in ht.CLEAN_KEYS:
+            cd = self.h["cducts"]["JK-%s-%s"%(k[:2],k[3])]
+            data = self.m["items"][k]
+            clear = self.h["clear"][k]
+            self.assertEqual(clear["panel_top"],2850)
+            self.assertEqual(min(clear["gap_main"],clear["gap_sub"]),490 if k=="26栋3F" else 315)
+            self.assertEqual(len(cd["hepa"]),36)
+            self.assertEqual(len(cd["tails"]),sum("末端接管" in a["label"] for a in data))
+            for a in data:
+                if a["kind"]=="净化送风管":
+                    self.assertGreaterEqual(a["under"],ht.CLEAN_MM+300)
+                if a["grp"]=="桥架":
+                    self.assertGreater(a["under"],ht.CLEAN_TOP)
+            for x,y in cd["hepa"]:
+                # 600 面板及下拆箱体的平面内不穿其他系统。
+                hit=box(x-.30,y-.30,x+.30,y+.30)
+                others=[a["id"] for a in data if a["kind"]!="净化送风管" and
+                        hit.intersects(LineString(a["pts"]).buffer(a["w"]/2+.025,cap_style=2))]
+                self.assertFalse(others,(k,x,y,others))
+            if k=="28栋2F":
+                for run in cd["units"][0]["lat"]:
+                    self.assertEqual(run["size"][-1],200)
+                    y=run["a"]
+                    r=hl.bank_width(run["size"])/2000+.025
+                    if min(abs(yn-y) for yn in cd["new_open"])>1:
+                        self.assertTrue(any(lo<=y-r and y+r<=hi for lo,hi in self.h["win"][k]["W"]))
+                self.assertEqual(sum(a["size"][-2]==500 for a in cd["tails"]),1)
 
     def test_fire_clearances(self):
         import make_fire_system as fire
@@ -96,7 +131,8 @@ class ProjectTest(unittest.TestCase):
             supply = unary_union([box(x-w, y-w, x+w, y+w)
                                   for typ, x, y, w, _ in cl.terminals(self.h, key)
                                   if typ in ("hepa", "ac", "fresh")])
-            pitch = params["spr_s_wh" if floor["wh"] else "spr_s"]
+            self.assertEqual(floor["n_spr"], 0)
+            self.assertNotIn("spine", floor)
             for r in floor["regs"]:
                 for pt in map(Point, r["det"]):
                     self.assertGreaterEqual(pt.distance(fixed), .5)
@@ -109,15 +145,9 @@ class ProjectTest(unittest.TestCase):
                     protected = MultiPoint(r["det"]).buffer(radius, quad_segs=48)
                     self.assertLess(r["poly"].difference(protected).area, .0001)
                     self.assertGreaterEqual(len(r["det"]), r["det_need"])
-                src = {b: a for a, b in r.get("spr_taps", [])}
-                for i, a in enumerate(r["spr"]):
-                    self.assertGreaterEqual(Point(a).distance(fixed), .1)
-                    if not track.is_empty:
-                        self.assertGreaterEqual(Point(a).distance(track), .35)
-                    for b in r["spr"][i+1:]:
-                        self.assertGreaterEqual(math.dist(a, b), 1.8)
-                        if math.dist(src.get(a, a), src.get(b, b)) <= pitch+.001:
-                            self.assertLessEqual(math.dist(a, b), pitch+.001)
+                self.assertFalse(r.get("spr"))
+                self.assertFalse(r.get("spr_rows"))
+                self.assertFalse(r.get("spr_link"))
 
     def test_water_routes(self):
         import make_water_system as ws
@@ -146,10 +176,10 @@ class ProjectTest(unittest.TestCase):
             for code,(x,y,u,v) in cl.returns(self.h,k):
                 access = box(x,y,u+.6,v) if x < 9 else box(x-.6,y,u,v)
                 self.assertFalse(any(access.intersects(o) for o in obs), (k,code))
-                self.assertGreaterEqual(access.distance(cl.track(k)),.35)
+                self.assertGreaterEqual(access.distance(cl.track(k)),cl.TRACK_HALF)
 
     def test_power_and_air(self):
-        t = self.h["clean"][0]["thermal"]
+        t = self.h["industrial"]["thermal"]
         self.assertEqual(sum(t["kw"].values()), self.p["floors"]["26栋1F"]["mach_kw"])
         self.assertGreaterEqual(t["capacity"], t["cases"][1]["sensible"])
         for c in self.h["clean"]:

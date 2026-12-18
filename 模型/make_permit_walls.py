@@ -1155,7 +1155,7 @@ def legend(sh, msp, fr, sc):
             # 每种材料只画一次。颜色、图案、层名与墙身共用，黑白打印仍可辨读。
             entries = [
                 ("稔田-洁净隔墙", "JQ  A级岩棉芯洁净彩钢板",
-                 "十万级组装车间及更衣区新隔墙，接 H+3.000 密封吊顶"),
+                 "十万级组装车间及更衣区新隔墙，接 H+2.800 不上人密封吊顶"),
                 ("稔田-玻璃隔断", f"J01～J{len(windows):02d}  {code}  固定防火观察窗  2000×1200  共{len(windows)}樘",
                  "窗台 H+1.000  窗顶 H+2.200  双面齐平密封，更衣区不透视"),
                 ("稔田-新建隔墙", "非洁净区新砌墙及封堵",
@@ -1211,16 +1211,16 @@ def legend(sh, msp, fr, sc):
         def rect(x, y, u, v, lay):
             sh.poly([pt(x,y),pt(u,y),pt(u,v),pt(x,v)], lay)
         # 四个实板拼出窗洞，兼容不处理实填内环的打印驱动。
-        for x,y,u,v in [(0,0,24,4.8), (0,12,24,18), (0,4.8,6,12), (18,4.8,24,12)]:
+        for x,y,u,v in [(0,0,24,3.6), (0,10.8,24,16.8), (0,3.6,6,10.8), (18,3.6,24,10.8)]:
             gold = msp.add_hatch(color=M.PANEL_FILL, dxfattribs=dict(layer="报建-新建墙填充"))
             gold.set_solid_fill(color=M.PANEL_FILL)
             gold.paths.add_polyline_path([pt(x,y),pt(u,y),pt(u,v),pt(x,v)], is_closed=True)
-        rect(0, 0, 24, 18, "稔田-洁净隔墙")
-        rect(6, 4.8, 18, 12, "报建-窗")
-        glass_symbol(msp, [pt(6,4.8),pt(18,4.8),pt(18,12),pt(6,12)])
+        rect(0, 0, 24, 16.8, "稔田-洁净隔墙")
+        rect(6, 3.6, 18, 10.8, "报建-窗")
+        glass_symbol(msp, [pt(6,3.6),pt(18,3.6),pt(18,10.8),pt(6,10.8)])
         for y, label in [(1.2, "固定窗宽 2000  /  同墙窗间净距最小 1500"),
                          (6, "JQ 后数字为墙体总厚度 mm，窗下及窗上均为彩钢板"),
-                         (10.8, "窗下 1000  +  固定窗 1200  +  窗上 800  =  3000"),
+                         (10.8, "窗下 1000  +  固定窗 1200  +  窗上 600  =  2800"),
                          (15.6, "防火构造按整套检测报告复核，禁止在原墙上擅自开窗")]:
             sh.text(label, *pt(28, y), (2.8 if y<2 else 2.25)*sc, layer, align=TA.MIDDLE_LEFT)
 

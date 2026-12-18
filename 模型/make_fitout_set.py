@@ -9,7 +9,7 @@
   · 结构底图、本方案的墙门设备：make_cad_dxf.draw_floor（施工图模式 RT_CD=1），本脚本只删掉这张不要的图层、加这张自己的内容。
   · 地面 / 天花材料做法：匠芯 11-30 地面铺贴图、天花布置图上的标注（FLOOR_FIN / CEIL_ORIG），洁净区、防静电房标「待专项确认」。
   · 灯、天花机、冷媒管：模型/天车装修调整/ceiling_items.json（export_ceiling_items.py 从匠芯 11-28 天花图、11-24 空调图读出、按柱网对到楼内坐标）；
-    26栋1F 洁净区里的灯按 网页/campus-src/fit_adjust.json（行车调整后的位置）。逐个和现行墙、柱核对，压墙压柱的标出来。
+    26栋1F 注塑区内的灯按 网页/campus-src/fit_adjust.json（行车调整后的位置）。逐个和现行墙、柱核对，压墙压柱的标出来。
   · 用电：make_power_load.py 写表之前的明细行（车间设备清单 + 仓储 + 预留），按现行布局的注塑机逐台、楼上设备按名称对到图上位置。
 用法：python -X utf8 模型/make_fitout_set.py            # 七类 + 目录说明 + 合并 PDF
       RT_FS_OUT=<目录> 试跑；RT_FS_ONLY=floor,ceil 只跑其中几类（不出 PDF 的目录页也照出）。
@@ -27,7 +27,8 @@ from collections import OrderedDict, defaultdict
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-from height_table import GRID_MM
+from height_table import (GRID_MM, CLEAN_MM, CLEAN_BOARD, CLEAN_PANEL, CLEAN_TOP,
+                          CLEAN_SERVICE, panel_height, track_note, TRACK_HALF)
 
 KIND = os.environ.get("RT_FS_KIND", "")
 DATE = os.environ.get("RT_CAD_DATE") or __import__("datetime").date.today().isoformat()
@@ -58,10 +59,10 @@ SRC_FIT = "匠芯 11-30 施工图"
 # 匠芯 11-30 地面铺贴图上各层的做法（26栋 p11 / p33 / p56，28栋 p10 / p25 / p42）
 FLOOR_FIN = {"26栋1F": "环氧金刚砂自流平", "26栋2F": "环氧自流平 + 聚氨酯超耐磨面层", "26栋3F": "环氧自流平 + 聚氨酯超耐磨面层",
              "28栋1F": "环氧金刚砂自流平", "28栋2F": "环氧地坪漆", "28栋3F": "环氧地坪漆"}
-# 匠芯 11-30 天花布置图：不吊顶的地方 26栋 写「白色乳胶漆」、28栋 写「原顶喷漆」；吊顶 = 600×600 无尘板 CH 3000（26栋3F 按甲方要求同 28栋2F）
+# 匠芯 11-30 天花布置图：不吊顶的地方 26栋 写「白色乳胶漆」、28栋 写「原顶喷漆」；普通区吊顶 CH3000，十万级车间和更衣区按完成面净高单列
 CEIL_ORIG = {"26": "原顶刷白色乳胶漆", "28": "原顶喷漆"}
 CEIL_GRID = "600×600 无尘板吊顶"
-CEIL_GRID_H = {k: GRID_MM if k.startswith("28") or k == "26栋3F" else None for k in ORDER}
+CEIL_GRID_H = {k: panel_height(k) for k in ORDER}
 # 颜色只表示装修范围，各图层可独立关闭。楼梯与卫生间不计入车间环氧面积。
 CLEAN_LAYER = "装-洁净地坪底色"
 WC_LAYER = "装-卫生间装修"
@@ -127,7 +128,8 @@ def child():
         KEEP.add(M.SHOWER_FILL)
     if KIND in ("ceil", "light", "ac"):
         KEEP -= {M.ELEV_LAYER, "稔田-洁净送回风", "稔田-洁净区", "稔田-产线台"}
-    FS_LAYERS = [("装-高效", 146, "Continuous", 30), ("装-回风柱", 34, "Continuous", 30),
+    import injection_air as IA
+    FS_LAYERS = IA.LAYERS + [("装-高效", 146, "Continuous", 30), ("装-回风柱", 34, "Continuous", 30),
                  ("装-检修", 34, "DASHED", 13), ("装-排风", 1, "Continuous", 25),
                  ("装-天车", 164, "Continuous", 35), ("装-预留", 174, "DASHED", 18),
                  ("装-填充", 8, "Continuous", 13), ("装-填充2", 82, "Continuous", 13), ("装-填充3", 6, "Continuous", 13), ("装-原状", 8, "Continuous", 13),
@@ -210,7 +212,7 @@ def child():
         return out
 
     def split_clean(regs, cz):
-        """26栋1F：把洁净区单独算一块"""
+        """26栋1F：把注塑区单独算一块"""
         if cz.is_empty:
             return regs
         out = []
@@ -218,13 +220,11 @@ def child():
             q = p.difference(cz)
             if not q.is_empty and q.area >= 1.0:
                 out.append((nm, q))
-        out.append(("洁净区", cz))
+        out.append(("注塑防尘区", cz))
         return out
 
     def rname(nm):
         return nm or "车间及通道"
-
-    NOCEIL26 = bool((W.get("CEIL26") or {}).get("none"))   # 12-16 甲方「注塑车间不做吊顶了」：洁净区保留、不吊顶
 
     def clean_poly(key):
         if key != "26栋1F" or not W.get("CEIL26"):
@@ -255,9 +255,12 @@ def child():
             count = defaultdict(int)
             for kind, x, y, h, code in terms:
                 count[kind] += 1
-                if kind == "return":
-                    if key == "26栋1F":
-                        msp.add_circle(sh.P(x, y), 170, dxfattribs=dict(layer="装-回风柱"))
+                if kind=="return":
+                    continue
+                if kind=="exhaust" and code.startswith(("PF","JF")):
+                    lay = IA.JF if code.startswith("JF") else IA.PF
+                    sh.poly(sh.rect_pts([x-.125,y-h,x+.125,y+h]),lay)
+                    sh.text(code,*sh.P(x+.39,y),165,lay)
                     continue
                 if kind in ("wall", "exhaust"):
                     msp.add_circle(sh.P(x, y), 250, dxfattribs=dict(layer="装-排风" if kind=="exhaust" else "装-空调"))
@@ -272,17 +275,26 @@ def child():
                     for sign in (-1, 1):
                         sh.poly([sh.P(x-h,y+sign*h), sh.P(x+h,y-sign*h)], lay, closed=False)
                     if view == "ac":
-                        sh.text(code, *sh.P(x, y+.76), 170, "装-标注")
+                        sh.text(code+" H%d"%CL.ac_height(key,code), *sh.P(x+.66,y), 175, "装-标注")
                 else:
                     sh.poly([sh.P(x-h,y-h), sh.P(x+h,y+h)], lay, closed=False)
                 sh.poly(sh.rect_pts(q), lay)
             return_columns(sh, msp, key)
             rows.append((("x", "装-空调"), "天花机 %d 台（叉框）  壁挂机 %d 台（G）" % (count["ac"], count["wall"])))
-            rows.append((("circle", "装-排风"), "排风 %d（红圈 E）  新风 %d（绿斜框）" % (count["exhaust"], count["fresh"])))
+            if key == IA.FLOOR:
+                air = D["industrial"]
+                for b in air["banks"]:
+                    y = b["y"]
+                    sh.poly(sh.rect_pts([.20,y-1.5,.55,y+1.5]), IA.SF)
+                    sh.text(b["sf"]+" H2250~3100", *sh.P(.93,y), 185, IA.SF)
+                rows.append((("box",IA.SF,5,1.7),"SF 西侧降温补风4处。JF 集气立管4处，PF 排热口8处"))
+                rows.append((("line",IA.JF),"JF 干管底 H4560，PF 底 H4790。见暖施-15"))
+            else:
+                rows.append((("circle", "装-排风"), "排风 %d（红圈 E）  新风 %d（绿斜框）" % (count["exhaust"], count["fresh"])))
             if count["hepa"]:
                 rows.append((("box", "装-高效", 3, 3), "高效送风 %d 个  600×600" % count["hepa"]))
                 if key in FU.UPPER_CLEAN_ROOMS:
-                    rows.append((("box", "装-回风柱", 5, 1.6), "R 回风柱 %d 根  1200×400  前留600  百叶底150 顶1050" % count["return"]))
+                    rows.append((("box", "装-回风柱", 5, 1.6), "R 回风柱 %d 根通顶  1200×400  前留600  百叶底150 顶1050" % count["return"]))
                 else:
                     rows.append((("circle", "装-回风柱"), "包柱及低位回风 %d 处  百叶底100 顶600" % count["return"]))
             if view == "ceil":
@@ -293,7 +305,7 @@ def child():
                 rows.append((("box", "装-灯具", 5, 2), "橙框  灯具 %d 盏  逐回路见电施" % len(lamps)))
         if CL.route(key):
             CL.draw_rail(sh, key, "装-天车", "装-预留")
-            rows.append((("line", "装-天车"), "天车中心约2850  顶≤3000  箱底≥2200  两侧各留350"))
+            rows.append((("line", "装-天车"), track_note(key)+"，两侧各留%d"%round(TRACK_HALF*1000)))
             rows.append((("line", "装-预留"), ("含回程及弯道预留  " if key=="26栋3F" else "虚线为预留边界  ") + "跨轨管底≥3050  管距吊杆≥150"))
         if len(rows) > 10 and key.startswith("28"):
             # 28栋上方只容四行。合并原顶与局部装修说明，保留符号和全部标高。
@@ -501,7 +513,7 @@ def child():
         if key == "26栋1F":
             cz = clean_poly(key).intersection(design)
             if not cz.is_empty:
-                specials.append(("PT-01A", "洁净区地面（百万级）：匠芯图为%s，面层、墙地圆弧角待洁净专项确认" % FLOOR_FIN[key], cz, "SOLID", 1, 99, CLEAN_LAYER))
+                specials.append(("PT-01B", "注塑防尘区  %s，耐磨、易清洁" % FLOOR_FIN[key], cz, "SOLID", 1, 99, CLEAN_LAYER))
         if key in FU.UPPER_CLEAN_ROOMS:
             cz = upper_clean_poly(key, ctx).intersection(design)
             specials.append(("PT-01A", "十万级无尘车间及更衣区  %s（洁净型）" % FLOOR_FIN[key], cz, "SOLID", 1, 99, CLEAN_LAYER))
@@ -546,7 +558,7 @@ def child():
         notes += ["地面做法按%s地面铺贴图：两栋 1F 环氧金刚砂自流平，26栋 2F / 3F 环氧自流平 + 聚氨酯超耐磨面层，28栋 2F / 3F 环氧地坪漆（各层见图例）；颜色、厚度、踢脚由装修公司选样确认。" % SRC_FIT,
                   "分区、房间、地面划线按现行平面布置图（同套 建施-16～21）。门槛、地面高差按实测深化。卫生间排水坡度见图例。"]
         if key == "26栋1F":
-            notes.append("洁净区（约 %d ㎡）地面须不起尘、易清洁、耐叉车 / AMR 轮压，墙地交角做圆弧；做法由洁净专项定，定之前先按匠芯的%s报量。注塑机、行车立柱下的基础 / 加厚待设备厂家提资。" % (round(specials[0][2].area) if specials else 0, FLOOR_FIN[key]))
+            notes.append("注塑防尘区（约 %d ㎡）地面不起尘、易清洁，耐叉车及 AMR 轮压，按%s报量。注塑机、行车立柱下的基础 / 加厚待设备厂家提资。" % (round(specials[0][2].area) if specials else 0, FLOOR_FIN[key]))
         if key == "28栋1F":
             notes.append("仓储机器人（ACR / AMR / 叉车机器人）行走区对地面平整度、接缝有要求（一般 ≤ 3 mm / 2 m），以设备厂家的地面要求为准，施工前向厂家要书面要求。")
         return notes, rows, stat
@@ -558,7 +570,8 @@ def child():
         cz = clean_poly(key).intersection(inner)
         area = defaultdict(float)
         gh = CEIL_GRID_H.get(key)
-        gtxt = CEIL_GRID + (" CH %d" % gh if gh else "")
+        gtxt = ((CLEAN_BOARD + "  净高 %d" % CLEAN_MM) if key in FU.UPPER_CLEAN_ROOMS
+                else CEIL_GRID + (" CH %d" % gh if gh else ""))
         for nm, p in ctx["regions"]:
             pp = p.difference(cz) if not cz.is_empty else p
             if pp.is_empty or pp.area < 1.0:
@@ -579,33 +592,16 @@ def child():
             elif pp.area >= 25:
                 label_in(sh, pp, [nm, typ] if nm else [typ], hmax=340, hmin=130)
         rows = []
-        notes = ["各房间吊顶范围按%s天花图及现行隔墙核对。26栋3F、28栋2F 十万级组装车间及更衣区均用%s，吊顶底 %d。未吊顶处 26栋 原顶刷白色乳胶漆，28栋 原顶喷漆。" % (SRC_FIT, CEIL_GRID, GRID_MM),
-                 "梁底高度见左下角表（装修公司实测）；吊顶内的风管、喷淋、线槽未表示。"]
+        notes = ["各房间吊顶范围按%s天花图及现行隔墙核对。两层十万级车间及更衣区用%s。地面完成面至吊顶下表面净高 %d，板厚暂按 %d 向上，板顶 %d。未吊顶处 26栋 原顶刷白色乳胶漆，28栋 原顶喷漆。" % (SRC_FIT, CLEAN_BOARD, CLEAN_MM, CLEAN_PANEL, CLEAN_TOP),
+                 "梁底高度见左下角表（装修公司实测）；原喷淋保留，复核覆盖后封板。本次无二次喷淋。"]
         if not cz.is_empty:
-            C = W["CEIL26"]
             CZ = M.clean26(W)
-            z = (W.get("CRANE26") or {}).get("z", {})
-        if not cz.is_empty and CZ["none"]:
-            # 12-16 甲方「注塑车间不做吊顶了」（只取消吊顶，洁净区保留）：洁净区不填充（同其它不吊顶的区域），只留范围线和送风口
             outline(sh, cz, "装-分区线")
-            label_in(sh, cz, ["洁净区 不吊顶", "板底及梁刷白色乳胶漆", "层高 %d / 最低梁底 %d  约 %d ㎡" % (CZ["slab"], CZ["beam"], round(cz.area))], hmax=380)
-            area["洁净区不吊顶"] += cz.area
-            notes.append("洁净区（%s，约 %d ㎡）不吊顶（甲方 12-16 定）：洁净隔墙封到梁底 / 楼板底，顶部封严；板底和梁刷白色乳胶漆，面层不起尘、耐擦洗，缝隙密封。涂层和明装管线防尘做法由净化专业核样。行车主梁顶 %d，最低梁底 %d，中间 %d mm："
-                         "行车跨内的灯、风口、喷头、探测器和管线最低点不低于 %d。高效送风口 %d 个（带高效箱，明装在梁窝里）、低位回风为示意，以洁净空调设计为准。"
-                         % (C["cls"], round(cz.area), round(z.get("gir1", 0) * 1000), CZ["beam"], CZ["beam"] - round(z.get("gir1", 0) * 1000), CZ["low"], len(C.get("hepa", []))))
-            rows.append((("line", "装-分区线"), "洁净区不吊顶，刷白色乳胶漆。层高 %d / 最低梁底 %d  约 %d ㎡（不填充）" % (CZ["slab"], CZ["beam"], round(cz.area))))
-        elif not cz.is_empty:
-            hatch(sh, msp, cz.difference(final.buffer(0.02)), "装-填充2", "NET", 378, 82)
-            outline(sh, cz, "装-分区线")
-            label_in(sh, cz, ["洁净吊顶（彩钢板，示意）", "CH %d  约 %d ㎡" % (round(C["h"] * 1000), round(cz.area))], hmax=380)
-            area["洁净吊顶 CH %d" % round(C["h"] * 1000)] += cz.area
-            notes.append("洁净区吊顶底 %d（%s），吊顶上沿与最低梁底 %d 齐平；行车主梁顶 %d，到吊顶底只有 %d mm，灯和风口要嵌进吊顶、不得下垂。高效送风口 %d 个、低位回风为示意，以洁净空调设计为准。"
-                         % (round(C["h"] * 1000), C["cls"], round((W.get("CRANE26") or {}).get("beam", 4.3) * 1000), round(z.get("gir1", 0) * 1000),
-                            round((C["h"] - z.get("gir1", C["h"])) * 1000), len(C.get("hepa", []))))
-            rows.append((("hatch", "装-填充2", "NET", 300, 82), "洁净吊顶（彩钢板，示意）CH %d  约 %d ㎡" % (round(C["h"] * 1000), round(cz.area))))
-            rows.append((("box", "稔田-洁净送回风", 3.0, 3.0), "高效送风口（示意）"))
+            area["注塑区不吊顶"] += cz.area
+            notes = IA.notes(__import__("make_hvac_system").get_design()["industrial"])[:2]
+            rows.append((("line", "装-分区线"), "注塑区不吊顶，梁板刷白色乳胶漆  约 %d ㎡" % round(cz.area)))
         for typ, a in area.items():
-            if typ.startswith("洁净"):
+            if typ=="注塑区不吊顶":
                 continue
             if typ.startswith("600"):
                 rows.append((("hatch", "装-填充", "NET", 150, 8), "%s  约 %s ㎡" % (typ, format(round(a), ","))))
@@ -615,11 +611,14 @@ def child():
                 rows.append((("hatch", "装-图例", None, 0, 7), "%s  约 %s ㎡（不填充）" % (typ, format(round(a), ","))))
         add_core_finishes(sh, msp, key, fd, ctx, rows, ceiling=True)
         if key in ("26栋3F", "28栋2F"):
-            notes.append("无尘板拼缝、嵌入式洁净灯、风口、检修口及吊杆穿板处密封。天车轨道装在吊顶下，封板前安装吊杆。")
+            rows.append((None,"净区及更衣  地面完成面至吊顶下表面 %d  板顶暂按 %d" % (CLEAN_MM, CLEAN_TOP)))
+            rows.append((None,"不上人，灯具及高效口齐平下检修。专用输送带满载箱底≥2200"))
+            notes.append(CLEAN_SERVICE + "。管线、吊顶、空轨分别支承。穿板处密封。")
         elif key == "26栋2F":
             notes.append("不设吊顶，天车吊点按结构复核图定位。")
         coordinated(sh, msp, key, rows, "ceil")
-        notes.append("板缝为示意。先核吊点、灯具、风口及检修口，封板前完成吊杆和隐蔽验收。管线路由、立体交叉见管综。")
+        if key!=IA.FLOOR:
+            notes.append("板缝为示意。先核吊点、灯具、风口及检修口，封板前完成吊杆和隐蔽验收。管线路由、立体交叉见管综。")
         return notes, rows, {k: round(v) for k, v in area.items()}
 
     def check_items(items, final, colu, half, core):
@@ -654,11 +653,9 @@ def child():
             ltype = LAMP_NAME.get(l["typ"], l["typ"])
             if inclean:
                 if upper:
-                    ltype = "洁净灯（吊顶处嵌入齐平 %d，原图%s）" % (GRID_MM, ltype)
-                elif NOCEIL26:
-                    ltype = "洁净灯（贴梁底 / 楼板底吸顶，匠芯原为%s）" % ltype
+                    ltype = "洁净灯（吊顶处嵌入齐平 %d，原图%s）" % (CLEAN_MM, ltype)
                 else:
-                    ltype = "洁净灯（嵌入吊顶，匠芯原为%s）" % ltype
+                    ltype = "工业防尘明装灯（贴梁板固定，原%s）" % ltype
             cnt[ltype] += 1
             n_clean += inclean
             n_moved += inclean and bool(l.get("shifted"))
@@ -676,31 +673,25 @@ def child():
         rows = []
         for k, v in cnt.items():
             if key in ("26栋3F", "28栋2F", "28栋3F") and k == LAMP_NAME["板灯"]:
-                k += "（吊顶处嵌入齐平 %d）" % GRID_MM
-            pan = "600" in k and (upper or not k.startswith("洁净"))
-            rows.append((("box", "装-灯具2" if k.startswith("洁净") else "装-灯具", 3.0 if pan else 5.5, 3.0 if pan else 1.2), "%s  %d 盏" % (k, v)))
-        rows.append((None, "按墙柱、风口、天车及消防点位调整 %d 盏，图示为调整后位置" % sum("shifted" in l for l in lamps)))
+                k += "（吊顶处嵌入齐平 %d）" % (CEIL_GRID_H[key] or GRID_MM)
+            pan = "600" in k and (upper or not k.startswith(("洁净","工业防尘")))
+            rows.append((("box", "装-灯具2" if k.startswith(("洁净","工业防尘")) else "装-灯具", 3.0 if pan else 5.5, 3.0 if pan else 1.2), "%s  %d 盏" % (k, v)))
+        rows.append((None, "按墙柱、风口、天车及探测器调整 %d 盏，图示为调整后位置" % sum("shifted" in l for l in lamps)))
         coordinated(sh, msp, key, rows, "light")
         notes = ["灯位取自%s灯具布置图（按柱网对到本图坐标，误差约 ±50 mm），装施与电施共用协调后位置。灯型按匠芯图例：吊线平板灯 300×1200 72 W、平板灯 600×600 60 W、双管防爆灯 300×1200 3×16 W，色温 4000 K（防爆灯的位置本数据未区分）。" % SRC_FIT,
                  "开关、回路、照度计算、应急照明和疏散指示不在本图；应急照明点位见《消防报建底图》。房间内的字 = 房间名和盏数。"]
         if key == "26栋1F":
-            if NOCEIL26:
-                CZ = M.clean26(W)
-                notes.append("洁净区内 %d 盏：洁净区不吊顶（甲方 12-16 定），改洁净灯、贴梁底 / 楼板底吸顶安装，不用吊线；灯最低点不低于 %d（行车主梁顶 %d 以上，最低梁底 %d），"
-                             "位置已和高效送风口错开（其中 %d 盏本次移位）；匠芯原图画的是吊线灯，行车跨内不能照装。"
-                             % (n_clean, CZ["low"], round(((W.get("CRANE26") or {}).get("z") or {}).get("gir1", 0) * 1000), CZ["beam"], n_moved))
-            else:
-                notes.append("洁净区内 %d 盏：改洁净灯、嵌入吊顶（吊顶底 %d），位置已按行车和送风口错开（其中 %d 盏相对匠芯图挪过，见《行车对装修的调整清单》）；匠芯原图按不吊顶的吊线灯画，不能照装。"
-                             % (n_clean, round(W["CEIL26"]["h"] * 1000), n_moved))
+            CZ = M.clean26(W)
+            notes.append("注塑区内 %d 盏采用密闭防尘灯，贴梁板固定，灯底≥%d。行车跨内不设吊线灯，避开集气立管、排热风口及检修面。" % (n_clean,CZ["low"]))
         if upper:
             notes.append("十万级组装车间及配套更衣区共 %d 盏，采用密封嵌入式洁净灯。功率暂按原灯预留，选型后复算照度，避开风口、吊杆和低梁。" % n_clean)
         if key in ("26栋3F", "28栋2F", "26栋2F"):
-            notes.append("空轨中心线两侧各 350 范围内不布灯，灯位与轨道厂家核对。")
+            notes.append("空轨中心线两侧各 450 范围内不布灯，灯位与轨道厂家核对。")
         if key in ("26栋3F", "28栋2F", "28栋3F"):
-            notes.append("吊顶处灯具嵌入吊顶，灯面齐平 %d。无吊顶处建议灯底 3000，避开管线及检修口。" % GRID_MM)
+            notes.append("吊顶处灯面齐平 %d。卫生间如有吊顶按 3000。明装灯底建议 3000。" % (CEIL_GRID_H[key] or GRID_MM))
         if n_out:
             notes.append("匠芯图上另有 %d 盏在本层外墙线以外（楼梯间外 / 对位误差），未画。" % n_out)
-        return notes, rows, dict(灯=sum(cnt.values()), 压墙柱=nbad, 洁净区=n_clean)
+        return notes, rows, {"灯":sum(cnt.values()), "压墙柱":nbad, ("洁净区" if upper else "防尘区"):n_clean}
 
     def do_ac(sh, msp, key, fd, ctx):
         import make_hvac_system as HV
@@ -715,11 +706,13 @@ def child():
         for a, b in f["pipes"]:
             sh.poly([sh.P(*a), sh.P(*b)], "装-冷媒管", closed=False)
         if f["n_cancel"]:
-            rows.append((None, ("十万级车间" if key in FU.UPPER_CLEAN_ROOMS else "注塑洁净区") +
-                         "改用净化空调，取消旧图天花机%d台" % f["n_cancel"]))
+            desc = "十万级组装车间用净化空调" if key in FU.UPPER_CLEAN_ROOMS else "注塑改工业降温和补排风"
+            rows.append((None, "%s，取消原天花机%d台" % (desc,f["n_cancel"])))
         coordinated(sh, msp, key, rows, "ac")
         notes = ["空调按暖施现行位置。N 为保留天花机，G 为壁挂机，E 为排风。冷媒与凝水管分开保温，检修侧避天车及吊杆。详暖施-09～20。",
                  "吊顶内顺梁间排管。洁净区的送风口、灯具和检修口做密封收边，低位回风正面不得堆物。"]
+        if key==IA.FLOOR:
+            notes=notes[:1]+IA.notes(D["industrial"])[:2]
         return notes, rows, dict(天花机=f["n_plan"]-f["n_cancel"], 取消=f["n_cancel"])
 
     # 图上的设备名（生产 11-28 设备尺寸表的叫法）→ 车间设备清单（用电需求表）里的叫法；按机型和台数对的，待生产确认
@@ -884,7 +877,7 @@ def child():
         if key == "26栋1F":
             own.append("注塑机按现行布局 %d 台逐台写功率：取车间设备清单同品牌同吨位的数，清单里没有该品牌的按同吨位取%s。车间设备清单的机型台数还是旧的（含震雄 120T、百赞立式 80T，现行布局里没有），左上角注塑机、辅机两行已按现行布局重算；《用电负荷测算》《设备清单及用电》两份表（11 月版）没有重出。"
                        % (n_mach, "；%s 清单里没有同吨位，功率待定、未计入合计" % "、".join(tbd) if tbd else ""))
-            rows.append((None, "净化空调另见 26-1AK1。主机发热及冷量见暖施-04、15"))
+            rows.append((None, "工业降温及排风见 26-1AK1。主机及补排风见暖施-09、15"))
             own.append("辅机（模温机、干燥机、机械手）按每台注塑机 %g kW 预留计入合计，逐台点位随注塑机；空压机、冷却水在楼顶 / 室外，不在本层图上。" % PV["AUX"][0])
         if key == "28栋1F":
             own.append("本层用电设备是仓储机器人充电桩、输送线、工作站、RFID 门等（见左上角表），点位见平面布置图和仓储方案，图上没有逐台写功率。")
@@ -961,20 +954,22 @@ def child():
         M.CD_SET = "新建墙体图" if rows else ""              # 要图例的：图往下挪，上面留图例的位置（frame_cd 认这个册名）
         n1 = len(msp)
         fr, sc = M.frame(sh, key, fd, ((ext.extmin.x, ext.extmin.y), (ext.extmax.x, ext.extmax.y)))
+        ind = key=="26栋1F" and KIND in ("hvduct","hvac")
+        plot_name = ({"hvduct":"工业补风及集气排热平面图","hvac":"工业降温及辅助空调平面图"}[KIND] if ind else NAME)
         title = None
         for e in list(msp)[n1:]:
             if e.dxftype() != "TEXT":
                 continue
             s = e.dxf.text
-            s2 = s.replace("平面布置图", NAME).replace("建筑（装修）", DISC).replace("建施-01《施工图设计说明》", (EXT or {}).get("ref") or "%s-01《说明》" % PFX)
+            s2 = s.replace("平面布置图", plot_name).replace("建筑（装修）", DISC).replace("建施-01《施工图设计说明》", (EXT or {}).get("ref") or "%s-01《说明》" % PFX)
             if s2 != s:
                 if len(s2) > len(s) and "说明：" not in s2:
                     e.dxf.height = e.dxf.height * len(s) / len(s2)
                 e.dxf.text = s2
-                if NAME in s2 and "栋" in s2 and title is None:
+                if plot_name in s2 and "栋" in s2 and title is None:
                     title = s2
         if rows:
-            legend(sh, msp, fr, sc, rows, title=(EXT or {}).get("legend") or ("图例" if KIND != "power" else "负荷汇总"), top=ext.extmax.y)
+            legend(sh, msp, fr, sc, rows, title=("工业降温与通风" if ind else (EXT or {}).get("legend")) or ("图例" if KIND != "power" else "负荷汇总"), top=ext.extmax.y)
         recs.append(dict(kind=KIND, set=NAME, key=key, no=M.NO[key], title=title or "%s%s" % (key, NAME), box=list(fr), notes=notes, stat=stat))
     if KIND in ("floor", "ceil"):
         order = dict(msp.get_redraw_order())
@@ -1021,10 +1016,10 @@ GENERAL = [
     ("一、这套图是什么", [
         "建设单位：%s。工程名称：%s。本套是 建筑（装修）施工图（报建）建施-00～21 之外的补充图种：原始平面图、设备定位尺寸图、地面铺贴图、天花布置图、灯具布置图、空调布置图、设备用电负荷图，六层各一张。" % (OWNER, PROJECT),
         "底图、坐标、墙门、设备和 建施-16～21 平面布置图是同一时刻的模型（出图日期见图签）；尺寸单位 mm，标高 / 高度单位 mm（CH = 完成面到地面），图左为北。",
-        "地面、天花、灯具、空调的做法和点位沿用装修公司（匠芯）2026-11-30 施工图、11-24 空调图，套到现行布局上并逐个和现行墙、柱核对；装修公司那套图的平面还是旧布局（如 26栋1F 16 台注塑机、无洁净区），以本套的平面为准。"]),
+        "地面、天花、灯具、空调的做法和点位沿用装修公司（匠芯）2026-11-30 施工图、11-24 空调图，套到现行布局上并逐个和现行墙、柱核对；装修公司那套图的平面还是旧布局（如 26栋1F 机台及辅助区），以本套的平面为准。"]),
     ("二、还没有的图（要专业设计出）", [
         "开关连线图、照明走线图、插座布置图 / 走线图、配电系统图、给排水图、弱电（网络、监控）图：本套没有，由装修公司 / 电气、给排水专业设计出图；本套的设备用电负荷图和《设备清单及用电（按楼栋楼层）》是给他们的提资。",
-        "洁净车间专项（净化空调、压差、风淋、洁净灯具）、注塑工艺管线（供料、冷却水、压缩空气）、行车和空中输送轨道的厂家深化图、消防（喷淋、烟感、报警、排烟）：由相应专项 / 厂家 / 消防设计单位出图。",
+        "洁净车间专项（净化空调、压差、风淋、洁净灯具）、注塑工艺管线（供料、冷却水、压缩空气）、行车和空中输送轨道的厂家深化图、消防（既有喷淋复核、烟感、报警、排烟）：由相应专项 / 厂家 / 消防设计单位出图。",
         "本套图签的设计、校对、审核、审定和出图章留空，须经有资质的设计单位复核、签字、盖章后才能作为施工依据。"]),
     ("装修公司施工范围（两栋各层）", [
         "两端楼梯间及各层现有卫生间纳入装修公司报价及施工，含拆旧、基层修补、成品保护、设备接口及收口。货梯井、电房保留。色块为范围示意，现场复尺计量。",
@@ -1116,7 +1111,7 @@ def front_dxf(sets, path):
                 T(v, xs[j] + 1.5, y - rh / 2, hh, TA.MIDDLE_LEFT)
             y -= rh
     T("配套另册：《稔田厂区装修工程建筑施工图（报建）》建施-00～21（目录、说明、门窗表、拆除 / 新建墙体图、平面布置图）；《稔田厂区消防报建底图》XF-00～14。", x0 + 8, y0 + 6, 2.6)
-    T("没有的图种（开关 / 照明走线、插座、配电系统、给排水、弱电、洁净专项、工艺管线、消防喷淋报警）见 %s-01 说明第二节。" % PFX, x0 + 8, y0 + 1.5, 2.6)
+    T("没有的图种（开关 / 照明走线、插座、配电系统、给排水、弱电、洁净专项、工艺管线、原消防复核及报警）见 %s-01 说明第二节。" % PFX, x0 + 8, y0 + 1.5, 2.6)
     # 装施-01 说明（两栏，放不下缩字）
     paras = []
     for head, items in GENERAL:

@@ -75,7 +75,7 @@ LAYERS = [  # 名称, 颜色(ACI), 线型, 线宽(1/100 mm)
     ("稔田-设备文字", 94, "Continuous", 13), ("稔田-尺寸", 1, "Continuous", 13), ("稔田-说明", 7, "Continuous", 18),
     ("稔田-图框", 7, "Continuous", 50), ("稔田-图框细线", 7, "Continuous", 18),
     ("稔田-AMR路线", 40, "DASHED", 18),            # 11-21 AMR 环线、对接台、充电位
-    ("稔田-原墙洁净覆板", PANEL_EDGE, "Continuous", 35), ("稔田-洁净隔墙", PANEL_EDGE, "Continuous", 35), ("稔田-洁净区", 82, "DASHDOT", 25), ("稔田-洁净送回风", 8, "Continuous", 13),   # 12-02 26栋1F 百万级洁净
+    ("稔田-原墙洁净覆板", PANEL_EDGE, "Continuous", 35), ("稔田-洁净隔墙", PANEL_EDGE, "Continuous", 35), ("稔田-洁净区", 82, "DASHDOT", 25), ("稔田-洁净送回风", 8, "Continuous", 13),   # 12-02 26栋1F 围护边界
     ("稔田-行车", 210, "DASHED", 18), ("稔田-管廊", 32, "DASHED", 18),
     ("稔田-防火墙", 1, "Continuous", 50),             # 12-03 26栋1F 原料暂存间（丙类中间仓库）的防火墙
     ("稔田-井道隔墙", SHAFT_COLOR, "Continuous", 35), ("稔田-楼板开洞", 1, "Continuous", 25),
@@ -134,6 +134,10 @@ def _wms():
                 a, b = g["doorN"]
                 y = g["stair"][3]
                 r.update(doors=[[a, y, b, y]], note="西南楼梯北墙原洞，安装前复测净高及防火分隔")
+    # 兼容先前导出的布局，只保留分区、围护和风淋。首层工业空调由暖施按机台热量配置。
+    if wms.get("CEIL26"):
+        wms["CEIL26"].update(none=True, h=None, cls="工业降温", cls_en="Industrial cooling",
+                             hepa=[], grilles=[], colWraps=[])
     if not os.environ.get("RT_WMS_DATA"):
         import material_doors
         material_doors.upgrade_snapshot(wms)
@@ -141,9 +145,7 @@ def _wms():
 
 
 def clean26(W=None):
-    """26栋1F 洁净区（layout.ts CEIL26）→ dict：none 不吊顶、h 吊顶底 mm（不吊顶为 None）、top 洁净隔墙封到的高度 mm、low 洁净区顶上的灯和风口最低点 mm、
-    slab 楼板底 mm、beam 最低梁底 mm、gir 行车主梁顶 mm、txt 一句话。12-16 用户「注塑车间不做吊顶了」（问过：只取消吊顶，洁净隔墙 / 风淋 / 货淋 / 更衣照旧）→ CEIL26.none = true、h = null。
-    不吊顶时：隔墙封到梁底 / 楼板底；灯、高效送风口明装在梁下 / 梁窝里，行车跨内最低点不低于 low（行车主梁顶 + 0.15，取整到 0.05）。"""
+    """兼容旧键 CEIL26。此处只读取注塑区围护边界、梁板和行车净高，无洁净送回风。"""
     W = W or _wms()
     c = W.get("CEIL26") or {}
     slab, beam = HEIGHTS["26栋1F"][0], min(HEIGHTS["26栋1F"][1:])
@@ -351,7 +353,7 @@ def _rack_chain(W):
 
 
 def floor_26_1f():
-    """26栋1F 注塑车间。12-02 起按三维页现状：两排背靠背 + 预留机位、百万级洁净区（隔墙 / 货淋 / 风淋 / 更衣 / 吊顶）、
+    """26栋1F 注塑车间。12-02 起按三维页现状：两排背靠背 + 预留机位、工业机台区（隔墙 / 货淋 / 风淋 / 更衣）、
     三台行车、架空管廊和供料主管、AMR 环线（数据都来自 layout.ts → _wms_layout_data.py）。"""
     W = _wms()
     oy = W["B26"]["oy"]
@@ -522,16 +524,7 @@ def floor_26_1f():
         u = unary_union([sbox(*L(q)) for q in cl["rects"]])
         for g in getattr(u, "geoms", [u]):
             plines.append(("稔田-洁净区", list(g.exterior.coords)[:-1], True))
-        for q in cl.get("hepa", []):                                    # 高效送风口 600 × 600（位置、数量待暖通计算）
-            from ceiling_layout import injection_outlet
-            x, y = injection_outlet(*T(q))
-            plines.append(("稔田-洁净送回风", RP([x - 0.3, y - 0.3, x + 0.3, y + 0.3]), True))
-            plines.append(("稔田-洁净送回风", [(x - 0.3, y - 0.3), (x + 0.3, y + 0.3)], False))
-        for q in cl.get("grilles", []):                                 # 低位回风口（贴墙）
-            plines.append(("稔田-洁净送回风", RP(L(q)), True))
-        for q in cl.get("colWraps", []):                                # 柱子包回风夹道
-            plines.append(("稔田-洁净送回风", RP(L(q)), True))
-        texts.append(("百万级洁净区（ISO 9）约 %d ㎡" % round(cl.get("area") or u.area), 9.2, -4.6 - oy, 200, "稔田-洁净区"))
+        texts.append(("注塑区及配套办公室  机台工业降温", 9.2, -4.6 - oy, 200, "稔田-洁净区"))
         texts.append(("%s，点划线内" % ("不吊顶，隔墙封到梁底 / 楼板底" if cl.get("none") else "彩钢板吊顶底 %.2f m" % cl["h"]), 8.94, -4.6 - oy, 160, "稔田-洁净区"))
     win_done = False
     wins = list(fire_wins)                                              # 12-16 窗清单（门窗标高、门窗表用）：seg 局部坐标，sill / top m
@@ -561,7 +554,7 @@ def floor_26_1f():
                 wins.append(dict(seg=[xm, w0 - oy, xm, w1 - oy], kind="观察窗", fire="", sill=ws_, top=wt_, where=pt["name"]))
                 if not win_done:
                     # 12-17「观察窗要从离地800mm开始，然后窗户要1.8m的竖向高度」：窗台 / 窗顶取这樘窗的（现在都是 0.8 / 2.6）。此前写死「窗台 1.0 m / 窗顶 2.2 m」
-                    texts.append(("洁净隔墙（彩钢板到%s）· 观察窗 窗台 %.1f m / 窗顶 %.1f m" % ("梁底 / 楼板底" if cl.get("none") else "吊顶", ws_, wt_), xm + 0.42, (w0 + w1) / 2 - oy - 6.0, 150, "稔田-洁净区"))
+                    texts.append(("注塑区隔墙（彩钢板到%s）· 观察窗 窗台 %.1f m / 窗顶 %.1f m" % ("梁底 / 楼板底" if cl.get("none") else "吊顶", ws_, wt_), xm + 0.42, (w0 + w1) / 2 - oy - 6.0, 150, "稔田-洁净区"))
                     win_done = True
             else:
                 ym = (q[1] + q[3]) / 2
@@ -578,11 +571,11 @@ def floor_26_1f():
     pe = [L(p["rect"]) for p in W.get("PART26") or [] if "东" in p["name"] and p.get("h", 0) > 0 and p["rect"][3] - p["rect"][1] > 5]
     if pe:
         q = max(pe, key=lambda r: r[3] - r[1])
-        texts.append(("洁净隔墙（东）到%s · 外侧是非洁净区" % ("梁底 / 楼板底" if cl.get("none") else "吊顶"), q[2] + 0.45, (q[1] + q[3]) / 2 + 6.0, 130, "稔田-洁净区"))
+        texts.append(("彩钢板隔墙（东）到%s · 外侧为辅助区" % ("梁底 / 楼板底" if cl.get("none") else "吊顶"), q[2] + 0.45, (q[1] + q[3]) / 2 + 6.0, 130, "稔田-洁净区"))
     bd = W.get("BAND26")
     if bd:
         q = L(bd["rects"][0])
-        texts.append(("北头物流区（非洁净）· 洁净隔墙（北）到%s" % ("梁底 / 楼板底" if cl.get("none") else "吊顶"), 6.0, (q[1] + q[3]) / 2, 130, "稔田-洁净区"))
+        texts.append(("北头物流区 · 彩钢板隔墙（北）到%s" % ("梁底 / 楼板底" if cl.get("none") else "吊顶"), 6.0, (q[1] + q[3]) / 2, 130, "稔田-洁净区"))
     for cg in W.get("CARGO26") or []:
         q = L(cg["rect"])
         person = cg.get("kind") == "person"
@@ -768,10 +761,10 @@ def floor_26_1f():
              "每排两串尺寸：靠机台一串是机台连取件 / 装箱单元的占宽和人行净宽，外侧一串是机身宽、机身到机身；北头一串是横断面"]
     if cl.get("rects"):
         # 12-02 夜 洁净区缩回机台区（北头横隔墙、东侧隔墙），按消防和医疗器械洁净室检查要点补门、补辅助间
-        notes.append("百万级洁净区（点划线以内，约 %d ㎡，%s）= 机台区 + 东南角充电区；北隔墙（ly 41.7 一条直线，连廊输送线从墙上高位穿墙口进来，输送线货淋门、提升机都在墙里）和东隔墙（lx %.2f；隔墙里 AMR 车道 %.1f m + 人行道 %.1f m，隔墙外东侧通道 1.6 m）做到顶，"
-                     "北头物流区、东侧通道、模仓、保养、供料都在洁净区外。西南梯下小间内隔墙连门窗拟拆，不另砌墙设门。柜位、梯下净高和分更待核，转角风淋东进北出，机身贴墙，北门对原洞，不扩洞。楼梯间分隔、原门处置、旁通与独立疏散先由消防设计复核，未定前不拆改。地牛、模具车经西北货淋直通，进料方向见箭头。满载、手柄、操作位、两端互锁和转弯净空须经厂家复核；"
-                     "连廊输送线从对接台到连廊北头架高（底下净高 %.1f m，两头提升机）、在洁净隔墙上分段穿墙；西侧装卸口保留开门（12-03 不封）。北、东隔墙各设一樘平开门，通向室外的独立出口和路线仍待核定；风淋室、货淋室和东北卷帘门不计疏散。"
-                     "货梯门前非洁净通道深 4.2 m。送 / 回风口为暂定，待暖通计算"
+        notes.append("注塑防尘区（点划线以内，约 %d ㎡，%s）含机台区及配套办公室，按工业降温、局部集气、高位排热及补风设计；北隔墙（ly 41.7 一条直线，连廊输送线从墙上高位穿墙口进来，输送线货淋门、提升机都在墙里）和东隔墙（lx %.2f；隔墙里 AMR 车道 %.1f m + 人行道 %.1f m，隔墙外东侧通道 1.6 m）做到顶，"
+                     "北头物流区、东侧通道、模仓、保养、供料均位于围护区外。西南梯下小间内隔墙连门窗拟拆，不另砌墙设门。柜位、梯下净高和分更待核，转角风淋东进北出，机身贴墙，北门对原洞，不扩洞。楼梯间分隔、原门处置、旁通与独立疏散先由消防设计复核，未定前不拆改。地牛、模具车经西北货淋直通，进料方向见箭头。满载、手柄、操作位、两端互锁和转弯净空须经厂家复核；"
+                     "连廊输送线从对接台到连廊北头架高（底下净高 %.1f m，两头提升机）、在彩钢板隔墙上分段穿墙；西侧装卸口保留开门（12-03 不封）。北、东隔墙各设一樘平开门，通向室外的独立出口和路线仍待核定；风淋室、货淋室和东北卷帘门不计疏散。"
+                     "货梯前通道深 4.2 m，机台区 SF、JF、PF 直接见暖施-15。"
                      % (round(cl.get("area") or 0), "不吊顶（甲方 12-16 定），彩钢板岩棉芯隔墙封到梁底 / 楼板底" if cl.get("none") else "彩钢板岩棉芯吊顶底 %.2f m" % cl["h"], _zr["东侧人行道"][2], _ez[2] - _ez[0], _zr["东侧人行道"][2] - _zr["东侧人行道"][0], (((W.get("LINK_CONV") or {}).get("hi") or {}).get("clear", 2.2))))
     if cranes:
         crs, gts = [c for c in cranes if not c.get("gantry")], [c for c in cranes if c.get("gantry")]   # 12-02 夜 行车 3 改移动龙门架；12-04 改回行车 3（落地钢柱）
@@ -790,9 +783,9 @@ def floor_26_1f():
         notes.append("原料暂存间（原材料仓，东南角 ly %.2f–%.2f，约 %.0f ㎡）放原料托盘 %d 托和色母 / 嵌件架，按丙类中间仓库（GB 55037-2022 第 4.2.3 条、GB 50016 第 3.3.6 条）："
                      "防火墙 200 厚砌块、耐火极限 ≥ 3.00 h，地面做基础、砌到主梁底 / 二层楼板底（6.1.1）；北墙 %d 宽双扇甲级防火门通中央供料间，东外墙原窗南端改双扇外开进料门，余窗2280，结构待核；常开的防火门火灾时自动关闭（6.1.5）；"
                      "物流门不直接计作疏散门，另核无须穿过供料间的疏散路径。北边是中央供料间，北墙 %d 宽双扇甲级防火门，朝通道开。三门洞口均为2000×2100，核门把与邻窗间距。"
-                     "喷淋、报警按消防设计；做法以消防设计单位为准"
+                     "原喷淋保留复核，报警按消防设计"
                      % (fr["rect"][1] - oy, fr["rect"][3] - oy, fr["area"], len((W.get("RAW26") or {}).get("pallets", [])), round(fr["doorW"] * 1000), round((fr.get("feedDoorW") or 2.0) * 1000)))
-    notes.append("连廊为双层辊道输送线（宽 800），往南穿过北头横隔墙到洁净区里的对接台；AMR %d 台在洁净区内沿环线单向跑（箭头：东车道往南、侧向取放箱，待供应商确认；西车道往北），东南角充电位 %d 个"
+    notes.append("连廊为双层辊道输送线（宽 800），往南穿过北头横隔墙到注塑区对接台；AMR %d 台在注塑区内沿环线单向跑（箭头：东车道往南、侧向取放箱，待供应商确认；西车道往北），东南角充电位 %d 个"
                  % (W.get("AMR_COUNT", len(bays)), len(bays)))
     return dict(rooms=rooms, walls=[], doors=doors, objs=objs, segs=[], zlines=[], newdoors=newdoors, labels=[], cad=False,
                 shell=dict(W=b["w"], D=b["d"], t=0.2), circles=circles, notes=notes, n_notes=len(notes), plines=plines, texts=texts, dims=dims,

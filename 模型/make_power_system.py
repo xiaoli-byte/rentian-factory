@@ -9,7 +9,7 @@
   · 房间分区、设备台数和位置：现行模型（make_cad_dxf.floor_data，施工图模式），和 建施 / 装施 同一套底图、坐标。
   · 每台设备的功率、需要系数、功率因数：make_power_load.py 写表之前的明细行（= 《设备清单及用电（按楼栋楼层）》的数），
     清单写的楼层和现行布局不一致的按图上位置归层（同 make_fitout_set.power_rows）。
-  · 清单里没有、现行布局里有的（行车、26栋1F 洁净区净化空调、双色 280T 注塑机、风淋室 / 货淋室）：按 SUPP 里的假设值或预留回路，
+  · 清单里没有、现行布局里有的（行车、26栋1F 工业降温及排风、双色 280T 注塑机、风淋室 / 货淋室）：按 SUPP 里的假设值或预留回路，
     图上和说明里都标「待厂家 / 待专项」。
   · 配电箱怎么分、放哪：本脚本 BOXES（我定的，按现行房间分区；位置是示意，现场定位）。26栋1F 注塑机是每两台一只柱边分箱（12-15 用户确认），按现行机台位置生成。
   · 产线（12-15 用户）：一条线的线体 + 线边各种设备 + 工位合成一路，加 30% 余量（LINE_MARGIN），整线拉一路电；设备归哪条线由 power_lines.line_groups 按位置定。
@@ -76,8 +76,8 @@ STD_IN = [16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500
 # 铜芯交联聚乙烯绝缘电缆在空气中（桥架）敷设的载流量 A：GB/T 16895.6（IEC 60364-5-52）表 B.52.12，敷设方式 E、三芯负荷、环境 30 ℃
 IZ = OrderedDict([(2.5, 32), (4, 42), (6, 54), (10, 75), (16, 100), (25, 127), (35, 158), (50, 192), (70, 246), (95, 298), (120, 346),
                   (150, 399), (185, 456), (240, 538)])
-K_T, K_G = 0.91, 0.77          # 环境 40 ℃ 修正；桥架内多回路并列修正（约 4–6 回路）
-KCORR = round(K_T * K_G, 2)    # 0.70
+K_T, K_G = 0.91, 0.72          # 40 ℃。有孔托盘单层并排，最多按 9 根多芯电缆预留
+KCORR = math.floor(K_T*K_G*100)/100   # 0.6552 向下取整到 0.65，混合线径及实际温度另核
 K_IN = 1.25                    # 末端回路：开关额定电流 ≥ 1.25 × 回路计算电流
 K_BOX = 1.1                    # 配电箱进线：开关整定 ≥ 1.1 × 箱计算电流
 DU_MAX = 2.5                   # 干线电压降上限 %（给末端回路留余量，总共按 5% 控制）
@@ -88,12 +88,12 @@ RULES = [
     "干线（12-16 第三版，为了按楼层统计用电）：电房每层只出一路到本层的楼层总箱（一层总柜在电房北墙外，二、三层总箱在电房正上方的竖向引上点一带），本层的动力、照明插座、空调箱都从楼层总箱出线；"
     "26栋屋面公用（空压机、冷却水）单独一路。楼层总箱进线的多功能电表就是本层用电（计量配置见《水电计量系统图》）。楼层总箱或这一路干线检修、跳闸时整层停电，消防和应急照明另由消防电源供电。",
     "负荷：设备功率、需要系数 Kx、功率因数取《设备清单及用电（按楼栋楼层）》的数（Kx 取经验范围下限）；设备台数、所在房间取现行布局。配电箱 Pjs = Σ（装机 × Kx），Ijs = Sjs ÷ (√3 × 0.38)。"
-    "一只箱里设备台数少时，需要系数法偏不保守，须电气设计按设备铭牌复核。",
+    "26-1AK1 含联锁风机及冷源，按同时运行 Kx=1。电气设计须按设备铭牌和实测余量复核。",
     "开关：末端回路额定电流 ≥ %.2f × 回路电流；配电箱进线开关 ≥ %.1f × 箱计算电流，并且比最大一路出线至少大一档；上级出线开关和箱进线开关取同一档，上下级整定配合由电气设计定。"
     "插座、工位、潮湿场所回路加 30 mA 剩余电流保护。" % (K_IN, K_BOX),
     "电缆：普通干线和三相回路用 WDZ-YJY 0.6/1 kV（低烟无卤交联聚乙烯绝缘聚烯烃护套铜芯电缆）沿桥架敷设；普通单相末端用铜芯 WDZ-BYJ 450/750 V 穿 JDG 管。进场核导体电阻、护套标识与检测报告。消防回路另核耐火及供电时长。"
-    "截面按载流量选：GB/T 16895.6 表 B.52.12（铜芯、交联聚乙烯、敷设方式 E）× 综合修正 %.2f（环境 40 ℃ %.2f × 桥架多回路并列 %.2f）≥ 开关额定电流；"
-    "干线另按估算长度校核电压降 ≤ %.1f%%，超了放大一档。PE 线：相线截面 ≤ 16 平方毫米时和相线相同，16–35 时取 16，更大取相线的一半。" % (KCORR, K_T, K_G, DU_MAX),
+    "截面按载流量选：GB/T 16895.6 表 B.52.12（铜芯、交联聚乙烯、敷设方式 E）× 综合修正 %.2f（环境 40 ℃ %.2f × 有孔托盘单层不超过9根 %.2f）≥ 开关额定电流；"
+    "并联须同材质、同截面、等长同路、无中间分支且均流。干线另按估算长度校核电压降 ≤ %.1f%%，超了放大一档。PE 线：相线截面 ≤ 16 平方毫米时和相线相同，16–35 时取 16，更大取相线的一半。" % (KCORR, K_T, K_G, DU_MAX),
     "产线：一条流水线的线体、贴着这条线摆的设备和线上工位的用电合成一路，配电容量 = 合计 × %.1f（留 %d%% 余量），从所在车间的动力箱单独拉一路到线头的线边电源箱，开关按这个容量的电流选；"
     "线上各设备、工位插座的分路由线体厂家或施工单位在线边电源箱里分。哪些设备算哪条线、每条线多少工位见《产线用电负荷表》。" % (1 + LINE_MARGIN, round(LINE_MARGIN * 100)),
     "没有校核的：短路电流和开关分断能力、电动机起动、谐波、无功补偿、防雷接地、消防负荷（消防水泵、排烟风机、应急照明集中电源）和电梯；这些由电气设计补。",
@@ -138,7 +138,7 @@ def step_up(in_):
 
 
 def pick_cable(in_, start=None):
-    """(根数, 相线截面)：载流量 × 修正 ≥ 开关额定电流；单根放不下用 2–4 根并联。start = 从这个截面起（放大用）"""
+    """(根数, 相线截面)：载流量 × 修正 ≥ 开关额定电流；单根放不下预留 2–6 根等长并联。start = 从这个截面起（放大用）"""
     sizes = list(IZ)
     for s in sizes:
         if start and s < start:
@@ -147,11 +147,13 @@ def pick_cable(in_, start=None):
             if s == 2.5 and in_ > 16:                # 12-15「安全最重要」：2.5 的线最大只配 16 A 开关（算出来 20 A 也够，不用足）
                 continue
             return 1, s
-    for n in (2, 3, 4):
+    for n in range(2, 7):
         for s in (120, 150, 185, 240):
+            if start and s < start:
+                continue
             if n * IZ[s] * KCORR >= in_:
                 return n, s
-    return 4, 240
+    raise ValueError(f'{in_} A 超出本表并联能力，应重新选择配电路径或母线')
 
 
 def pe_size(s):
@@ -254,11 +256,11 @@ BOXES = [
     B("26-1AP1", "26栋1F", "MAIN", "东排注塑动力总柜", (16.8, 4.45)),
     B("26-1AP2", "26栋1F", "MAIN", "中排注塑动力总柜", (9.9, 4.45)),
     B("26-1AP3", "26栋1F", "AP", "原料 / 中央供料区动力箱", (26.5, 20.0), rooms=("中央供料区", "原材料仓")),
-    B("26-1AP4", "26栋1F", "AP", "行车电源箱", (8.98, 38.45)),          # 中间柱列北头那根柱子（行车 1、2 的轨道都在这列柱上；南边四根挂柱边分箱）
+    B("26-1AP4", "26栋1F", "AP", "行车电源箱", (8.98, 39.89)),          # 中间柱列北头那根柱子（行车 1、2 的轨道都在这列柱上；南边四根挂柱边分箱）
     B("26-1AP5", "26栋1F", "AP", "北区动力箱（AMR 充电、垂直输送机、货淋室、模具区）", (9.0, 45.4)),
     B("26-1AL1", "26栋1F", "AL", "照明及品质办公室、注塑办公室配电箱", (13.4, 4.45)),   # 12-17 南头还原成两间、原品质室并进原材料仓。此前「照明及办公、品质室配电箱」
     B("26-1AL2", "26栋1F", "AL", "北区照明插座箱", (11.0, 45.6), "26-1AP5", note="12-16 加：楼长 50 m，北半层的照明、插座就近接"),
-    B("26-1AK1", "26栋1F", "AK", "净化空调及通风配电箱", (25.6, 3.2), note="净化空调机组位置待净化专项定，箱随机组"),
+    B("26-1AK1", "26栋1F", "AK", "工业降温及排风配电柜", (25.6, 3.2), note="SF 工业补风、JF 机台集气、PF 高位排热分路联锁，柜内 Kx=1.00"),
     # ---- 26栋 2F
     B("26-2AP", "26栋2F", "MAIN", "二层总箱（本层计量）", (18.8, 0.75)),
     B("26-2AP1", "26栋2F", "AP", "裁切 / 绣花车间动力箱", (26.4, 12.0), "26-2AP", rooms=("裁切/绣花车间", "不合格品区（裁切）")),
@@ -439,7 +441,7 @@ def design():
             KW = machine_ratings(ROWS)
             machs = [o for o in fd["objs"] if o["cls"] == "mach"]
             n_mach, inst = len(machs), 0.0
-            # 柱边分箱：每排注塑机按南北顺序两台一组，挂在本排旁边那列柱子上离这两台最近的一根（柱子南面）
+            # 柱边分箱：每排注塑机按南北顺序两台一组，挂在本排旁边那列柱子上离这两台最近的一根（和回风上引管分居南北两面）
             cols = [c for c in W["COLS26"] if 1.0 < (c[0] + c[2]) / 2 < fd["shell"]["W"] - 1.0]          # 车间中间的柱列，不含外墙壁柱
             col_lines = sorted({round((c[0] + c[2]) / 2, 2) for c in cols})
             mach_box = {}
@@ -460,7 +462,7 @@ def design():
                     col = line_cols[ci]
                     bid = "%s%d" % (main, k // 2 + 1)
                     ids = [o["name"].split(" ", 1)[0] for o in grp]
-                    insert_box(B(bid, key, "AP", "%s柱边动力箱（%s）" % (rn, "、".join(ids)), (round(lx, 2), round(col[1] - 0.32, 2)), main), after=main)
+                    insert_box(B(bid, key, "AP", "%s柱边动力箱（%s）" % (rn, "、".join(ids)), (round(lx, 2), round(col[3]+.59 if col[1] > 30 else col[1]-.59, 2)), main), after=main)
                     for o in grp:
                         mach_box[o["name"]] = bid
             for o in machs:
@@ -492,8 +494,6 @@ def design():
                     add("26-1AP5", "搬运 AMR 充电桩", r["kw"], 1, r["g"], n=int(r["qty"]), note="型号待海柔确认")
                 elif r["g"] == "G11":
                     add("26-1AL1", "车间照明", pe_row(r), 1, r["g"], lump=True)
-                elif r["g"] == "G12":
-                    add("26-1AK1", "注塑车间通风降温（负压风机、环保空调）", pe_row(r), 3, r["g"], lump=True, note="清单原数，按面积估")
                 elif r["g"] == "G08":
                     add("26-1AL1", "品质办公室、注塑办公室设备及空调", r["kw"], 1, r["g"], n=int(r["qty"]), note="清单：办公室、检验室、空调 3 kW × 20")   # 12-17 此前「办公室（南）、品质室…」
             vl = next((r for r in ROWS if r["bld"] == b and r["name"] == "垂直输送机"), None)
@@ -502,14 +502,16 @@ def design():
             add("26-1AP5", "货淋室", None, 3, None, reserve=True, note="功率待厂家")
             add("26-1AP5", "模具保养维修区插座、模具清洗机", None, 3, None, n=2, reserve=True, note="功率待注塑部")
             add("26-1AL1", "人员风淋室", None, 3, None, reserve=True, note="功率待厂家")
-            ca = W["CEIL26"]["area"]
             import make_hvac_system as thermal
-            heat = thermal.get_design()["clean"][0]["thermal"]
+            import injection_air as IA
+            air = thermal.get_design()["industrial"]
+            heat = air["thermal"]
             assert inst == sum(heat["kw"].values())
-            kw = round(heat["reserve"] / PV["COP"][0], 1)
-            add("26-1AK1", "净化空调机组电控柜（洁净区 %d ㎡）" % ca, kw, 3, "G12", lump=True, assumed=True, note="热工比选预留，按选型输入复核")
-            assume.append("26栋1F 现行%d台注塑机装机%.1f kW。热工比选取较大预留 %d kW 冷量，COP %g，折电 %.1f kW。风机及泵按厂家输入另核，不按此选断路器。"
-                          % (n_mach, inst, heat["reserve"], PV["COP"][0], kw))
+            for code, desc, kw, note in IA.power(air):
+                add("26-1AK1", code+" "+desc, kw, 3, "G12", tag=code, assumed=True, note=note)
+            add("26-1AK1", "废气处理装置（风机另列）", None, 3, None, reserve=True, note="按树脂、产能、治理工艺及设备铭牌核定")
+            assume.append("26栋一层按 %d 个机位、主机 %.1f kW 校核。全新风工业降温预留冷量 %d kW，COP %g。SF、JF、PF 电机分列，取消原按面积重复计算的通风负荷。"
+                          % (n_mach, inst, heat["reserve"], PV["COP"][0]))
             # 屋面：空压机、冷却水 = 比例 × 现行布局注塑机装机
             ukw = round(PV["UTIL"][0] * inst, 1)
             add("26-RAP1", "空压机、冷干机、冷水机 / 冷却塔、水泵", ukw, 3, "G05", lump=True, note="分回路待设备选型")
@@ -751,7 +753,8 @@ def design():
     # ---- 箱位核对：不放在电房、老化房、楼梯间里，不压设备，不堵门；有冲突的挪到最近的柱边或外墙边
     BAD_ROOM = ("电房", "老化房", "楼梯", "货梯", "卫", "洗手间", "电池仓", "刷胶房", "更衣", "办公室（南）", "品质办公室", "注塑办公室", "品质室", "茶水间")   # 12-17 加南头两间
     # 26栋三层、28栋二层的总箱原来画在老化房里：不指定位置，由下面的规则沿南墙往西挪到老化房外（离竖向引上点近，干线不用穿老化房）
-    MOVE = {"28-1AP1": (10.8, 0.55),                                                                                   # 原来在地牛道上：挪到南墙边
+    MOVE = {"28-2AP3": (25.5, 24.5), "28-2AP4": (25.5, 11.45),  # 从东柱内侧落箱，横段绕开新风管
+            "28-1AP1": (10.8, 0.55),                                                                                   # 原来在地牛道上：挪到南墙边
             "26-1AK1": (26.55, 17.0), "28-1AK1": (26.15, 20.0)}                                                        # 原来画在电房里：挪到东墙边，靠净化机组 / 空调室外机
     moved = []
 
@@ -832,14 +835,12 @@ def design():
     # ---- 照明、插座逐回路（12-16 用户「补照明插座平面」）：照匠芯的灯位和插座点位，按就近的照明插座箱（南头 AL1、北头 AL2）分回路
     import elec_points as EP
     cz26 = M.clean26(W)
-    if cz26["none"] and EP.H_LAMP["洁净区"] != cz26["low"] / 1000.0:   # 12-16 甲方「注塑车间不做吊顶了」：洁净区保留、不吊顶 → 洁净灯贴梁底 / 楼板底，灯底按行车主梁顶以上的下限算
-        EP.H_LAMP["洁净区"] = cz26["low"] / 1000.0
-        EP.LUX_SRC[:] = [t.replace("26栋一层洁净区 4.25 m。", "26栋一层洁净区 %.2f m（不吊顶，洁净灯贴梁底 / 楼板底装，在行车主梁顶以上）。" % (cz26["low"] / 1000.0)) for t in EP.LUX_SRC]
+    EP.H_LAMP["注塑防尘区"] = cz26["low"] / 1000
     lights, socks = OrderedDict(), OrderedDict()
     for key in ORDER:
         als = sorted([(b_["id"], b_["pos"]) for b_ in boxes.values() if b_["key"] == key and b_["kind"] == "AL"], key=lambda t: t[1][1])
         al = als[0][0]
-        extra = [("洁净区", [(q[0], q[1] + 30.0, q[2], q[3] + 30.0) for q in W["CEIL26"]["rects"]])] if key == "26栋1F" else []
+        extra = [("注塑防尘区", [(q[0], q[1] + 30.0, q[2], q[3] + 30.0) for q in W["CEIL26"]["rects"]])] if key == "26栋1F" else []
         fd_ = floors[key]["fd"]
         # 照明
         LD = EP.light_design(key, fd_, als, extra, HD)
@@ -987,8 +988,10 @@ def design():
             g = GP[c["g"]]
             p = c["kw"] * c["n"]
             pe += p
-            pj += p * g["kx"]
-            qj += p * g["kx"] * math.tan(math.acos(g["cos"]))
+            # 工业降温、补排风联锁时允许同时满开，该柜按全容量校核。
+            kx = 1.0 if b["id"] == "26-1AK1" else g["kx"]
+            pj += p * kx
+            qj += p * kx * math.tan(math.acos(g["cos"]))
         return pe, pj, qj
 
     for bid, b in boxes.items():
@@ -1038,7 +1041,13 @@ def design():
         else:
             p0, vert = boxes[b["parent"]]["pos"], 0.0
         horiz = abs(b["pos"][0] - p0[0]) + abs(b["pos"][1] - p0[1])
-        b["len"] = round((horiz + vert) * 1.1 + 6.0)
+        pts = feeder_path(b, boxes)
+        if pts:
+            # 楼上电房至引上点段另按原有路径估算，升降段计入长度和压降。
+            start = abs(pts[0][0]-p0[0]) + abs(pts[0][1]-p0[1])
+            horiz = max(horiz, start + sum(math.dist(a, c) for a, c in zip(pts, pts[1:])))
+            vert += max(0, tray_bottom(b["key"], pts)-TRAY_UNDER[b["key"]]) * 2 / 1000
+        b["len"] = math.ceil((horiz + vert) * 1.1 + 6.0)
         n, s = pick_cable(in_)
         du = du_pct(b["ij"], b["len"], n, s, b["cos"])
         up = 0
@@ -1050,6 +1059,8 @@ def design():
                 s = sizes[sizes.index(s) + 1]
             du = du_pct(b["ij"], b["len"], n, s, b["cos"])
             up += 1
+        if n > 6 or n*IZ[s]*KCORR < in_ or du > DU_MAX or b["ij"] > in_:
+            raise ValueError(f'{bid} 干线超出预校核范围')
         b["nc"], b["s"], b["du"], b["upsized"] = n, s, du, up
     # 回路编号
     def feeder(c):
@@ -1251,15 +1262,76 @@ PLAN_KEEP = ["稔田-产线台", "稔田-设备", "稔田-货架", "稔田-行�
 ZONE_STYLE = [("ANSI31", 90, 3, 0), ("ANSI31", 90, 5, 90), ("ANSI31", 90, 30, 45), ("ANSI31", 90, 6, 135), ("ANSI37", 90, 4, 0), ("ANSI31", 140, 94, 0)]
 PLAN_NO0 = 6                   # 配电平面图的起始图号（前面：目录、说明、一览表、产线负荷表、两张干线图）
 RISE = {"26栋": (18.8, 0.75), "28栋": (18.4, 0.75)}          # 楼上竖向干线引上点（匠芯 11-30 图「原楼层有进线」一带；示意，待现场核实）
-TRUNK_X = {"26栋1F": 20.105, "26栋2F": 7.75, "26栋3F": 13.15, "28栋1F": 11.7, "28栋2F": 11.9, "28栋3F": 6.9}     # 干线沿哪条通道往北走（楼内 lx，示意）
+from service_levels import CABLE_OD, TRAY_SIZES, TRAY_SUPPORT, TRAY_UNDER, tray_bottom, tray_note
+TRUNK_X = {"26栋1F": 24.85, "26栋2F": 7.75, "26栋3F": 13.00, "28栋1F": 11.7, "28栋2F": 19.5, "28栋3F": 6.9}
 
 
-def trunk_path(b, p0, tx):
-    """配电与管综共用。横向支线错开喷淋接立管段、冷媒和配水管，再就近落箱。"""
+def feeder_path(b, boxes):
+    """电施、干线长度和管综统一取箱位到上级电源的折线，竖井内连接另计。"""
+    key, bid = b["key"], b["id"]
     x, y = b["pos"]
-    offset = {"26-1AP5": -1.05, "26-2AP4": 1.35, "26-2AP1": 0.65, "26-2AP3": -0.85, "26-2AL2": 0.75}
-    via = y + offset.get(b["id"], 0)
-    return [p0, (tx, p0[1]), (tx, via), (x, via)] + ([(x, y)] if via != y else [])
+    top = b["parent"] == "电房"
+    if key not in TRUNK_X:
+        return []
+    first = key.endswith("1F")
+    p0 = (SRC_POS if first else RISE)[key[:3]] if top else boxes[b["parent"]]["pos"]
+    a, c = p0
+    if top and not first:
+        if math.hypot(x-a, y-c) < 2.6:
+            return []
+        steps = [(a, y)]
+    elif bid in ("28-2AP3", "28-2AP4"):
+        steps = [(19.5, c), (19.5, 11.90), (25.5, 11.90), (25.5, y)]
+    elif bid in ("26-1AP4", "26-1AP5"):
+        steps = [(10.15, c), (10.15, y)]
+    elif bid in ("26-1AP11", "26-1AP12", "26-1AP13", "26-1AP14"):
+        steps = [(a, 4.6), (16.65, 4.6), (16.65, y)]
+    elif bid in ("26-1AP21", "26-1AP22", "26-1AP23", "26-1AP24"):
+        steps = [(a, 4.6), (10.15, 4.6), (10.15, y)]
+    elif (abs(y-c) < 2.5 or (abs(x-a) < .60 and bid != "28-2AP2") or
+          (first and not top and boxes[b["parent"]]["parent"] != "电房")):
+        steps = [(x, c)]
+    else:
+        tx = TRUNK_X[key]
+        offset = {"26-2AP4": 1.35, "26-2AP1": .65,
+                  "26-2AP2": .80, "26-2AP3": -.85, "26-2AL2": .75,
+                  "26-3AP1": -1.2, "28-2AP1": -.9}
+        via = round(y + offset.get(bid, 0), 3)
+        steps = [(tx, c), (tx, via), (x, via)]
+    path = [p0]
+    for p in steps + [(x, y)]:
+        if math.dist(path[-1], p) > 1.e-6:
+            path.append(p)
+    return path if len(path) > 1 else []
+
+
+def tray_sections(key, boxes):
+    """按线网交点拆分共架段。以各段实际承载的干线截面积选槽宽、槽高。"""
+    from shapely.geometry import LineString
+    from shapely.ops import unary_union
+    routes = ((b, feeder_path(b, boxes)) for b in boxes.values() if b["key"] == key)
+    lines = [(b, LineString(p)) for b, p in routes if len(p) > 1]
+    if not lines:
+        return
+    net = unary_union([ln for b, ln in lines])
+    for part in getattr(net, "geoms", [net]):
+        for a, b in zip(part.coords, list(part.coords)[1:]):
+            line = LineString([a, b])
+            if line.length < .001:
+                continue
+            mid = line.interpolate(.5, normalized=True)
+            used = [box for box, ln in lines if ln.distance(mid) < 1e-6]
+            area = sum(c["nc"] * math.pi * (CABLE_OD[c["s"]]/2)**2 for c in used)
+            # 面积占用和单层平铺宽度同时满足，边缘各留 20 mm。禁止拿成组系数校核多层堆叠。
+            flat = sum(c["nc"]*CABLE_OD[c["s"]] for c in used)
+            if sum(c["nc"] for c in used) > 9:
+                raise ValueError(f"{key} {a}至{b} 需分架并复核成组系数")
+            size = next((t for t in TRAY_SIZES if t[0] >= flat+40 and .4*t[0]*t[1] >= area and
+                         t[1] > max(CABLE_OD[c["s"]] for c in used)), None)
+            if not size:
+                raise ValueError(f"{key} {a}至{b} 需分架敷设")
+            yield a, b, size, used, area, tray_bottom(key, [a, b])
+
 
 
 def plan_draw(sh, msp, key, fd, ctx):
@@ -1302,53 +1374,21 @@ def plan_draw(sh, msp, key, fd, ctx):
 
     # 干线走向（示意）：先沿走廊 / 主通道 / 柱列的主干桥架走，再分支到各箱
     src = SRC_POS[bld]
-    tx = TRUNK_X[key]
-    routes = []
-    for b in mine:
-        bx, by = b["pos"]
-        if fl == "1F" and b["parent"] == "电房":
-            p0 = src
-        elif b["parent"] != "电房":
-            p0 = D["boxes"][b["parent"]]["pos"]
-        else:                                                    # 楼上由 1F 电房直供的箱：从竖向引上点接过来（12-16）
-            p0 = RISE[bld]
-            if math.hypot(bx - p0[0], by - p0[1]) < 2.6:
-                continue                                         # 就在引上点旁边的：只画引上标记
-            pts = [p0, (p0[0], by), (bx, by)]
-            routes.append(pts)
-            msp.add_lwpolyline([P(q) for q in pts], dxfattribs=dict(layer="电-干线"))
-            continue
-        if abs(by - p0[1]) < 2.5 or abs(bx - p0[0]) < 0.6 or (fl == "1F" and b["parent"] != "电房" and D["boxes"][b["parent"]]["parent"] != "电房"):
-            pts = [p0, (bx, p0[1]), (bx, by)]                    # 就近的箱、沿柱列的柱边分箱：直接走（一层总柜下面的各箱照原来沿主干走）
-        else:
-            pts = trunk_path(b, p0, tx)
-        routes.append(pts)
-        msp.add_lwpolyline([P(q) for q in pts], dxfattribs=dict(layer="电-干线"))
-    runs = defaultdict(list)                                     # 同一条直线上的各段 → 合起来超过 6 m 的画成双线（主干桥架）
-    for pts in routes:
-        for a, c in zip(pts, pts[1:]):
-            if abs(a[0] - c[0]) < 1e-6 and abs(a[1] - c[1]) > 0.01:
-                runs[("x", round(a[0], 2))].append(tuple(sorted((a[1], c[1]))))
-            elif abs(a[1] - c[1]) < 1e-6 and abs(a[0] - c[0]) > 0.01:
-                runs[("y", round(a[1], 2))].append(tuple(sorted((a[0], c[0]))))
-    best = None
-    for (ax, cc), segs in runs.items():
-        a0, a1 = min(q[0] for q in segs), max(q[1] for q in segs)
-        if a1 - a0 < 6.0:
-            continue
-        for d in (-0.17, 0.17):
-            pp = [(cc + d, a0), (cc + d, a1)] if ax == "x" else [(a0, cc + d), (a1, cc + d)]
-            msp.add_lwpolyline([P(q) for q in pp], dxfattribs=dict(layer="电-桥架"))
-        if best is None or a1 - a0 > best[0]:
-            best = (a1 - a0, ax, cc, a0, a1)
-    if best:
-        _len, ax, cc, a0, a1 = best
-        if ax == "x":
-            cx, cy = P((cc, (a0 + a1) / 2))
-            sh.text("主干桥架（示意）", cx, cy - 560, 320, "电-标注", align=TA.MIDDLE_CENTER)
-        else:
-            cx, cy = P(((a0 + a1) / 2, cc))
-            sh.text("主干桥架（示意）", cx - 520, cy, 320, "电-标注", rot=90, align=TA.MIDDLE_CENTER)
+    placed = []
+    for a, c, (width, height), _, _, bot in tray_sections(key, D["boxes"]):
+        # 真实分支端点、宽度和中心线。不要把同轴但中间断开的两段连成假桥架。
+        msp.add_lwpolyline([P(a), P(c)], dxfattribs=dict(layer="电-干线"))
+        dx, dy = c[0]-a[0], c[1]-a[1]
+        length = math.dist(a, c)
+        nx, ny = -dy/length, dx/length
+        for r in (-width/2000, width/2000):
+            msp.add_lwpolyline([P((x+nx*r, y+ny*r)) for x,y in (a,c)], dxfattribs=dict(layer="电-桥架"))
+        mid = ((a[0]+c[0])/2, (a[1]+c[1])/2)
+        if length >= 5.5 and all(math.dist(mid, q) >= 7.5 for q in placed):
+            placed.append(mid)
+            ew = abs(dx) > abs(dy)
+            pos = P((mid[0], mid[1]+.4) if ew else (mid[0]+.4, mid[1]))
+            sh.text("桥架 %d×%d 底H%d" % (width, height, bot), *pos, 230, "电-标注", rot=90 if ew else 0)
     # 电房引出点
     if fl == "1F":
         c = P(src)
@@ -1427,7 +1467,7 @@ def plan_draw(sh, msp, key, fd, ctx):
     if key == "26栋3F":
         r = D["boxes"]["26-RAP1"]
         rows.append((("box", "电-配电箱"), "屋面 %s %s：Pe %.0f kW，%dA，%s" % (r["id"], short_name(r["name"]), r["pe"], r["in_"], cable_txt(r["nc"], r["s"]).replace("WDZ-YJY-", ""))))
-    rows.append((("line", "电-桥架"), "双线 = 主干桥架，虚线 = 到各箱的支线（示意）；带圆圈的箱由 1F 电房引上"))
+    rows.append((("line", "电-桥架"), tray_note(key)+"，双线为桥架外边，圆圈箱由 1F 电房引上"))
     if rise_drawn:
         rows.append((("circle", "电-配电箱"), "竖向干线引上点（位置待现场核实）"))
     rows.append((None, "每行：箱号 用途：装机，计算电流，进线开关，进线电缆（WDZ-YJY）"))
@@ -1834,7 +1874,7 @@ def build_sheets(D, plan_recs, path, more=()):
     paras = [("h", "一、范围和依据"),
              ("p", "本套是 %s %s 的低压配电系统图：两栋的配电干线系统图、六层的配电平面图（配电箱位置和供电范围）、各层配电箱系统图，共 %d 张。"
               "范围从本栋 1F 现有电房的低压出线开始，到各配电箱的出线回路为止；变压器、高压和电房内低压柜本身不在本套里。" % (OWNER, PROJECT, len(sheets))),
-             ("p", "布局：按现行模型（和 建施、装施 同一套底图），26栋1F 注塑机 %d 台、行车 3 台、洁净区约 %d ㎡；楼上各层的房间、流水线和设备按现行平面布置图，只画现行布局里有的设备。"
+             ("p", "布局：按现行模型（和 建施、装施 同一套底图），26栋1F 注塑机 %d 台、行车 3 台、围护区约 %d ㎡；楼上各层的房间、流水线和设备按现行平面布置图，只画现行布局里有的设备。"
               "26栋1F 注塑机两排各设一只动力总柜，下面每两台机一只柱边分箱。匠芯 11-30 施工图的配电箱图是按旧布局（26栋1F 21 台注塑机）画的，箱号、回路不沿用。" % (D["floors"]["26栋1F"]["n_mach"], D["W"]["CEIL26"]["area"])),
              ("p", "负荷：每台设备的功率取《设备清单及用电（按楼栋楼层）》（车间设备清单原数 + 仓储方案 + 按面积估的照明、空调预留），需要系数取经验范围下限。"
               "合计：26栋 装机 %.0f kW、计算有功 %.0f kW，乘同时系数 %.1f、补偿到 cosφ %.2f 后约 %.0f kVA（%.0f A）；28栋 装机 %.0f kW、计算有功 %.0f kW，约 %.0f kVA（%.0f A）。"
@@ -1876,7 +1916,7 @@ def build_sheets(D, plan_recs, path, more=()):
             tot["26栋"]["n_out"], tot["28栋"]["n_out"], boxes[FLOOR_MAIN["26栋1F"]]["in_"]) + "（见《用电负荷测算》）；本套按现行布局里画了的设备算，两栋合计约 %.0f kVA（不含消防负荷和远期预留），两个数口径不同，变压器容量以电气设计核定为准。" % (tot["26栋"]["s2"] + tot["28栋"]["s2"]),
         "2. 按设备铭牌复核各箱负荷、开关整定和上下级配合，校核短路电流、分断能力和电压降；确定无功补偿。",
         "3. 补消防配电（消防水泵、排烟风机、应急照明集中电源、防火卷帘）、电梯 / 货梯、防雷接地和等电位。",
-        "4. 洁净区（26栋1F、26栋3F、28栋2F）净化空调、FFU、风淋室的配电按净化专项；洁净区内的配电箱用密闭型，穿洁净板处密封。",
+        "4. 26栋一层工业降温、补风及排风由26-1AK1供电。26栋三层和28栋二层的净化空调配电按净化专项，穿墙密封。",
         "5. 照明的照度计算和补灯（照明平面图上列了灯偏少的房间）、插座点位的现场确认；桥架的最终规格、标高和路由（本套只给主干桥架的初选规格和标高范围，要和暖通风管、行车、仓储货架、空中输送轨道做管线综合）。")]
     a = sheet(*sheets[1][:2])
     ncol = 3
@@ -2221,25 +2261,22 @@ def build_sheets(D, plan_recs, path, more=()):
     # ---- 桥架、线管、电表、接地和验收要求
     x0, y0, x1, y1 = sheet(*sheets[ext_no0 + n_ins][:2])
     T("桥架、线管、电表、接地和验收要求", (x0 + x1) / 2, y1 - 3, 4.6, TA.MIDDLE_CENTER)
-    OD = {2.5: 12.5, 4: 14, 6: 15.5, 10: 18.5, 16: 21.5, 25: 26, 35: 28.5, 50: 32, 70: 37, 95: 42, 120: 46, 150: 51, 185: 56, 240: 63}      # 五芯（或 4+1）交联电缆参考外径 mm（常见厂家样本的量级，订货前按实物核）
-    TRAY = [(100, 50), (150, 75), (200, 100), (300, 100), (400, 100), (400, 150), (600, 150), (800, 150), (800, 200)]
     rows = []
     for key in ORDER:
-        bs = [b for b in boxes.values() if b["key"] == key and (b["parent"] == "电房" or boxes[b["parent"]]["key"] == key)]
-        up = [b for b in boxes.values() if b["bld"] == key[:3] and b["parent"] == "电房" and b["key"] != key] if key[3:] == "1F" else []
-        area = sum(b["nc"] * math.pi * (OD[b["s"]] / 2.0) ** 2 for b in bs)
-        need = area / 0.4
-        tray = next((t_ for t_ in TRAY if t_[0] * t_[1] >= need), TRAY[-1])
+        sections = list(tray_sections(key, boxes))
+        a, b, tray, used, area, bot = max(sections, key=lambda r: r[4])
+        tops = sorted(set((z, z + TRAY_SUPPORT + sz[1]) for _,_,sz,_,_,z in sections))
+        levels = sorted(set(z for z,_ in tops))
         hgt = M.HEIGHTS[key]
-        low = min(hgt[1], hgt[2])
-        rows.append([key, "%d 路" % len(bs), "%.0f" % area, "%d × %d" % tray, "%d / %d" % (hgt[1], hgt[2]), "不低于 %d" % (low - 100 - tray[1] - 300), "不高于 %d" % (low - 100 - tray[1]),
-                     ("本层电房另有 %d 路引上楼的干线，在电房内直接上竖向通道，不进本层桥架" % len(up)) if up else "各箱支线从主干桥架分出，穿管沿柱 / 墙下到箱顶"])
-    yb = tbl(x0, x1, y1 - 9, ["楼层", "主干桥架内的干线", "电缆截面合计 mm2", "主干桥架 宽×高", "主梁底 / 副梁底", "桥架底标高（下限）", "桥架底标高（上限）", "说明"],
+        rows.append([key, "%d 路" % len(used), "%.0f" % area, "%d × %d" % tray,
+                     "%d / %d" % hgt[1:], " / ".join(map(str, levels)),
+                     " / ".join(str(max(t for z,t in tops if z==lo)) for lo in levels),
+                     tray_note(key) + "，竖向通道另计，箱前保留操作面"])
+    yb = tbl(x0, x1, y1 - 9, ["楼层", "最密段干线", "电缆外径面积 mm²", "该段桥架 宽×高", "主梁底 / 副梁底", "横担底 H", "各标高最高架顶 H", "分区及敷设"],
              [16, 26, 28, 28, 30, 34, 34, 150], rows, rh=6.2, left=(7,))
     yb = para(x0, x1, yb - 5, [
-        "桥架截面：GB 50054-2011 第 7.6.14 条，电缆总截面积与托盘、梯架横断面面积之比，电力电缆不应大于 40%，控制电缆不应大于 50%；上表按干线电缆截面合计 ÷ 40% 选。用热镀锌槽式桥架带盖。"
-        "底标高在梁下、扣掉桥架高度和 100 mm 安装空间以后取，上表的上、下限只是按梁底算的范围：26栋一层还要让开行车（主梁顶 4180）、供料管廊（2250～2750）" + ("（洁净区不吊顶，行车运行范围上方的桥架底不低于 %d），" % D["cz26"]["low"] if D["cz26"]["none"] else "和洁净吊顶（4250），") +
-        "28栋一层要高于货架顶（约 3600），具体标高在管线综合时定。",
+        "按各段共架电缆外径面积合计及 40% 占用率初选。热镀锌槽式桥架带盖，订货前按实际内空、载流量及弯曲半径核算。"
+        "H 自完成面至横担底，横担按 40，桥架上方预留 300。吊顶内沿梁间布置，避开轨道吊杆。行车跨内、货架上方不得降低。",
         "桥架支吊架：GB 50303-2015 第 11.2.3 条，设计无要求时水平安装的支架间距宜为 1.5～3.0 m，垂直安装不应大于 2 m；用金属吊架时圆钢直径不得小于 8 mm 并设防晃支架，分支处或端部 0.3～0.5 m 处设固定支架。"
         "本工程水平段按不大于 2 m 设。第 11.2.1 条：钢制桥架直线段超过 30 m 设伸缩节，跨变形缝处设补偿装置。穿防火墙、楼板处用防火堵料封堵。强电桥架和弱电线槽分开敷设，间距按弱电设计的要求。",
         "桥架接地：GB 50303-2015 第 11.1.1 条（现行强制依据是 GB 55024-2022 第 8.7.1 条），全长不大于 30 m 时不应少于 2 处与保护导体可靠连接，大于 30 m 时每隔 20～30 m 增加一个连接点，起始端和终点端均应可靠接地；"
@@ -2249,7 +2286,7 @@ def build_sheets(D, plan_recs, path, more=()):
         "线管固定和连接：GB 50303-2015 第 12.2.6 条，明配导管在距终端、弯头中点或箱柜边缘 150～500 mm 内设固定管卡，中间直线段管卡最大间距（表 12.2.6）——壁厚不大于 2 mm 的钢导管 DN15～20 为 1.0 m、DN25～32 为 1.5 m、DN40～50 为 2.0 m；"
         "壁厚大于 2 mm 的钢导管依次为 1.5、2.0、2.5 m，DN65 以上 3.5 m。第 12.2.8 条：接设备的柔性导管长度，动力工程不宜大于 0.8 m，照明工程不宜大于 1.2 m，柔性导管不应做保护导体的接续导体。"
         "第 12.1.1、12.1.2 条：金属导管应与保护导体可靠连接；镀锌钢导管不得熔焊，连接处两端用专用接地卡固定保护联结导体（铜芯软导线，截面积不应小于 4 平方毫米）；钢导管不得对口熔焊。",
-        "敷设位置：插座回路的线管沿墙暗敷或明敷到插座；车间设备的线管从桥架沿柱下到 0.3 m 以上再接设备，不在地面明敷；洁净区内的线管走吊顶上或墙板内" + ("（26栋一层洁净区不吊顶，线管贴梁、板明敷，接口密封）" if D["cz26"]["none"] else "") + "，穿墙板处密封。",
+        "敷设位置：插座回路的线管沿墙暗敷或明敷到插座；车间设备的线管从桥架沿柱下到 0.3 m 以上再接设备，不在地面明敷；洁净区内的线管走吊顶上或墙板内" + ("。26栋一层注塑区不吊顶，线管贴梁、板明敷，接口密封" if D["cz26"]["none"] else "") + "，穿墙板处密封。",
         "照明回路：GB/T 50034-2024 第 7.2.2 条（GB 50034-2013 已废止），正常照明单相分支回路的电流不宜大于 16 A，所接光源数或 LED 灯具数不宜超过 25 个，插座不宜和照明灯接在同一分支回路；第 7.2.7 条：室内照明分支线截面不应小于 1.5 平方毫米。"
         "本套照明回路每路不超过 1.5 kW（72 W 的灯约 20 盏），分支线 2.5 平方毫米，照明、插座分开回路。",
         "配电箱安装：GB 50303-2015 第 5.2.5 条，箱柜应安装牢固，不应设置在水管的正下方，垂直度允许偏差不应大于 1.5‰；第 5.1.12 条：箱内宜分别设 N、PE 汇流排，同一端子不应连接不同回路的 N 或 PE；"

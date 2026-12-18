@@ -20,12 +20,22 @@ class HeightTableTest(unittest.TestCase):
         self.assertIn("白色乳胶漆", ceiling["26栋1F"])
         self.assertIsNone(fit.CEIL_GRID_H["26栋1F"])
         for k in ("26栋3F", "28栋2F"):
-            self.assertEqual(fit.CEIL_GRID_H[k], 3000)
-            self.assertEqual(hv.CEIL_H[k], 3000)
-            self.assertEqual(mep.CEIL_H, 3000)
-            self.assertIn("无尘板吊顶，底 3000", ceiling[k])
-            self.assertIn("嵌入，灯面齐平 3000", self.rows["灯具安装高度"][k])
+            self.assertEqual(fit.CEIL_GRID_H[k], 2800)
+            self.assertEqual(hv.CEIL_H[k], 2800)
+            self.assertEqual(mep.CEIL_H, 2800)
+            self.assertIn("不上人密封无尘板吊顶，底 2800", ceiling[k])
+            self.assertIn("不上人", hv.CEIL_TXT[k])
+            self.assertEqual(ht.CLEAN_TOP, ht.CLEAN_MM + ht.CLEAN_PANEL)
+            self.assertEqual(ht.track_z(k), (2680,2750))
+            self.assertEqual(ht.STATIC_TOTE-20, ht.TRACK_FLOOR)
+            self.assertLess(ht.CLEAN_VEHICLE, ht.CLEAN_MM)
+            self.assertIn("顶 2850", ceiling[k])
+            self.assertIn("嵌入，灯面齐平 2800", self.rows["灯具安装高度"][k])
             self.assertNotIn("待定", hv.CEIL_TXT[k])
+        self.assertEqual(ht.CLEAN_MM+ht.CLEAN_PANEL, 2850)
+        for k in ("28栋1F","28栋3F"):
+            self.assertEqual(fit.CEIL_GRID_H[k], 3000)
+            self.assertIn("无尘板吊顶，底 3000", ceiling[k])
 
     def test_clean_workshop_scope(self):
         by_key = {c["key"]: c for c in hv.CLEAN}
