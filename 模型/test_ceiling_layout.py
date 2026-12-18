@@ -56,6 +56,21 @@ class ProjectTest(unittest.TestCase):
         cls.p = ps.get_design()
         cls.m = mc.get_design()
 
+    def test_bathroom_services(self):
+        by_floor = {r["key"]: r for r in self.h["exh"] if r.get("ach")=="wc"}
+        self.assertEqual(set(by_floor),set(mc.ORDER[1:]))
+        for k,e in by_floor.items():
+            sp = self.m["space"][k]
+            ceiling, rects = sp["ceil"]["卫生间"]
+            self.assertEqual(ceiling,2800)
+            self.assertTrue(any(box(*r).covers(Point(*e["pos"])) for r in rects))
+            self.assertAlmostEqual(e["q"],50*math.ceil(e["area"]*2.8*10/50))
+            seg, = [i for i in self.m["items"][k] if i.get("wc_exhaust")]
+            self.assertGreaterEqual(seg["under"],2900)
+            self.assertEqual(seg["under"],e["under"])
+            self.assertLessEqual(seg["top"]+seg["ct"],sp["b_low"])
+        self.assertTrue(all(z == 2800 for z, _ in self.m["space"]["28栋3F"]["ceil"].values()))
+
     def test_six_floors(self):
         for k in mc.ORDER:
             with self.subTest(k=k):

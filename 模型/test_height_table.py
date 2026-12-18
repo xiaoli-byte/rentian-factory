@@ -33,9 +33,22 @@ class HeightTableTest(unittest.TestCase):
             self.assertIn("嵌入，灯面齐平 2800", self.rows["灯具安装高度"][k])
             self.assertNotIn("待定", hv.CEIL_TXT[k])
         self.assertEqual(ht.CLEAN_MM+ht.CLEAN_PANEL, 2850)
-        for k in ("28栋1F","28栋3F"):
-            self.assertEqual(fit.CEIL_GRID_H[k], 3000)
-            self.assertIn("无尘板吊顶，底 3000", ceiling[k])
+        for k, height in (("28栋1F",3000),("28栋3F",2800)):
+            self.assertEqual(fit.CEIL_GRID_H[k], height)
+            self.assertIn("无尘板吊顶，底 %d"%height, ceiling[k])
+
+    def test_toilet_and_office_finished_height(self):
+        import make_cad_dxf as cad
+        import ceiling_layout as cl
+        self.assertEqual(set(cad.toilets()), set(ht.ORDER[1:]))
+        for k, wc in cad.toilets().items():
+            self.assertEqual(wc["ceil"]["h"], 2.8)
+            self.assertIn("底 2800",self.rows["卫生间隔板及顶棚"][k])
+            self.assertEqual(mep.ceil_zone(dict(key=k,cgap=50),"卫生间",2800), (2900,"卫浴吊顶",2800))
+        self.assertEqual(hv.CEIL_H["28栋3F"], 2800)
+        self.assertEqual(cl.ac_height("28栋3F","N03"),2800)
+        self.assertEqual(fu.WIN28_3F_TOP, 2.8)
+        self.assertEqual(fu.WC_PANEL_MM, 2100)
 
     def test_clean_workshop_scope(self):
         by_key = {c["key"]: c for c in hv.CLEAN}

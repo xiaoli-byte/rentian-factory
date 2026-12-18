@@ -1702,7 +1702,7 @@ def _door_add_edit(key, src):
 
 # 12-16 用户三维页截图框 28栋3F 走廊西边一排（实验室、留样室、文控/法规室、培训室/活动室对走廊那道墙 lx 6.59）「这里要做一些玻璃」——
 # 先按墙上开窗做了，用户随后更正「我不是要窗户，我是说要玻璃隔断墙啊」→ 这道墙（ly 8.06–39.52）门以外整段改落地玻璃隔断，
-# 同本层其它玻璃隔断（落地、顶到吊顶底 3.0，吊顶以上轻钢龙骨石膏板封到楼板底，见 make_cad_dxf.upper_wins）；门不动。
+# 同本层其它玻璃隔断（落地、顶到吊顶底 2.8，吊顶以上轻钢龙骨石膏板封到楼板底，见 make_cad_dxf.upper_wins）；门不动。
 # 和横墙交接处（两边各 0.1 m；只留 0.1 m 的话两边玻璃画墙带时方头各伸出 0.05 m 碰上，连成一整条）、门边不到 0.6 m 的短墙垛仍是实墙。
 GLASS28_3F_X, GLASS28_3F_Y = 6.59, (8.06, 39.53)
 GLASS28_3F_CROSS = [15.62, 20.315, 27.042]                  # 四间之间的横墙（墙中线）
@@ -1727,7 +1727,8 @@ def _glass28_3f_walls(walls):
 
 
 # 三维建模脚本（build_floors_upper.py）12-16 下午按「墙上开窗」引用过这几个名字；现在是落地玻璃隔断，没有窗了，留空壳让它照本层其它玻璃隔断画
-WIN28_3F, WIN28_3F_SILL, WIN28_3F_TOP = [], 0.0, 3.0
+from height_table import OFFICE_MM, WC_MM
+WIN28_3F, WIN28_3F_SILL, WIN28_3F_TOP = [], 0.0, OFFICE_MM/1000
 
 
 def win28_3f(*_a):
@@ -2504,11 +2505,12 @@ WC_PANEL_MM = 2100
 
 def toilet_layout(key, original):
     """在匠芯原始线稿上应用洁具变更，CAD 和楼层漫游共用。图左为北，右端厕位取最小 Y。"""
-    if key != "28栋3F":
-        return original
     from copy import deepcopy
-
+    # 保留匠芯提取的原始快照，工程变更只应用到出图副本。
     wc = deepcopy(original)
+    wc["ceil"] = {"text": "600×600 防潮板吊顶", "h": WC_MM/1000}
+    if key != "28栋3F":
+        return wc
     for room in wc["rooms"]:
         if room["name"] not in ("男卫", "女卫"):
             continue

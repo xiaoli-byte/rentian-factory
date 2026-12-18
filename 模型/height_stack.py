@@ -9,7 +9,7 @@ import make_mep_coord as mc
 import ceiling_layout as cl
 import injection_air as ia
 from height_table import (CLEAN_KEYS, CLEAN_MM, CLEAN_TOP, TRACK_HALF, TRACK_FLOOR,
-                          track_z, STATIC_TOTE, DESIGN_TOTE_H)
+                          WC_MM, OFFICE_MM, GRID_DEPTH, track_z, STATIC_TOTE, DESIGN_TOTE_H)
 from section_graphics import Page, pdf, cad, INK, DIM, RULE, BG, BLUE, JADE, AMBER, RED, WHITE
 
 TEAL, TRAY, WATER, WASTE, RAIL, SHADE = "007C73","B85309","BA2868","7255A4","293C53","E6F4F2"
@@ -150,8 +150,8 @@ def summary(d):
             p.t(x+29.5,Y(1200),"跨轨最低 %d"%rail_stats(d["items"][k],k)["under"],3.05,DIM,'c')
         else:
             p.t(x+29.5,Y(1700),"高架顶约 3600" if i==3 else "办公及实验室",3.05,RAIL,'c',True)
-            p.t(x+29.5,Y(1200),"架上净高 ≥3900" if i==3 else "灯具齐顶 3000",3.05,DIM,'c')
-        p.t(x+29.5,179,"无吊顶" if not s["ceil"] else ("净区2800 · 卫浴3000" if k==CLEAN[1] else "净区吊顶 2800" if k in CLEAN else "局部吊顶 3000"),3.25,BLUE,'c',True)
+            p.t(x+29.5,Y(1200),"架上净高 ≥3900" if i==3 else "灯具齐顶 2800",3.05,DIM,'c')
+        p.t(x+29.5,179,"无吊顶" if not s["ceil"] else ("净区及卫浴 2800" if k in CLEAN else "吊顶区 2800" if k=="28栋3F" else "卫生间 2800"),3.25,BLUE,'c',True)
         p.box(x,193,w-3,43,BG)
         p.box(x,193,w-3,7.8,TAN if q["headroom"]<30 else SHADE)
         rows=[("板下余量",q["headroom"]),("暂估板底",s["slab"]),("桥架横担底"," / ".join(map(str,sorted({a["under"] for a in d["items"][k] if a["grp"]=="桥架"})))),("须走梁间",str(d["res"][k]["cnt"]["B"])+" 处"),("须避深梁",str(d["res"][k]["cnt"]["C"])+" 处")]
@@ -194,7 +194,7 @@ def floor_facts(k,d,h):
         notes=[("货架","层板架 2000 ～ 2400，高架约 3600"),("仓储机器人","机高 3570，快速门洞 4000"),
                ("货架上空","管线底 ≥3900，灯底 4000"),("入库输送线","台面 760，连廊输送箱顶约 3050"),
                ("天花机面","N01 / 02 为 4000，其余 3000"),("灯具","低架区 3000，避开作业及吊点"),
-               ("卫生间","吊顶底 3000，隔板高 2100"),("通行控制","装卸门按专用门洞，门框另扣")]
+               ("卫生间","吊顶底 2800，隔板高 2100"),("通行控制","装卸门按专用门洞，门框另扣")]
     else:
         r=rail_stats(d["items"][k],k)
         if r:
@@ -206,16 +206,16 @@ def floor_facts(k,d,h):
             notes+=[("十万级车间","不上人，底 2800，板顶暂按 2850"),
                     ("净化末端","%d 个高效口齐顶，%d 根回风柱"%(len(b["hepa"]),len(b["ret"]))),
                     ("回风柱","通顶接管，百叶 150 ～ 1050"),
-                    ("灯具","嵌灯面 2800，区外灯底 3000"),
+                    ("灯具","灯及卫浴面 2800，明装灯底 3000"),
                     ("机面","明装 2800，避轨道及洁净区")]
         elif r:
             notes += [("车间","不吊顶，明装灯底 3000"),("明装天花机","机面 2800，避开轨道和转接台"),
-                      ("侧向避让","轨中心两侧各 450 不布灯"),("卫生间","原顶涂料，隔板高 2100"),("设备接驳","升降口按输送机接口复核")]
+                      ("侧向避让","轨中心两侧各 450 不布灯"),("卫生间","吊顶底 2800，隔板高 2100"),("设备接驳","升降口按输送机接口复核")]
         else:
-            notes += [("办公及实验室","吊顶底 3000，构造留 100"),
-                      ("灯具","吸顶或嵌入，灯面 3000"),("空调机面","吊顶齐平 3000，明装 2800"),
+            notes += [("办公及实验室","吊顶底 2800，构造留 100"),
+                      ("灯具","嵌入 2800，明装灯底 3000"),("空调机面","吊顶齐平 2800，明装 2800"),
                       ("试产车间","无吊顶处明装，避梁及支吊架"),("送回风口","嵌入安装，周边检修口留净"),
-                      ("卫生间","吊顶底 3000，隔板高 2100"),("配电点位","开关 1300，插座 350 / 1100"),
+                      ("卫生间","吊顶底 2800，隔板高 2100"),("配电点位","开关 1300，插座 350 / 1100"),
                       ("安装控制","冷凝水按机型核坡度和存水弯")]
     return notes
 
@@ -268,7 +268,8 @@ def floor(d,h,k):
     if s["ceil"]:
         p.layer='吊顶'
         for z in sorted({v[0] for v in s["ceil"].values()}):
-            t=CLEAN_TOP if z==CLEAN_MM else z+100
+            # 主图取本区构造高度。与净区同标高的卫生间单列于 GD-13。
+            t=CLEAN_TOP if k in CLEAN else z+GRID_DEPTH
             p.box(42,Y(t),215,Y(z)-Y(t),"D2EAF5")
             p.line(42,Y(z),257,Y(z),BLUE,.45,2.6)
     p.layer='设备'
@@ -299,7 +300,7 @@ def floor(d,h,k):
         p.t(cx,157.9,ttl,3.02,INK,"c",True,maxw=29)
     p.layer="标注"
     p.t(281,150,"不做二次喷淋。既有消防设施须实测，未计入净距。",3.0,RED)
-    p.t(281,157.8,"蓝色虚线为局部吊顶面，浅蓝带为吊顶构造。" if s["ceil"] else "本层不设吊顶。灯面、机面按分区控制。",3.0,DIM)
+    p.t(281,157.8,"蓝虚线为吊顶下表面。卫生间构造及排风见 GD-13。" if s["ceil"] else "本层不设吊顶。灯面、机面按分区控制。",3.0,DIM)
     p.line(13,164,407,164)
     p.label(13,171,"03","分区安装包络   /   底至顶")
     p.t(235,171,"含横担及保温",2.82,DIM,'r')
@@ -374,13 +375,13 @@ def equipment(k):
         return [("补风口",[(2250,3100)],"2250–3100",BLUE),
                 ("行车梁",[(3700,4180)],"3700–4180",RAIL)]
     if k=="28栋1F":
-        return [("高架",[(0,3600)],"顶约 3600",RAIL),("灯底",[(3000,3000),(4000,4000)],"3000 / 4000",AMBER)]
+        return [("高架",[(0,3600)],"顶约 3600",RAIL),("灯底",[(2800,2800),(3000,3000),(4000,4000)],"2800/3000/4000",AMBER)]
     if k=="28栋3F":
-        return [("灯面",[(3000,3000)],"3000",AMBER),("空调面",[(2800,2800),(3000,3000)],"2800 / 3000",BLUE)]
+        return [("灯面",[(2800,2800),(3000,3000)],"2800 / 3000",AMBER),("空调面",[(2800,2800)],"2800",BLUE)]
     top=track_z(k)[1]
-    lit=[(CLEAN_MM,CLEAN_MM),(3000,3000)] if k in CLEAN else [(3000,3000)]
+    lit=[(WC_MM,WC_MM),(3000,3000)]
     return [("空轨载箱",[(TRACK_FLOOR,top)],"2200–%d"%top,RAIL),
-            ("灯面",lit,"2800 / 3000" if k in CLEAN else "3000",AMBER)]
+            ("灯面",lit,"2800 / 3000",AMBER)]
 
 
 
@@ -646,7 +647,7 @@ def clean_plan(d,h,k):
     p.label(13,37,"01","不上人密封吊顶   ·   送回风与管线叠合")
     p.t(296,37,"地面完成面 H0   /   下表面 H2800   /   板顶暂按 H2850",3.25,BLUE,'r',True)
     p.box(13,43,284,128,BG)
-    rects=[r for z,rs in s["ceil"].values() if z==CLEAN_MM for r in rs]
+    rects=[r for nm,(z,rs) in s["ceil"].items() if nm in mc.CEIL_ROOMS[k] for r in rs]
     area=unary_union([box(*r) for r in rects])
     frame=box(0,0,18.8,46.8)
     scale=5.85
@@ -851,9 +852,73 @@ def service(d,h):
     return p
 
 
+def bathrooms(d,h):
+    p=Page("GD-13","卫生间与 28 栋三层   /   吊顶及排风净距",mc.DATE,
+           "楼层完成地面 H0    /    高度 mm    /    风量 m³/h","高度协调")
+    p.label(13,38,"01","五处卫生间   /   排风管安装标高")
+    p.t(406,38,"含保温、横担及吊架预留。风机另置梁间，下方检修。",3.16,DIM,"r")
+    rows=[["楼层","排风口","面高","风量","风管净截面","管底","管顶","低梁底","梁下净距","扣预留后","构造顶至管底"]]
+    wet={e["key"]:e for e in h["exh"] if e.get("ach")=="wc"}
+    for k,e in wet.items():
+        s=d["space"][k]
+        z=s["ceil"]["卫生间"][0]
+        a,=[a for a in d["items"][k] if a.get("wc_exhaust")]
+        gap=s["b_low"]-a["top"]
+        rows.append([k,"E%d"%e["no"],z,e["q"],"%d × %d"%tuple(e["size"][-2:]),
+                     a["under"],a["top"],s["b_low"],gap,gap-a["ct"],a["under"]-z-GRID_DEPTH])
+    table(p,13,45,[39,25,29,26,46,31,31,36,40,40,51],rows,10.8,3.37)
+    p.t(13,116,"地面至顶面 2800，防潮板与龙骨向上留 100。排风按清单面积 × 2.8 m × 10 次/h 估算，向上取整至 50。梁下净距另扣 50 后列余量。",3.22,DIM)
+    p.line(13,123,407,123)
+    p.label(13,132,"02","28 栋二层卫生间   /   最紧处竖向放大")
+    p.label(223,132,"03","28 栋三层   /   办公及各吊顶房间")
+    k="28栋2F"
+    a,=[it for it in d["items"][k] if it.get("wc_exhaust")]
+    beam=d["space"][k]["b_low"]
+    gap=beam-a["top"]
+    p.layer="吊顶"
+    p.box(13,141,200,98,BG)
+    Y=lambda z:230-(z-WC_MM)*.19
+    def band(u,v,fill,edge,txt):
+        p.box(23,Y(v),78,Y(u)-Y(v),fill,edge,.3)
+        p.t(62,(Y(v)+Y(u))/2,txt,3.13,INK,"c",True)
+    band(beam,beam+78,"C9D3DB",DIM,"低梁")
+    band(a["under"],a["top"],"C7E8E3",TEAL,"排风管安装包络")
+    band(WC_MM,WC_MM+GRID_DEPTH,"C9E3F6",BLUE,"防潮板与龙骨")
+    for z,txt,dy in [(beam,"低梁底",0),(a["top"],"排风管顶",1),
+                     (a["under"],"排风管底",-4),(WC_MM+GRID_DEPTH,"构造顶",5),(WC_MM,"吊顶下表面",0)]:
+        p.line(101,Y(z),110,Y(z)+dy,INK,.20)
+        p.t(113,Y(z)+dy,"%d    %s"%(z,txt),3.26,INK)
+    p.box(158,171,50,25,TAN)
+    p.t(183,178,"梁下净距 %d"%gap,3.34,TRAY,"c",True)
+    p.t(183,189,"另留 %d，余 %d"%(a["ct"],gap-a["ct"]),3.39,RED,"c",True)
+    p.t(13,247,"此处采用扁管，接缝、横担和龙骨错开。放线前实测并试装。",3.2,INK,b=True)
+    p.t(13,256,"任何一侧空间不足时，支管改走梁间，复核接头及穿墙标高。",3.2,INK)
+    p.t(13,265,"保持 2800 下表面。禁止削梁、压扁风管或把荷载落在吊顶上。",3.2,RED)
+    s=d["space"]["28栋3F"]
+    z=OFFICE_MM
+    t=z+GRID_DEPTH
+    p.layer="标注"
+    for j,(title,val) in enumerate([("下表面",z),("构造顶",t),("构造顶至低梁",s["b_low"]-t),("至暂估板底",s["slab"]-t)]):
+        x=223+j*46.4
+        p.box(x,141,44.6,23,SHADE if j<2 else BG)
+        p.t(x+22.3,147.4,title,3.1,DIM,"c")
+        p.t(x+22.3,157,val,5.1,TEAL if j<2 else INK,"c",True)
+    for j,(label,txt,more) in enumerate([
+        ("分区","接待会议室用石膏板，卫生间用防潮板。","其余吊顶房间用 600×600 板，试产车间保留明顶。"),
+        ("空调","机面、灯面与风口齐平，机身独立吊挂。","上部校核机身、接管、冷凝水坡降及检修空间。"),
+        ("收口","办公玻璃隔断到吊顶下表面，上方封至板底。","卫生间厕位隔板及隔间门板实高 2100。"),
+        ("检修","吊顶不上人。排风机及阀件下方留检修口。","不得借用洁净回风。核原喷淋覆盖后再封板。")]):
+        y=173+j*25
+        p.t(223,y,label,3.36,TEAL,b=True)
+        p.t(246,y,txt,3.32,INK,maxw=159)
+        p.t(246,y+9,more,3.18,DIM,maxw=159)
+        p.line(223,y+16,407,y+16)
+    return p
+
+
 def pages(d,h):
     return ([summary(d)]+[floor(d,h,k) for k in KEYS]+[returns(d,h,k) for k in CLEAN]+
-            [rail_section(d)]+[clean_plan(d,h,k) for k in CLEAN]+[service(d,h)])
+            [rail_section(d)]+[clean_plan(d,h,k) for k in CLEAN]+[service(d,h),bathrooms(d,h)])
 
 
 def write(out):
@@ -863,7 +928,7 @@ def write(out):
     out.mkdir(parents=True,exist_ok=True)
     d,h=mc.get_design(),hv.get_design()
     stack=pages(d,h)
-    for name,items in [("六层高度堆叠图_会审",stack),("两层洁净吊顶与空调管线_会审",stack[9:])]:
+    for name,items in [("六层高度堆叠图_会审",stack),("两层洁净吊顶与空调管线_会审",stack[9:13])]:
         pdf(items,out/(name+".pdf"),name)
         cad(items,out/(name+".dxf"))
     with (out/"六层管线交叉标高复核.csv").open("w",newline="",encoding="utf-8-sig") as f:

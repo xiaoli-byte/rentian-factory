@@ -36,7 +36,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 os.environ["RT_CD"] = "1"
-from height_table import GRID_MM, CLEAN_MM, CLEAN_KEYS, CLEAN_TOP
+from height_table import WC_MM, OFFICE_MM, GRID_DEPTH, CLEAN_MM, CLEAN_KEYS, CLEAN_TOP
 from floors_upper import UPPER_CLEAN_ROOMS
 
 DATE = os.environ.get("RT_CAD_DATE") or __import__("datetime").date.today().isoformat()
@@ -48,9 +48,9 @@ CN_FLOOR = {"1F": "一层", "2F": "二层", "3F": "三层", "楼顶": "屋面"}
 PLAN_NO0 = 9                    # 空调平面图起始图号：前面是 目录、说明、负荷对照表、舒适性空调系统图、净化空调原理图、排风一览表、新风系统表、主要设备材料表、安装说明和净空表
 PLAN_NO1 = PLAN_NO0 + 6         # 通风及净化风管平面图起始图号
 # 吊顶底标高 mm（《各层高度控制表》height_table.py，12-15 施工协调会）：None = 本层大部分不吊顶
-CEIL_H = {"26栋1F": None, "26栋2F": None, "26栋3F": CLEAN_MM, "28栋1F": None, "28栋2F": CLEAN_MM, "28栋3F": GRID_MM}
-CEIL_TXT = {"26栋1F": "注塑车间不吊顶，板底及梁刷白色乳胶漆", "26栋2F": "不吊顶，风管明装", "26栋3F": "十万级车间及更衣区不上人密封吊顶，净高 %d，板厚向上。其余不吊顶" % CLEAN_MM,
-            "28栋1F": "不吊顶（个别房间 3000）", "28栋2F": "十万级车间及更衣区不上人密封吊顶，净高 %d，卫生间 3000。其余不吊顶" % CLEAN_MM, "28栋3F": "吊顶的房间 3000，其余不吊顶"}
+CEIL_H = {"26栋1F": None, "26栋2F": None, "26栋3F": CLEAN_MM, "28栋1F": None, "28栋2F": CLEAN_MM, "28栋3F": OFFICE_MM}
+CEIL_TXT = {"26栋1F": "注塑车间不吊顶，板底及梁刷白色乳胶漆", "26栋2F": "车间明顶，卫生间吊顶 2800", "26栋3F": "十万级车间及更衣区不上人密封吊顶，净高 %d。卫生间 2800，余明顶" % CLEAN_MM,
+            "28栋1F": "卫生间 2800，其余按房间图", "28栋2F": "十万级车间及更衣区不上人密封吊顶，净高 %d，卫生间 2800，余明顶" % CLEAN_MM, "28栋3F": "办公等吊顶房间及卫生间 2800，余明顶"}
 # 新风、排风风管允许的最大高度 mm：不吊顶的明装在梁下，取 320；吊顶区域按梁底到吊顶的净空再扣保温和吊架
 HMAX = {"26栋1F": 400, "26栋2F": 320, "26栋3F": 320, "28栋1F": 320, "28栋2F": 320, "28栋3F": 200}
 
@@ -74,7 +74,7 @@ CONF = OrderedDict([
 KW_PER_HP = 2.5                 # 1 匹按名义制冷量 2.5 kW 估（行业习惯，不是标准；以所报机型铭牌为准）
 AK_BOX = {"26栋1F": "26-1AL1 / 26-1AK1", "26栋2F": "26-2AK1", "26栋3F": "26-3AK2", "28栋1F": "28-1AK1", "28栋2F": "28-2AK2", "28栋3F": "28-3AK1"}     # 电施里给空调留的配电箱
 NL = {"26栋": "26-NL-1", "28栋": "28-NL-1"}                                                                                                         # 水施里的冷凝水立管
-H_ROOM = 3.0                    # 算换气量用的房间净高（吊顶下），没有逐间实测，统一按 3.0 m
+H_ROOM = 3.0                    # 其他未实测房间的估算净高，卫生间按实际设计下表面取值
 WC_AREA = {"26栋2F": 21.2, "26栋3F": 21.2, "28栋1F": 19.7, "28栋2F": 19.0, "28栋3F": 19.3}                # 卫生间面积：《工程量清单》卫生间页
 
 # 规范取值：2026-12-15 查证后填（见文件末尾）
@@ -271,8 +271,10 @@ def design():
         e["basis"] = ""
         if e["ach"]:
             n = STD["ach"][e["ach"]]
-            e["q"] = int(round(e["area"] * H_ROOM * n / 50.0) * 50)
-            e["basis"] = "%g ㎡ × %g m × %g 次/h" % (e["area"], H_ROOM, n)
+            room_h = WC_MM / 1000 if e["ach"] == "wc" else H_ROOM
+            flow = e["area"] * room_h * n
+            e["q"] = 50 * (math.ceil(flow / 50) if e["ach"] == "wc" else round(flow / 50))
+            e["basis"] = "%g ㎡ × %g m × %g 次/h" % (e["area"], room_h, n)
         elif e["heat"]:
             p = heat_kw.get(e["bld"], 0.0)
             e["q"] = int(round(3600.0 * p / (1.2 * 1.005 * STD["dt_heat"]) / 100.0) * 100)
@@ -337,7 +339,9 @@ def design():
         ch, ctxt = CEIL_H[key], CEIL_TXT[key]
         if key == "26栋1F" and cz26["none"]:                             # 12-16 洁净区不吊顶
             ch, ctxt = None, "不吊顶，板底及梁刷白色乳胶漆，机台集气与高位排热分设"
-        top = CLEAN_TOP if key in CLEAN_KEYS else ch+100 if ch else None
+        if ch is None and key in WC_AREA:
+            ch = WC_MM  # 此两层仅统计卫生间顶内空间
+        top = CLEAN_TOP if key in CLEAN_KEYS else ch+GRID_DEPTH if ch else None
         clear[key] = dict(h=h, main=bm, sub=bs, ceil=ch, panel_top=top, txt=ctxt, low26=(cz26["low"] if key == "26栋1F" and cz26["none"] else None), gap_main=(bm - top) if top else None, gap_sub=(bs - top) if top else None, hmax=HMAX[key])
     return dict(M=M, W=W, PV=PV, COP=COP, industrial=industrial, clean=clean, floors=floors, exh=exh, fds=fds, win=win, ppl=ppl, fas=fas, cducts=cducts, comfort=comfort, checks=checks,
                 risers=risers, clear=clear, HL=HL, cz26=cz26)
@@ -692,6 +696,8 @@ def plan_duct(sh, msp, key, fd, ctx):
             ml = e["makeup_louver"]
             _wall_box(sh, ml["pos"], ml["wall"], ml["size"][0] / 1000.0, 0.3, "暖-百叶")
             _out_text(sh, "E%d 补风百叶 %s" % (e["no"], HL.size_txt(ml["size"])), ml["pos"], ml["wall"], 0.95, 260, "暖-新风管")
+        if e.get("ach") == "wc":
+            rows.append((None, "卫生间排风口面 H%d，风管含支架底 H%d，风机梁间下检修" % (WC_MM, e["under"])))
         rows.append((("circle", "暖-排风"), "E%d %s：%s，风管 %s，%s墙百叶 %s%s" % (
             e["no"], e["short"], ("%d %s" % (e["q"], M3)) if e["q"] else "风量待定", HL.size_txt(e["size"]) if e["size"] else "待定", WALL_CN[lv["wall"]],
             HL.size_txt(lv["size"]) if lv["size"] else "待定", "（待确认）" if e["st"] != "定" else "")))
@@ -1253,7 +1259,7 @@ def build_sheets(D, recs_ac, recs_duct, path):
                 ok = "行车跨内管底、风口不低于 %d（行车主梁顶以上），离最低梁底只有 %d，过不了梁，只能顺着梁窝走；跨外明装在梁下" % (c["low26"], min(c["main"], c["sub"]) - c["low26"])
         rows.append([key, "%d" % c["h"], "%d / %d" % (c["main"], c["sub"]), c["txt"], gap, "%d" % c["hmax"], ok])
     yb = bk.table(x0, x1, y1 - 9, ["楼层", "层高", "主梁底 / 副梁底", "吊顶", "板顶至梁底", "普通风管限高", "说明"], [16, 14, 26, 90, 44, 26, 150], rows, rh=6.4, left=(3, 4, 6), maxlines=1)
-    T(noceil26("单位 mm。吊顶下表面从完成地面起量。净区板顶暂按 2850，普通吊顶构造取 100。净化机组在屋面，空轨独立吊挂。按实测梁位复核，不得开梁或降顶。", D["cz26"]),
+    T(noceil26("净区板顶 2850。各层卫生间及28栋三层吊顶区构造顶暂按 2900。26栋二层、28栋首层梁下余量仅指卫生间。单位 mm，禁止擅自开梁或降顶。", D["cz26"]),
       x0, yb - 4.5, 2.3, maxw=x1 - x0)
     paras = [("h", "安装要求")] + [("p", "%d. %s" % (i + 1, noceil26(t, D["cz26"]))) for i, t in enumerate(STD["install"])]
     bk.flow((x0, y0, x1, yb - 8), "", paras, ncol=2, fh=2.4)
@@ -1482,7 +1488,7 @@ STD.update(dict(
         "压差（GB 50073-2013 第 6.2.2 条）：不同等级的洁净室之间不宜小于 5 Pa，洁净区与非洁净区之间不应小于 5 Pa，洁净区与室外不应小于 10 Pa。",
         "26栋3F、28栋2F 组装车间按十万级设计。空气粒子分级参考 GB/T 25915.1-2021 的 ISO 8 级。按产品工艺核定检测状态、粒径、限值及微生物要求。",
         "一般车间和办公：每人不小于 30 m3/h 的新风量（GB 50019-2015 第 4.1.9 条）。匠芯的天花机只循环室内空气，没有新风。",
-        "排风量 = 面积 × 净高 %g m × 换气次数。卫生间取 10 次/h（GB 50736-2012 第 6.3.6 条条文说明：公共卫生间 5～10；《全国民用建筑工程设计技术措施·暖通空调·动力》2009 第 4.5.2 条：10～15），"
+        "排风量 = 面积 × 净高（卫生间 2.8 m，其他暂按 %g m）× 换气次数。卫生间取 10 次/h（GB 50736-2012 第 6.3.6 条条文说明：公共卫生间 5～10；《全国民用建筑工程设计技术措施·暖通空调·动力》2009 第 4.5.2 条：10～15），"
         "茶水间按开水间 5～10 取 10 次/h（同一技术措施）。两处都是民用建筑的取值，工业厂房卫生间的专门规定没有查到。" % H_ROOM,
         "事故通风（GB 50019-2015 第 6.4.3 条）：换气次数不应小于 12 次/h。电池仓、化学品仓暂按这个数估；它们是不是要设事故通风的场所，由消防、暖通设计定。",
         "老化房排热：风量 = 3600 × 发热量 ÷（1.2 × 1.005 × 温升），发热量取老化设备的计算有功，温升 8 ℃ 是本套的假设。",
@@ -1517,7 +1523,7 @@ STD.update(dict(
         "组装区按面积指标估算。压差：不同等级的洁净室之间不宜小于 5 Pa，洁净区对非洁净区不应小于 5 Pa、对室外不应小于 10 Pa（第 6.2.2 条）。",
     ],
     exh_notes=[
-        "风量 = 面积 × 净高 %g m × 换气次数：卫生间 10 次/h、茶水间 10 次/h（民用建筑的取值，出处见设计说明）；电池仓、化学品仓按事故通风不应小于 12 次/h（GB 50019-2015 第 6.4.3 条）；"
+        "风量 = 面积 × 净高（卫生间 2.8 m，其他暂按 %g m）× 换气次数：卫生间 10 次/h、茶水间 10 次/h（民用建筑的取值，出处见设计说明）；电池仓、化学品仓按事故通风不应小于 12 次/h（GB 50019-2015 第 6.4.3 条）；"
         "老化房按设备发热和排风温升 8 ℃ 估。红字 = 待确认。" % H_ROOM,
         "刷胶房、化学品仓、电池仓如被定为甲、乙类或有爆炸危险的房间：排风单独成系统、空气不循环、房间保持负压、风机防爆、金属风管直通室外安全处并接地；事故通风机在室内和靠近外门的外墙上各设开关，"
         "并和气体报警连锁（GB 50019-2015 第 6.4 节、第 6.9 节）。",

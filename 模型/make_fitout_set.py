@@ -28,7 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 from height_table import (GRID_MM, CLEAN_MM, CLEAN_BOARD, CLEAN_PANEL, CLEAN_TOP,
-                          CLEAN_SERVICE, panel_height, track_note, TRACK_HALF)
+                          CLEAN_SERVICE, OFFICE_ROOMS, WC_MM, panel_height, track_note, TRACK_HALF)
 
 KIND = os.environ.get("RT_FS_KIND", "")
 DATE = os.environ.get("RT_CAD_DATE") or __import__("datetime").date.today().isoformat()
@@ -59,7 +59,7 @@ SRC_FIT = "匠芯 11-30 施工图"
 # 匠芯 11-30 地面铺贴图上各层的做法（26栋 p11 / p33 / p56，28栋 p10 / p25 / p42）
 FLOOR_FIN = {"26栋1F": "环氧金刚砂自流平", "26栋2F": "环氧自流平 + 聚氨酯超耐磨面层", "26栋3F": "环氧自流平 + 聚氨酯超耐磨面层",
              "28栋1F": "环氧金刚砂自流平", "28栋2F": "环氧地坪漆", "28栋3F": "环氧地坪漆"}
-# 匠芯 11-30 天花布置图：不吊顶的地方 26栋 写「白色乳胶漆」、28栋 写「原顶喷漆」；普通区吊顶 CH3000，十万级车间和更衣区按完成面净高单列
+# 匠芯 11-30 天花布置图：不吊顶的地方 26栋 写「白色乳胶漆」、28栋 写「原顶喷漆」；吊顶高度及下表面净高分房间控制
 CEIL_ORIG = {"26": "原顶刷白色乳胶漆", "28": "原顶喷漆"}
 CEIL_GRID = "600×600 无尘板吊顶"
 CEIL_GRID_H = {k: panel_height(k) for k in ORDER}
@@ -489,8 +489,7 @@ def child():
             if layer == WC_LAYER:
                 if ceiling:
                     ceil = wc["ceil"]
-                    label = "卫生间  " + (ceil["text"] + "（防潮）CH %d" % round(ceil["h"] * 1000)
-                                      if ceil["h"] else "不吊顶，原顶刷白色防潮乳胶漆")
+                    label = "卫生间  %s  CH %d  灯及排风口齐平" % (ceil["text"], WC_MM)
                 else:
                     label = "PT-03 卫生间  防水、防滑地砖，向地漏找坡≥1%%  约 %.1f ㎡" % zone.area
             else:
@@ -579,9 +578,10 @@ def child():
             n_pan = sum(1 for l in lamps if l["typ"] == "板灯" and pp.contains(Point(l["x"], l["y"])))
             n_bar = sum(1 for l in lamps if l["typ"] != "板灯" and pp.contains(Point(l["x"], l["y"])))
             if key == "28栋3F" and nm == "接待会议室":
-                typ = "石膏板吊顶 CH 3000"
+                typ = "石膏板吊顶 CH %d" % gh
                 hatch(sh, msp, pp.difference(final.buffer(0.02)), "装-填充3", "ANSI37", 40, 6)
-            elif gh and (nm in FU.UPPER_CLEAN_ROOMS[key] if key in FU.UPPER_CLEAN_ROOMS else n_pan > n_bar):
+            elif gh and (nm in FU.UPPER_CLEAN_ROOMS[key] if key in FU.UPPER_CLEAN_ROOMS else
+                         nm in OFFICE_ROOMS if key == '28栋3F' else n_pan > n_bar):
                 typ = gtxt
                 hatch(sh, msp, pp.difference(final.buffer(0.02)), "装-填充", "NET", 189, 8)
             else:
@@ -615,7 +615,7 @@ def child():
             rows.append((None,"不上人，灯具及高效口齐平下检修。专用输送带满载箱底≥2200"))
             notes.append(CLEAN_SERVICE + "。管线、吊顶、空轨分别支承。穿板处密封。")
         elif key == "26栋2F":
-            notes.append("不设吊顶，天车吊点按结构复核图定位。")
+            notes.append("卫生间吊顶下表面 2800，车间不设吊顶，天车吊点按结构复核图定位。")
         coordinated(sh, msp, key, rows, "ceil")
         if key!=IA.FLOOR:
             notes.append("板缝为示意。先核吊点、灯具、风口及检修口，封板前完成吊杆和隐蔽验收。管线路由、立体交叉见管综。")
@@ -651,6 +651,8 @@ def child():
             if l["typ"] == "板灯":
                 sh.poly([sh.P(q[0], q[1]), sh.P(q[2], q[3])], lay, closed=False)
             ltype = LAMP_NAME.get(l["typ"], l["typ"])
+            if key == "28栋3F" and any(nm in OFFICE_ROOMS and p.covers(Point(l["x"], l["y"])) for nm,p in ctx["regions"]):
+                ltype = "嵌入式平板灯 300×1200（齐平 %d）" % CEIL_GRID_H[key] if l["typ"] != "板灯" else ltype
             if inclean:
                 if upper:
                     ltype = "洁净灯（吊顶处嵌入齐平 %d，原图%s）" % (CLEAN_MM, ltype)
@@ -687,8 +689,8 @@ def child():
             notes.append("十万级组装车间及配套更衣区共 %d 盏，采用密封嵌入式洁净灯。功率暂按原灯预留，选型后复算照度，避开风口、吊杆和低梁。" % n_clean)
         if key in ("26栋3F", "28栋2F", "26栋2F"):
             notes.append("空轨中心线两侧各 450 范围内不布灯，灯位与轨道厂家核对。")
-        if key in ("26栋3F", "28栋2F", "28栋3F"):
-            notes.append("吊顶处灯面齐平 %d。卫生间如有吊顶按 3000。明装灯底建议 3000。" % (CEIL_GRID_H[key] or GRID_MM))
+        if key in M.toilets():
+            notes.append("卫生间用防潮灯，灯面与吊顶齐平 %d。其余有吊顶处灯面齐顶，明装区按分区标高。" % WC_MM)
         if n_out:
             notes.append("匠芯图上另有 %d 盏在本层外墙线以外（楼梯间外 / 对位误差），未画。" % n_out)
         return notes, rows, {"灯":sum(cnt.values()), "压墙柱":nbad, ("洁净区" if upper else "防尘区"):n_clean}

@@ -145,7 +145,7 @@ def set_levels(items, crossings, slab, gap):
     bounds = {}
     for it in items:
         low, high = it["floor_min"], slab-it["ct"]-it["hb"]
-        if it["grp"] == "桥架":
+        if it["grp"] == "桥架" or it.get("wc_exhaust"):
             high = min(it["min_bot"],high)
         if low>high:
             raise ValueError((it["id"],it["label"],"净高不足",low-high))

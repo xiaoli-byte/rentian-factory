@@ -1595,7 +1595,8 @@ def plan_light(sh, msp, key, fd, ctx):
     n_add = LD.get("n_add", 0)
     rows = []
     if n_bar:
-        rows.append((("box", "电-灯具", 5.0, 1.0), "%s %d 盏" % (EP.LAMP_NAME["条灯"], n_bar)))
+        text = "条形平板灯 300×1200（吊顶区嵌装）" if key=="28栋3F" else EP.LAMP_NAME["条灯"]
+        rows.append((("box", "电-灯具", 5.0, 1.0), "%s %d 盏" % (text, n_bar)))
     if n_pan:
         rows.append((("box", "电-灯具", 2.4, 2.4), "%s %d 盏" % (EP.LAMP_NAME["板灯"], n_pan)))
     if n_add:

@@ -251,9 +251,9 @@ def upper_wins(key, walls):
             out.append(dict(seg=[x0, y0, x1, y1], kind="防火观察窗", fire="乙级", sill=1.0, top=2.2, where="老化房西墙", note="窗台 1.0、窗顶 2.2，同本项目观察窗"))
         else:
             # 28栋3F 办公区这几段是装修公司图上的玻璃隔断（11-10「玻璃隔断的房间都配玻璃门」），不按长度分观察窗
-            # 12-16：落地玻璃隔断，顶到吊顶底 3.0（28栋3F 吊顶底 3000，见建施-22），吊顶以上轻钢龙骨石膏板封到楼板底
-            out.append(dict(seg=[x0, y0, x1, y1], kind="玻璃隔断" if key == "28栋3F" or L > 3.5 else "观察窗", fire="", sill=0.0, top=3.0, where="",
-                            note="落地，顶到吊顶底 3.0；吊顶以上轻钢龙骨石膏板封到楼板底"))
+            top = FU.WIN28_3F_TOP if key == "28栋3F" else 3.0
+            out.append(dict(seg=[x0, y0, x1, y1], kind="玻璃隔断" if key == "28栋3F" or L > 3.5 else "观察窗", fire="", sill=0.0, top=top, where="",
+                            note="落地，顶到吊顶底 %.1f；吊顶以上轻钢龙骨石膏板封到楼板底" % top))
     return out
 
 

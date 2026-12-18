@@ -29,7 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 os.environ["RT_CD"] = "1"
-from height_table import GRID_MM, CLEAN_MM, CLEAN_PANEL, track_note, TRACK_HALF
+from height_table import OFFICE_MM, OFFICE_ROOMS, GRID_DEPTH, CLEAN_MM, CLEAN_PANEL, track_note, TRACK_HALF
 from floors_upper import UPPER_CLEAN_ROOMS
 
 DATE = os.environ.get("RT_CAD_DATE") or __import__("datetime").date.today().isoformat()
@@ -44,8 +44,8 @@ from service_levels import TRAY_SUPPORT, TRAY_ACCESS, TRAY_UNDER, CRANE_BOTTOM, 
 SLAB_T = 120                    # 楼板厚 mm：没有结构图，假设 120
 CEIL_H = CLEAN_MM                # 26栋3F 无尘车间和 28栋2F 同高
 CEIL_ROOMS = {**UPPER_CLEAN_ROOMS,
-              "28栋3F": ("办公区", "接待会议室", "生产/计划会议室", "小会议室", "接待区/吧台", "培训室/活动室", "文控/法规室", "留样室", "实验室", "机房", "验货房")}
-CEIL_GAP = {"28栋1F": 100, "26栋1F": 50, "26栋3F": CLEAN_PANEL, "28栋2F": CLEAN_PANEL, "28栋3F": 100}       # 吊顶构造占的高度：洁净 / 无尘车间彩钢板吊顶按板厚 50；办公区轻钢龙骨吊顶按 100
+              "28栋3F": OFFICE_ROOMS}
+CEIL_GAP = {"28栋1F": GRID_DEPTH, "26栋1F": 50, "26栋3F": CLEAN_PANEL, "28栋2F": CLEAN_PANEL, "28栋3F": GRID_DEPTH}
 CEIL_KIND = {"28栋1F": "局部吊顶", "26栋3F": "无尘车间吊顶", "28栋2F": "无尘车间吊顶", "28栋3F": "办公区吊顶"}
 CLEAR_REQ = {"26栋1F": 3000, "26栋2F": 2600, "26栋3F": 2600, "28栋1F": 3000, "28栋2F": 2600, "28栋3F": 2600}      # 不吊顶处管线最低点不得低于这个数（控制净高）
 RACK_CLEAR = 3900               # 28栋一层货架上方：货架顶约 3.6 m，再留 0.3 m
@@ -128,7 +128,9 @@ def collect():
     for e in HD["exh"]:
         if e.get("path") and e.get("size"):
             w_, h_, t_ = _wh(e["size"])
-            add(e["key"], "暖", "E%s" % e["no"], "排风管", "风管", e["path"], w_ / 1000.0, h_, "排风 E%s %s %s" % (e["no"], e["short"], t_), under=e.get("under"))
+            segment = add(e["key"], "暖", "E%s" % e["no"], "排风管", "风管", e["path"], w_ / 1000.0, h_, "排风 E%s %s %s" % (e["no"], e["short"], t_), under=e.get("under"))
+            if segment and e.get("ach") == "wc":
+                segment["wc_exhaust"] = True
     for run in HD["industrial"]["runs"]:
         w, h = run["size"]
         add("26栋1F", "暖", run["id"], "排风管", "风管", run["pts"], w/1000., h,
@@ -227,7 +229,7 @@ def collect():
             ceil["注塑区"] = (cz26["h"], [(q[0], q[1] + 30.0, q[2], q[3] + 30.0) for q in W["CEIL26"]["rects"]])
         for r in fd["rooms"]:
             if r["name"] in CEIL_ROOMS.get(key, ()):
-                ceil.setdefault(r["name"], (CEIL_H if key in UPPER_CLEAN_ROOMS else GRID_MM, []))[1].extend([tuple(q) for q in r["rects"]])
+                ceil.setdefault(r["name"], (CEIL_H if key in UPPER_CLEAN_ROOMS else OFFICE_MM, []))[1].extend([tuple(q) for q in r["rects"]])
         wc = M.toilets().get(key) or {}
         wh = wc.get("ceil", {}).get("h")
         if wh:
@@ -254,9 +256,9 @@ def collect():
 
 # ============================================================================================ 核空间、查交叉
 def ceil_zone(sp, name, h):
-    # 28栋二层有两种构造，卫生间独立于密闭洁净吊顶。
-    if sp["key"] == "28栋2F" and name == "卫生间":
-        return h + 100, "卫浴吊顶", h
+    # 同标高的卫生间与洁净车间构造厚度不同。
+    if name == "卫生间":
+        return h + GRID_DEPTH, "卫浴吊顶", h
     return h + sp["cgap"], "吊顶区", h
 
 

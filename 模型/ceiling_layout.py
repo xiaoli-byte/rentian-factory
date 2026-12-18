@@ -191,17 +191,18 @@ def returns(design, key):
 
 def heights(key):
     """图例建议标高。非吊顶区管线与管综表三同步核对。"""
+    from height_table import CLEAN_KEYS, CLEAN_MM, OFFICE_MM, WC_MM
     floor = {
-        "26栋1F": "注塑区灯底≥4350，排热底4790，集气干管底4560。小间灯底3000",
-        "26栋2F": "无吊顶。灯底3000，天花机面2800，均避轨",
-        "28栋1F": "高架巷道灯底4000、管底≥3900。低架灯及机面3000，避机器人",
-    }.get(key, "吊顶灯、风口及机面齐平3000。明装灯底3000，机面2800")
-    from height_table import CLEAN_KEYS, CLEAN_MM
+        "26栋1F": "注塑灯≥4350，排热4790，集气4560，小间灯3000",
+        "26栋2F": "车间灯3000，机面2800，避轨。卫浴灯及排风口%d" % WC_MM,
+        "28栋1F": "高架灯4000，低架灯及机面3000，卫浴灯及排风口%d" % WC_MM,
+        "28栋3F": "吊顶灯、机面及风口%d，卫生间%d，明装灯3000" % (OFFICE_MM, WC_MM),
+    }
     if key in CLEAN_KEYS:
-        floor = "洁净灯和风口齐平%d，板厚向上。明装灯底3000，机面2800" % CLEAN_MM
+        floor[key] = "净区灯及风口%d，卫生间%d，明装灯3000，机面2800" % (CLEAN_MM, WC_MM)
     from service_levels import LEVELS
     duct, tray, pipe = LEVELS[key]
-    return ["建议 H（完成面起 mm） " + floor,
+    return ["标高 mm  " + floor[key],
             "一般区基准  风管底%d  桥架底%d  小管顶%d  原喷淋保留复测" % (duct, tray, pipe)]
 
 
@@ -228,4 +229,4 @@ def ac_height(key, no):
         return 4400 if no in ("N01", "N03", "N05") else 3000
     if key == "28栋1F":
         return 4000 if no in ("N01", "N02") else 3000
-    return 2800 if key == "26栋2F" else 3000
+    return 2800

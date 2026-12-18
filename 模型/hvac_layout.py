@@ -418,6 +418,14 @@ def exhaust_routes(fds, exh, win, V):
             e["path"] = pts
             e["louver"] = dict(wall=wall, s=c, span=span, pos=end, size=louver_size(e["q"], V["louver_out"]) if e["q"] else None)
         e["size"] = duct_multi(e["q"], V["branch"] if e["q"] <= 1500 else V["main"], _hm(V, e["key"])) if e["q"] else None
+        if e.get("ach") == "wc":
+            # 含保温及吊架取 100，上留 50。二层低梁下改扁管，排风机置梁间。
+            e["under"] = {"26栋2F": 3010, "26栋3F": 3010, "28栋1F": 3600,
+                          "28栋2F": 2910, "28栋3F": 3000}[e["key"]]
+            if e["key"] == "28栋2F":
+                e["size"] = (1, 400, 100)
+                if duct_v(e["q"], e["size"][1:]) > V["branch"]:
+                    raise ValueError("卫浴排风量超过扁管容量，须重选")
         if e.get("heat") == "老化房" and e["q"]:
             # 两条并排排风管占宽超出窗跨。未吊顶的老化房单管侧出，按窗中布置。
             a, b = e["louver"]["span"]
