@@ -185,6 +185,26 @@ class DoorSwingTest(unittest.TestCase):
         self.assertEqual(sum(e.dxf.layer == "报建-门标注" and len(e) == 3
                              for e in sh.msp.query("LWPOLYLINE")), 2)
 
+    def test_wc_water_legend_shares_points_without_covering_fixtures(self):
+        from ezdxf.enums import TextEntityAlignment as TA
+        import make_water_system as ws
+        key = "28栋3F"
+        sh = M.Sheet.__new__(M.Sheet)
+        sh.msp = ezdxf.new().modelspace()
+        sh.xr = sh.yb = 0
+        M.draw_toilets(sh, key)
+        sh.text("其他楼层", *sh.P(-50, 0), 150, "稔田-卫生间")
+        ws.plan_draw(sh, sh.msp, key, M.floor_data(key), {"M": M, "TA": TA})
+        tags = list(sh.msp.query("TEXT"))
+        self.assertEqual([e.dxf.text for e in tags if e.dxf.layer == "稔田-卫生间"], ["其他楼层"])
+        for p in ws.get_design()["pts"]:
+            if p["key"] == key and p["name"] in ("男卫", "女卫"):
+                tag, = [e for e in tags if e.dxf.text.startswith("%d   %s " % (p["no"], p["name"]))]
+                self.assertIn("坐便器 1", tag.dxf.text)
+                pos = tag.get_placement()[1]
+                self.assertLess(M.to_local(sh, pos.x, pos.y)[1], 45.14)
+                self.assertEqual(sum(e.dxf.text == str(p["no"]) for e in tags), 1)
+
     def test_seated_wc_locations_and_clearance(self):
         import json
         import os

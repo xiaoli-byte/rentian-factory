@@ -616,6 +616,29 @@ def plan_draw(sh, msp, key, fd, ctx):
 
     rs = [r for r in D["risers"].values() if r["bld"] == bld and fl in r["floors"]]
     mine = [p for p in D["pts"] if p["key"] == key]
+    # 三层共用前室旁空间有限。只将本张图的洁具文字、支管规格及水表说明移到图右空白处。
+    wc = [p for p in mine if key == "28栋3F" and p["name"] in ("男卫", "女卫")]
+    if wc:
+        for e in list(msp.query('TEXT[layer=="稔田-卫生间"]')):
+            pt = e.get_placement()[1]
+            x, y = ctx["M"].to_local(sh, pt.x, pt.y)
+            if 12.4 < x < 17.8 and 45.1 < y < 48.9:
+                msp.delete_entity(e)
+        for p in wc:
+            x = 17.12 if p["name"] == "男卫" else 15.88
+            no = p["no"]
+            counts = "  ".join("%s %d" % (FIX[k]["name"], n) for k, n in p["fix"]
+                               if k in ("蹲便器", "坐便器", "小便器"))
+            sh.text("%d   %s    %s" % (no, p["name"], counts), *sh.P(x, 44.38), 210,
+                    "水-用水点", align=TA.MIDDLE_LEFT)
+            sh.text("给水  %s    %s" % (p["js"][3:], dn_txt(p["dn_s"])),
+                    *sh.P(x-.37, 44.38), 195, "水-给水", align=TA.MIDDLE_LEFT)
+            sh.text("排水  %s    %s   i=%s" % (ws_txt(p), dn_txt(p["dn_d"]), SLOPE[p["dn_d"]]),
+                    *sh.P(x-.70, 44.38), 195, "水-排水", align=TA.MIDDLE_LEFT)
+        sh.text("水箱坐便器接管详水施-13，复测坑距", *sh.P(13.53, 44.38), 190,
+                "水-标注", align=TA.MIDDLE_LEFT)
+        sh.text("JL-1 示意点与蹲位重叠，须实测原管后沿墙接入", *sh.P(13.18, 44.38), 190,
+                "水-标注", align=TA.MIDDLE_LEFT)
     # 一层给水干管（示意）
     if fl == "1F":
         js = [r for r in D["risers"].values() if r["bld"] == bld and r["kind"] == "J"]
@@ -643,6 +666,8 @@ def plan_draw(sh, msp, key, fd, ctx):
                 continue
             mid = branch_mid(p, a, b, bool(off))
             msp.add_lwpolyline([P_(a), P_(mid), P_(b)], dxfattribs=dict(layer=lay))
+            if p in wc:
+                continue
             if lay == "水-给水":
                 txt = dn_txt(p["dn_s"])
             elif nl:
@@ -671,6 +696,13 @@ def plan_draw(sh, msp, key, fd, ctx):
         if r["kind"] != "J":
             msp.add_lwpolyline([(c[0], c[1] - 230), (c[0], c[1] + 230)], dxfattribs=dict(layer="水-立管"))
         up = r["kind"] == "J"                                    # 给水立管和排水立管常常挨着：一个写上面、一个写下面
+        if wc and r["id"] in ("28-FL-1", "28-JL-1", "28-WL-1"):
+            x, y = r["pos"]
+            x += {"28-FL-1": 0, "28-JL-1": .37, "28-WL-1": -.82}[r["id"]]
+            dn = r["seg"][fl]["dn"] if up else r["dn"]
+            sh.poly([P_((r["pos"][0], y+.23)), P_((x, y+.48)), P_((x, 49.31))], "水-立管", closed=False)
+            sh.text("%s %s" % (r["id"][3:], dn_txt(dn)), *sh.P(x, 49.42), 190, "水-标注", align=TA.MIDDLE_RIGHT)
+            continue
         sh.text("%s %s" % (r["id"][3:], dn_txt(r["seg"][fl]["dn"] if up and fl in r["seg"] else r["dn"])), c[0], c[1] + (640 if up else -640), 300, "水-标注", align=TA.MIDDLE_CENTER)
     # 水表位置（12-17 同事的计量补充，品红）：楼层表在立管旁，进楼总表在入户点；屋面那块画在三层图上
     n_wm = 0
@@ -692,16 +724,24 @@ def plan_draw(sh, msp, key, fd, ctx):
             lab1 = "%s水表 %s DN%d%s" % (where, m["id"], m["dn"], "（在屋面）" if m["floor"] == "楼顶" else "")
             lab2 = "%s %s支管起点阀门后（%s）" % (m["riser"][3:], where, nm if len(nm) <= 16 else nm[:15] + "…")
         mx, my = c[0] + 700, c[1] + dy
+        if wc and m["riser"] == "28-JL-1":
+            # 水表符号在本层给水支管旁，长说明与用水点表对齐。
+            mx, my = sh.P(14.55, 47.99)
+            sh.text(lab1, *sh.P(14.56, 44.38), 205, "水-计量", align=TA.MIDDLE_LEFT)
+            sh.text(lab2, *sh.P(14.21, 44.38), 190, "水-计量", align=TA.MIDDLE_LEFT)
         msp.add_lwpolyline([(mx - 300, my - 210), (mx + 300, my - 210), (mx + 300, my + 210), (mx - 300, my + 210)], close=True, dxfattribs=dict(layer="水-计量"))
         sh.text("表", mx, my, 230, "水-计量", align=TA.MIDDLE_CENTER)
+        n_wm += 1
+        if wc and m["riser"] == "28-JL-1":
+            continue
         sh.text(lab1, mx + 450, my + 150, 260, "水-计量", align=TA.MIDDLE_LEFT)
         sh.text(lab2, mx + 450, my - 230, 220, "水-计量", align=TA.MIDDLE_LEFT)
-        n_wm += 1
     # 用水点
     for p in mine:
         c = P_(p["pos"])
-        msp.add_circle(c, 300, dxfattribs=dict(layer="水-用水点"))
-        sh.text("%d" % p["no"], c[0], c[1], 300, "水-用水点", align=TA.MIDDLE_CENTER)
+        radius = 205 if p in wc else 300
+        msp.add_circle(c, radius, dxfattribs=dict(layer="水-用水点"))
+        sh.text("%d" % p["no"], c[0], c[1], radius, "水-用水点", align=TA.MIDDLE_CENTER)
     # 左上角：本层用水点表
     rows = []
     for p in mine:
