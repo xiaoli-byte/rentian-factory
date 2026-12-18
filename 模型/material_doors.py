@@ -13,7 +13,8 @@ def upgrade_snapshot(wms):
     if (f.get("feedDoorW"), f.get("doorW")) != (1.6, 2.4):
         return
     width = CONFIG["width"]
-    for key, h in (("door", f["doorH"]), ("feedDoor", CONFIG["feedHeight"])):
+    h = f["doorH"] = f["feedDoorH"] = CONFIG["height"]
+    for key in ("door", "feedDoor"):
         x, y, end, _ = f[key]
         left = x if key == "feedDoor" else round((x + end - width) / 2, 3)
         right = round(left + width, 3)
@@ -34,7 +35,7 @@ def upgrade_snapshot(wms):
     oy = next(b["oy"] for b in wms["buildings"] if b["id"] == "26栋")
     y = CONFIG["windowSouth"] + oy
     wms["XDOOR26"].append(dict(name=DELIVERY, name_en="Raw-material store delivery door",
-                               rect=[26.83, y, 26.87, y+width], h=CONFIG["deliveryHeight"], wall="E"))
+                               rect=[26.83, y, 26.87, y+width], h=CONFIG["height"], wall="E"))
     wms["RAW26"]["route"] = [[x, y + width/2] for x in (29.5, 23.8)]
 
 

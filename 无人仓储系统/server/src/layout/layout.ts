@@ -761,7 +761,7 @@ const deliveryStart = materialDoors.windowSouth, deliveryEnd = deliveryStart + m
 export const XDOOR26: Array<{ name: string; name_en: string; rect: number[]; h: number; wall: 'W' | 'E' | 'S' | 'N' }> = [
   { name: '原材料仓进料门', name_en: 'Raw-material store delivery door',
     rect: [26.83 + B26.ox, deliveryStart + B26.oy, 26.87 + B26.ox, deliveryEnd + B26.oy],
-    h: materialDoors.deliveryHeight, wall: 'E' },
+    h: materialDoors.height, wall: 'E' },
   // 12-03 晚 用户「我们办公室是只从风淋门进入的，通向楼栋外的那个门不要」：⑤ 办公室（南）南外墙的新开门去掉（外墙不开洞）。
   // 此前 { name: '办公室（南）新开门', name_en: 'New door, office (south)', rect: [12.9 + B26.ox, 0.18 + B26.oy, 13.9 + B26.ox, 0.22 + B26.oy], h: 2.1, wall: 'S' }
   // 12-04 下午 注塑车间办公室去掉：北外墙新开门跟着去掉。此前 { name: '注塑车间办公室新开门', rect: [21.0, 49.85, 22.2, 49.89]（局部）, h: 2.1, wall: 'N' }
@@ -1401,14 +1401,14 @@ export const FIRE26 = (() => {
       ...westWall,                                                                                                       // 西墙：原材料仓 + 供料间（同时是洁净区的边），12-17 整段开观察窗（甲级防火，窗台 0.8）
       { side: 'S', rect: R([x0, y0 - t / 2, x1, y0 + t / 2]), top: hSlab, z0: 0 },                                      // 南墙：12-17 起是电房北墙（现有墙，按防火墙要求核）。此前和品质室共用
       { side: 'N', rect: R([x0, y1 - t / 2, d0, y1 + t / 2]), top: hSlab, z0: 0 }, { side: 'N', rect: R([d1, y1 - t / 2, x1, y1 + t / 2]), top: hSlab, z0: 0 },
-      { side: 'N', rect: R([d0, y1 - t / 2, d1, y1 + t / 2]), top: hSlab, z0: 2.5 },                                    // 北门门头
+      { side: 'N', rect: R([d0, y1 - t / 2, d1, y1 + t / 2]), top: hSlab, z0: materialDoors.height },                                    // 北门门头
       { side: 'N', rect: R([fd1, fy1 - t / 2, fx1, fy1 + t / 2]), top: hSlab, z0: 0 },                                  // 供料间北墙
-      { side: 'N', rect: R([fd0, fy1 - t / 2, fd1, fy1 + t / 2]), top: hSlab, z0: materialDoors.feedHeight },                                // 供料间北门门头
+      { side: 'N', rect: R([fd0, fy1 - t / 2, fd1, fy1 + t / 2]), top: hSlab, z0: materialDoors.height },                                // 供料间北门门头
     ],
-    door: R([d0, y1, d1, y1]), doorW: +(d1 - d0).toFixed(2), doorH: 2.5, doorX: [] as number[],
-    leaves: [[...R([d0, y1 - t / 2 - (d1 - d0) / 2, d0 + 0.05, y1 - t / 2]), 2.5], [...R([d1 - 0.05, y1 - t / 2 - (d1 - d0) / 2, d1, y1 - t / 2]), 2.5],   // 同一层平面，向原材料仓内开
+    door: R([d0, y1, d1, y1]), doorW: +(d1 - d0).toFixed(2), doorH: materialDoors.height, feedDoorH: materialDoors.height, doorX: [] as number[],
+    leaves: [[...R([d0, y1 - t / 2 - (d1 - d0) / 2, d0 + 0.05, y1 - t / 2]), materialDoors.height], [...R([d1 - 0.05, y1 - t / 2 - (d1 - d0) / 2, d1, y1 - t / 2]), materialDoors.height],   // 同一层平面，向原材料仓内开
       // 12-16 用户三维页截图（框住这樘门两边、箭头从供料间里指向北边东侧通道）「往外开门」：两扇改往北（东侧通道，疏散方向）开着。此前往南（供料间里）开
-      [...R([fd0, fy1 + t / 2, fd0 + 0.05, fy1 + t / 2 + (fd1 - fd0) / 2]), materialDoors.feedHeight], [...R([fd1 - 0.05, fy1 + t / 2, fd1, fy1 + t / 2 + (fd1 - fd0) / 2]), materialDoors.feedHeight]],   // 供料间北门两扇往北（东侧通道）开着
+      [...R([fd0, fy1 + t / 2, fd0 + 0.05, fy1 + t / 2 + (fd1 - fd0) / 2]), materialDoors.height], [...R([fd1 - 0.05, fy1 + t / 2, fd1, fy1 + t / 2 + (fd1 - fd0) / 2]), materialDoors.height]],   // 供料间北门两扇往北（东侧通道）开着
     feedDoor: R([fd0, fy1, fd1, fy1]), feedDoorW: +(fd1 - fd0).toFixed(2),   // 12-04 晚 供料间的门在北墙西头（线段）。12-04 下午在西墙
     feedDoorOut: true,   // 12-16「往外开门」：门扇往供料间外（北，东侧通道）开；CAD（make_cad_dxf）按这个画门扇。此前往供料间里开
     win: [...RAW_WIN, ...FEED_WIN].map(([a, b]) => R([x0 + t / 2, a, x0 + t / 2, b])), winSill, winHead,   // 西墙观察窗（甲级防火，线段，同 WALL26 win）：12-17 原材料仓 2 樘 + 供料间 4 樘，窗台 0.8。12-16 只有供料间 3 樘

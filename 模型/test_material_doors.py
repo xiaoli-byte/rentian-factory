@@ -9,8 +9,8 @@ import material_doors
 class MaterialDoorTest(unittest.TestCase):
     def test_sizes_and_schedule(self):
         doors = {it["room"]: it for it in door_codes.floor_items("26栋1F")}
-        for name, code, h in (("原材料仓", "FM甲2025", 2500), ("中央供料区", "FM甲2021", 2100),
-                              (material_doors.DELIVERY, "WM2025", 2500)):
+        for name, code, h in (("原材料仓", "FM甲2021", 2100), ("中央供料区", "FM甲2021", 2100),
+                              (material_doors.DELIVERY, "WM2021", 2100)):
             d = doors[name]
             self.assertEqual((d["kind"], d["code"], d["w"], d["h"]), ("双扇平开门", code, 2000, h))
         self.assertTrue(doors["中央供料区"]["out"])
@@ -19,13 +19,15 @@ class MaterialDoorTest(unittest.TestCase):
 
     def test_jambs(self):
         f = cad._wms()["FIRE26"]
-        for key, x0, x1, h in (("door", 21.06, 23.06, 2.5), ("feedDoor", 20.56, 22.56, 2.1)):
+        for key, x0, x1, h in (("door", 21.06, 23.06, 2.1), ("feedDoor", 20.56, 22.56, 2.1)):
             a, y, b, _ = f[key]
             self.assertEqual((a, b), (x0, x1))
             walls = [w for w in f["walls"] if w["side"] == "N" and w["rect"][1] < y < w["rect"][3]]
             self.assertTrue(any(w["z0"] == h and w["rect"][::2] == [a, b] for w in walls))
             self.assertFalse(any(w["z0"] == 0 and w["rect"][0] < b and w["rect"][2] > a for w in walls))
         self.assertEqual(f["room"]["doors"], [f["door"]])
+        self.assertEqual([leaf[4] for leaf in f["leaves"]], [2.1] * 4)
+        self.assertEqual((f["doorH"], f["feedDoorH"]), (2.1, 2.1))
 
     def test_window(self):
         import ezdxf

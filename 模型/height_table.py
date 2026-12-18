@@ -51,7 +51,7 @@ def table():
     z = {k: int(round(v * 1000)) for k, v in ((W.get("CRANE26") or {}).get("z") or {}).items()}
     hi = {k: int(round(v * 1000)) for k, v in ((W.get("LINK_CONV") or {}).get("hi") or {}).items() if k in ("up", "dn", "clear")}
     f26 = W.get("FIRE26") or {}
-    fdoor = "%d×%d" % (round(f26.get("doorW", 2.4) * 1000), round(f26.get("doorH", 2.5) * 1000))
+    fdoor = "%d×%d" % (round(f26.get("doorW", 2.0) * 1000), round(f26.get("doorH", 2.1) * 1000))
     link = {k: next((i for i in DC.floor_items(k) if i["link"]), None) for k in ("26栋1F", "28栋1F")}
     lk = lambda k: link[k]["size"] if link[k] else "—"
     feed = next((i for i in DC.floor_items("26栋1F") if i["ext"] and not i["link"] and "进料" in i["name"]), None)

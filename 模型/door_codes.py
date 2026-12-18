@@ -227,8 +227,10 @@ def _floor(key):
                 q = c["rects"][0]
                 away = ((q[0] + q[2]) / 2, (q[1] + q[3]) / 2)
         h = DOOR_H if kind not in ("卷帘门", "快速卷帘门") else (int(round(d["h"] * 1000)) if d.get("h") else WH_ROLL_H if key == "28栋1F" else None)   # 12-16 卷帘有图注高度的照用；仓库的 4000
-        if key == "26栋1F" and room == f26.get("name") and f26.get("doorH") and abs(w - round(f26.get("doorW", 0) * 1000)) <= 50:
-            h = int(round(f26["doorH"] * 1000))            # 原材料仓北墙的甲级防火门：布局数据 FIRE26.doorH（2.5 m）。此前门窗表按 2100
+        if key == "26栋1F" and room in (f26.get("name"), "中央供料区"):
+            stem = "feedDoor" if room == "中央供料区" else "door"
+            if f26.get(stem + "H") and abs(w - round(f26.get(stem + "W", 0) * 1000)) <= 50:
+                h = int(round(f26[stem + "H"] * 1000))
         out.append(dict(key=key, seg=list(s), mid=m, kind=kind, w=w, h=h, fire=fire,
                         room=room, note=note, ext=False, evac=evac, link=False, name=room, away=away, lab_out=bool(d.get("lab_out")),
                         out=bool(d.get("out"))))   # 12-16 往房间外开（供料间北门）
@@ -248,7 +250,7 @@ def _floor(key):
         evac = "疏散" in nm or "楼梯" in nm
         out.append(dict(key=key, seg=list(s), mid=((s[0] + s[2]) / 2, (s[1] + s[3]) / 2), kind="单扇平开门" if w < 1500 else "双扇平开门", w=w,   # 同 make_cad_dxf.draw_floor：外墙新开门 < 1.5 m 画一扇
                         h=int(round(src.get("h", DOOR_H / 1000.0) * 1000)), fire="", room=nm, ext=True, evac=evac, link=False, name=nm, away=None, lab_out=False,
-                        note="原窗南端改门，余窗2280，外开，门高及结构消防待核，不计疏散" if nm == "原材料仓进料门" else "外墙开洞，做过梁，结构复核；向室外开启" + ("（疏散门）" if evac else "")))
+                        note="原窗南端改门，余窗2280，外开，结构及消防待核，不计疏散" if nm == "原材料仓进料门" else "外墙开洞，做过梁，结构复核；向室外开启" + ("（疏散门）" if evac else "")))
     # 连廊门洞（外墙开洞，输送线穿过）
     bid = key[:3]
     b = next((x for x in W["buildings"] if x["id"] == bid), None)
