@@ -158,10 +158,11 @@ def collect(power=None):
                 sg = lt.get("seg") if isinstance(lt, dict) else lt
                 if sg and sz:
                     w_, h_, t_ = _wh(sz)
-                    ret_run = add(key, "暖", u["id"], "净化回风管", "风管", sg, w_ / 1000.0, h_, "%s 回风%s %s" % (u["id"], lt.get("typ","支管"), t_),
+                    ret_run = add(key, "暖", u["id"], "净化回风管", "风管", sg, (w_+50) / 1000.0, h_, "%s 回风%s %s" % (u["id"], lt.get("typ","支管"), t_),
                         under=lt.get("under"), rank=-.5 if lt.get("under")==4770 else 1)
                     if ret_run and lt.get("under"):
-                        ret_run.update(fixed_height=True,riser=lt.get("riser"),transition=lt.get("rise",0))
+                        ret_run.update(fixed_height=True,riser=lt.get("riser"),transition=lt.get("rise",0),
+                                       source=lt["source"],port=lt["port"],size=sz,flow=lt["q"])
                         ret_run["hb"]+=abs(ret_run["transition"])
         # 接管和送风支管同系统，避让其余各专业。按各末端实需流量变径。
         for lt in c["tails"]:
@@ -262,17 +263,16 @@ def collect(power=None):
         piece=add(e["key"],"暖","E%d"%e["no"],"排风管","风管",[n["start"],n["end"]],
                   n["width"]/1000,100,"E%d 窗端短接 700×100 外包740×140 GD-14"%e["no"],under=n["base"])
         piece.update(hb=n["top"]-n["base"],fixed_height=True,window_link=True)
-    # 28 栋二层 R1 回风独用 101 起的段号，原 011～021 退出，其他专业维持旧索引。
-    floor="28栋2F"
-    original=[it for it in items[floor] if it["kind"]!="净化回风管"]
-    returns=[it for it in items[floor] if it["kind"]=="净化回风管"]
-    if returns:
+    # 两层 R2 独用 201 起段号，R1 的其他专业保持原索引。
+    for floor,first,count in [("26栋3F",9,16),("28栋2F",11,11)]:
+        original=[it for it in items[floor] if it["kind"]!="净化回风管"]
+        returns=[it for it in items[floor] if it["kind"]=="净化回风管"]
         for n,it in enumerate(original,1):
-            it["id"]="%s-%03d"%(floor,n if n<=10 else n+11)
-        for n,it in enumerate(returns,101):
+            it["id"]="%s-%03d"%(floor,n if n<first else n+count)
+        for n,it in enumerate(returns,201):
             it["id"]="%s-%03d"%(floor,n)
         if len({i["id"] for i in items[floor]})!=len(items[floor]):
-            raise ValueError("R1 回风段号与原有专业冲突")
+            raise ValueError("R2 回风段号与原有专业冲突")
     runs = {k:[piece for it in water_tees(its) for piece in split_service(it)] for k,its in items.items()}
     return dict(items=runs, space=space, crane=crane, cz26=cz26)
 

@@ -220,8 +220,9 @@ def returns(design, key):
     for c in design["clean"]:
         if c["key"] != key or not c["rooms"]:
             continue
-        for i, (x, y) in enumerate(design["cducts"][c["id"]]["ret"], 1):
-            yield "R%02d" % i, (x-.20, y-.60, x+.20, y+.60)
+        system=design["cducts"][c["id"]]
+        for tag,(x,y) in zip(system["ret_ids"],system["ret"],strict=True):
+            yield tag, (x-.20, y-.60, x+.20, y+.60)
 
 
 def heights(key):

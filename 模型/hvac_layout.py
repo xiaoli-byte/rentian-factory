@@ -494,10 +494,10 @@ def louver_checks(fds, fas, exh, d_min, d_acc):
 # 总管都不放在洁净吊顶里：吊顶内梁下净空只有 0.2～0.6 m，走不了几万风量的总管。26栋1F 沿用匠芯原空调，工艺通风另核。
 CLEAN_DUCT = {
     "JK-26-3": dict(mode="grid", axis="x", at=24.6, lat="rows", hmax_lat=250, hmax_head=800, q_out=1000,
-                    where_head="屋面明装（保温、防雨）", pass_txt="回风分 5 点接至屋面板底，穿板定位须经结构与防水复核",
+                    where_head="屋面明装（保温、防雨）", pass_txt="回风分 4 点接至屋面板底，穿板定位须经结构与防水复核",
                     units=[dict(id="JK-26-3A", rng=(-1e9, 1e9), ahu=(22.6, 24.6), where="屋面（包装车间 2 上方），做基础、减振")]),
     "JK-28-2": dict(mode="grid", axis="y", at=-0.9, lat="windows", wall="W", hmax_lat=200, hmax_head=800, q_out=1000,
-                    where_head="西外墙外侧明装（保温、防雨）", pass_txt="回风分 8 路至西立面，5 路超出原窗洞水平范围，外墙接口须复核",
+                    where_head="西外墙外侧明装（保温、防雨）", pass_txt="回风八路至西墙，按安装外包复核开口及室外接驳，禁止擅自开孔",
                     units=[dict(id="JK-28-2A", rng=(-1e9, 1e9), ahu=(-0.9, 45.6), where="屋面，送、回风竖管沿西外墙外侧下到二层")]),
 }
 
@@ -548,7 +548,12 @@ def bank_width(size):
     return size[0]*size[1] + (size[0]-1)*BANK_SEP
 
 
-def return_pieces(cid, u, ret, axes, v):
+# 保留已发 R1 柱号。取消的编号不挪给其他柱使用。
+RETURN_IDS = {"JK-26-3": ("R01","R02","R04","R06","R08","R09","R11","R12"),
+              "JK-28-2": tuple("R%02d"%i for i in range(1,9))}
+
+
+def return_pieces(cid, u, ret, v):
     """侧接、汇集和接入总管的分段。风量为平衡初值，现场逐口调平。单位 m、mm、m³/h。"""
     segs = []
 
@@ -561,55 +566,63 @@ def return_pieces(cid, u, ret, axes, v):
         segs.append(dict(seg=[a, b], q=q, size=size, typ=typ, under=under))
 
     q = u["q_ret"]
+    codes = RETURN_IDS[cid]
+    if len(ret)!=len(codes):
+        raise ValueError((cid,"回风柱数量不符"))
     if cid == "JK-26-3":
-        # R1：按桥架分段，室内只到屋面接口。接口需另核原屋面结构及防水。
+        # 每两柱相向接入一个板底接口。两端各走半量，合流后竖段按两口选。
         u["takeoffs"] = []
-        for x,y,indices in [(1.17,16.0,(0,1,2)),(1.17,27.3,(3,4,5)),(17.20,9.60,(6,)),
-                            (17.20,16.0,(7,8)),(17.20,27.30,(9,10,11))]:
-            share=q/12
-            u["takeoffs"].append(((x,y),(600 if len(indices)==1 else 850,250),len(indices)*share))
-            ys=[ret[i][1] for i in indices]
-            if len(indices)>1:
-                run((x,min(ys)),(x,max(ys)),len(indices)*share,(850,250),"汇集",2920)
-            for i in indices:
-                p=ret[i]
-                run(p,(x,p[1]),share,(600,250),"柱侧接",2920)
-                segs[-1]["riser"]="R%02d"%(i+1)
+        for i,(x,y) in enumerate([(1.17,15.8),(1.17,30.2),(17.2,15.8),(17.2,36.55)]):
+            tap="U%02d"%(i+1)
+            u["takeoffs"].append(((x,y),(450,800),q/4))
+            for j in (2*i,2*i+1):
+                a,b=ret[j]
+                if (j%2==0)!=(b<y):
+                    raise ValueError("板底接口应位于两回风柱之间")
+                # 弯头外缘延足半个安装宽度，横管与纵管在同一端口相接。
+                run((a-.15 if a<x else a+.15,b),(x,b),q/8,(700,250),"柱侧接",2920)
+                segs[-1].update(riser=codes[j],source=codes[j],port=tap)
+                run((x,b+(.375 if b>y else -.375)),(x,y),q/8,(700,250),"分臂",2920)
+                segs[-1].update(source=codes[j],port=tap)
     elif cid == "JK-28-2":
-        # 东侧逐跨回至西立面，西侧独立短接。平行段每口独立，不能按双口同管计。
-        # 过轨段上抬，变高段按始末两端总外包检查。每段安装外包另计 100。
-        q0=q/8
-        wall=u["rhead"][0][0]
-        def part(a,b,z,typ="低段"):
-            run(a,b,q0,(1000,100),typ,z)
-        for j,(y,highs) in enumerate([(15.0,[]),(21.76,[(1.58,7.65),(11.26,16.60)]),
-                                       (28.85,[(4.05,5.20)]),(36.31,[(4.05,5.20)])]):
-            west,east=ret[2*j:2*j+2]
-            part((wall,west[1]),west,2900,"西柱侧接")
-            segs[-1]["riser"]="R%02d"%(2*j+1)
-            last=wall
-            for a,b in highs:
-                part((last,y),(a-.6,y),2900)
-                part((a-.6,y),(a,y),2900,"抬升过渡")
-                segs[-1]["rise"]=160
-                part((a,y),(b,y),3060,"跨轨")
-                end=b+(.31 if b>16 else .6)
-                part((b,y),(end,y),2900,"下降过渡")
-                segs[-1]["rise"]=-160
+        # 低梁下与跨轨段等截面。成对支管之间留 100，外侧保温在管综统一计入。
+        # 各路风量为调平起点，合计保持机组回风量。窄区 R02、04、07 单独限流。
+        west=u["rhead"][0][0]
+        low,high=2880,3060
+        routes=[
+            (16.43,3260,(2,800,120),[]),
+            (9.81,2100,(2,500,120),[]),
+            (23.31,3260,(2,800,120),[]),
+            (21.755,2000,(950,120),[(1.60,7.65),(11.26,16.55)]),
+            (27.36,3260,(2,800,120),[]),
+            (29.36,3260,(2,800,120),[(4.05,5.20)]),
+            (39.25,2280,(2,550,120),[]),
+            (37.04,3260,(2,800,120),[(4.05,5.20)])]
+        for j,(y,weight,size,lifts) in enumerate(routes):
+            tag=codes[j]
+            def part(a,b,typ="低段",z=low,dz=0):
+                run(a,b,q*weight/22680,size,typ,z)
+                segs[-1].update(source=tag,port="W"+tag[1:],rise=dz)
+            last=west
+            for a,b in lifts:
+                part((last,y),(a-.60,y))
+                part((a-.60,y),(a,y),"抬升过渡",low,high-low)
+                part((a,y),(b,y),"跨轨",high)
+                end=16.94 if b>16 else b+.60
+                part((b,y),(end,y),"下降过渡",low,low-high)
                 last=end
-            if j==0:
-                # 绕过东列结构柱，再从柱南接回风。弯头占位计至外边。
-                part((last,y),(16.35,y),2900)
-                part((16.85,y+.50),(16.85,east[1]-.50),2900)
-                part((17.35,east[1]),east,2900,"东柱侧接")
-                segs[-1]["riser"]="R02"
-                continue
-            if 16.91-last>.03:
-                part((last,y),(16.91,y),2900)
-            start=y+(.50 if east[1]<y else -.50)
-            part((17.41,start),(17.41,east[1]),2900,"东柱侧接")
-            segs[-1]["riser"]="R%02d"%(2*j+2)
-        u["rhead"][0]=(wall,15.0)
+            if j in (3,5):
+                x=17.44 if j==3 else 17.055
+                half=(bank_width(size)+50)/2000
+                if last<x-half-.001:
+                    part((last,y),(x-half,y))
+                part((x,y+half),(x,ret[j][1]-.55),"柱顶转接")
+            else:
+                part((last,y),(ret[j][0]+.20,y),"柱顶直接")
+            segs[-1]["riser"]=tag
+        u["rhead"]=[(west,min(r[0] for r in routes)),(west,max(r[0] for r in routes))]
+    if not math.isclose(sum(t["q"] for t in segs if t.get("riser")),q):
+        raise ValueError((cid,"回风量不平衡"))
     u["rlat"] = segs
     u["rlat_size"] = max((r["size"] for r in segs), key=bank_width)
 
@@ -668,7 +681,7 @@ def clean_ducts(fds, clean, win, model, V):
             if c["id"]=="JK-28-2":
                 # 在补开口位置确定后再偏移，避免改变相邻补开口的基准。
                 pos_s=[20.13 if abs(v-19.63)<.01 else 34.46 if abs(v-33.39)<.01 else v for v in pos_s]
-                pos_r=[15.00,21.76,28.85,36.31]  # R1 东侧独立回风，西侧短接按柱位另设
+                pos_r=[9.81,21.755,29.36,37.04]  # 东侧回风分四路从西侧引出
             pos_s.sort()
             pos_r.sort()
         else:
@@ -707,8 +720,8 @@ def clean_ducts(fds, clean, win, model, V):
             extra = [[p, (p[0], rlat[i // 2]["a"])] for i, p in enumerate(ret) if abs(p[1] - rlat[i // 2]["a"]) > .01]
         else:
             ret, rlat = [], []
-            for x, ys in [(0.41, [12.41, 17.16, 23.10, 26.10, 31.18, 38.18]),
-                          (17.96, [9.60, 12.78, 18.88, 26.25, 31.18, 39.90])]:
+            for x, ys in [(0.41, [12.41, 17.16, 26.10, 38.18]),
+                          (17.96, [12.78, 18.88, 31.18, 39.90])]:
                 ret += [(x, y) for y in ys]
                 rlat.append(dict(a=x, lo=min(ys), hi=max(max(ys), at)))
             extra = []
@@ -753,7 +766,7 @@ def clean_ducts(fds, clean, win, model, V):
             u["q_fresh"] = int(round(c["fresh"] * u["q"] / q_tot, -1))
             u["q_ret"] = u["q"] - u["q_fresh"]  # 混风段质量平衡初算，排风、泄压另核
             u["rhead_size"] = duct_multi(u["q_ret"], V["clean_main"], cfg["hmax_head"])
-            return_pieces(c["id"], u, ret, rmine, V["clean_main"])
+            return_pieces(c["id"], u, ret, V["clean_branch"])
             units.append(u)
         extra = []  # 回风接管均纳入分段与工程量
         # 分组管外的偏置末端用独立硬管。共线的两个出风口先合并、后变径。
@@ -774,7 +787,7 @@ def clean_ducts(fds, clean, win, model, V):
                     size=flat_bank(q,V["clean_branch"],200)
                     tails.append(dict(seg=[prev,p],q=q,size=size,axis=la["a"]))
                     prev=p
-        out[c["id"]] = dict(units=units, hepa=hepa, ret=ret, q_out=q_out, n_out=len(hepa), n_ret=len(ret), stubs=stubs, tails=tails, extra=extra, axis=ax, at=at,
+        out[c["id"]] = dict(units=units, hepa=hepa, ret=ret, ret_ids=RETURN_IDS[c["id"]], q_out=q_out, n_out=len(hepa), n_ret=len(ret), stubs=stubs, tails=tails, extra=extra, axis=ax, at=at,
                             where_head=cfg["where_head"], pass_txt=cfg["pass_txt"], hmax_lat=cfg["hmax_lat"], mode=cfg["mode"], lat_mode=cfg["lat"], new_open=new_open)
     return out
 

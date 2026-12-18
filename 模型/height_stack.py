@@ -402,16 +402,17 @@ def return_rows(d,h,k):
     track = cl.track(k)
     band = track.buffer(TRACK_HALF)
     out = []
-    for j,(x,y) in enumerate(clean_system(h,k)["ret"],1):
+    system=clean_system(h,k)
+    for j,(x,y) in zip(system["ret_ids"],system["ret"],strict=True):
         body = box(x-.20,y-.60,x+.20,y+.60)
         front = box(x+.2,y-.6,x+.8,y+.6) if x<9 else box(x-.8,y-.6,x-.2,y+.6)
         a,b = nearest_points(body,track)
         branches = [t for t in d["items"][k] if t["kind"]=="净化回风管" and
-                    t.get("riser")=="R%02d"%j]
+                    t.get("riser")==j]
         if len(branches)!=1:
             raise ValueError((k,j,"回风柱接管数量",len(branches)))
         t=branches[0]
-        out.append(dict(no="R%02d"%j,x=x,y=y,body=body,front=front,segment=t["id"],
+        out.append(dict(no=j,x=x,y=y,body=body,front=front,segment=t["id"],
                         under=t["under"],top=t["top"],dist=round(1000*body.distance(track)),
                         remaining=round(1000*(body.distance(track)-TRACK_HALF)),
                         front_ok=front.disjoint(band),nearest=(a,b)))

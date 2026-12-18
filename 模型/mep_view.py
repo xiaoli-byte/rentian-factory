@@ -161,6 +161,8 @@ def build(d,h,p,k,recorded=None):
             raise ValueError(a["id"])
         code="B" if a.get("bay_only") or need>s["b_high"] else "C" if need>s["b_low"] else ""
         info="宽 %d · 顶留 %d · %s"%(round(a["w"]*1000),a["ct"],BEAM[code])
+        if a.get("source") and a["kind"]=="净化回风管":
+            info+=" · %s 至 %s · %g m³/h"%(a["source"],a["port"],a["flow"])
         add(a["id"],family(a),a["label"],shapes[a["id"]],a["under"],a["top"],a,info)
     risers=[]
     openings=[]
@@ -176,7 +178,11 @@ def build(d,h,p,k,recorded=None):
         x,y,u,v=r
         front=box(u,y,u+.6,v) if x<9 else box(x-.6,y,x,v)
         gap,ci=min((g.distance(box(*c)),j+1) for j,c in enumerate(cols))
-        risers.append(dict(id=tag,x=round(g.centroid.x,3),y=round(g.centroid.y,3),
+        connected=[a["id"].split("-")[-1] for a in items if a.get("source")==tag and a["kind"]=="净化回风管"]
+        n,w,h0=(1,*branch["size"]) if len(branch["size"])==2 else branch["size"]
+        risers.append(dict(segments=connected,port=branch["port"],flow=branch["flow"],
+                           speed=round(branch["flow"]/3600*1.e6/(n*w*h0),3),
+                           spec=("%d 根 "%n if n>1 else "")+"%d×%d"%(w,h0),id=tag,x=round(g.centroid.x,3),y=round(g.centroid.y,3),
                            col="C%02d"%ci,dist=round(gap*1000),track=round(g.distance(band)*1000),
                            access=round(front.distance(band)*1000),top=branch["top"],
                            seg=branch["id"].split("-")[-1],clear=list(front.bounds)))
@@ -337,7 +343,7 @@ def export(out,three,beam_csv=None,revision=False):
     records=mb.read_beams(beam_csv,d["space"]) if beam_csv else {}
     keys=[k for k in mc.ORDER if not revision or k in ht.CLEAN_KEYS]
     data=[build(d,h,p,k,records.get(k)) for k in keys]
-    title="R1_两层回风柱与观察窗" if revision else "六层"
+    title="R2_两层各8根回风柱" if revision else "六层"
     out.mkdir(exist_ok=True,parents=True)
     with (out/(title+"三维构件坐标.csv")).open("w",encoding="utf-8-sig",newline="") as f:
         w=csv.writer(f)
@@ -368,6 +374,6 @@ if __name__=="__main__":
     ap.add_argument("--three",type=Path,required=True)
     ap.add_argument("--out",type=Path,required=True)
     ap.add_argument("--beam-csv",type=Path,help="补录矩形梁的西南、东北外边角与本层梁底，单位 mm，输出单独 D 工况")
-    ap.add_argument("--return-review",action="store_true",help="仅导出 R1 两层回风专项")
+    ap.add_argument("--return-review",action="store_true",help="仅导出 R2 两层回风专项")
     args=ap.parse_args()
     export(args.out,args.three,args.beam_csv,args.return_review)
