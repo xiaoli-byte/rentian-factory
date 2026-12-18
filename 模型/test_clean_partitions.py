@@ -12,6 +12,50 @@ import make_cad_dxf as cad
 
 
 class CleanPartitionTest(unittest.TestCase):
+    def test_wall_palette_and_monochrome_patterns(self):
+        self.addCleanup(setattr, cad, "DRAW_XDOORS", cad.DRAW_XDOORS)
+        import make_permit_walls as permit
+        from ezdxf.colors import aci2rgb
+        import itertools
+        import math
+        names = ("稔田-洁净隔墙", "稔田-新建隔墙", "稔田-井道隔墙", "稔田-玻璃隔断")
+        layers = {layer: c for layer, c, *_ in cad.LAYERS + permit.PW_LAYERS}
+        self.assertEqual(layers["报建-窗"], layers[names[-1]])
+        self.assertEqual(layers["稔田-原墙洁净覆板"], layers[names[0]])
+        self.assertEqual([permit.FILL[n][0] for n in names], ["SOLID", "ANSI31", "ANSI37", None])
+        # 避免青蓝相近、黑白后同纹及图例/实际窗线颜色漂移。
+        for src in (layers, {n: permit.FILL[n][2] for n in names}):
+            for a, b in itertools.combinations(names, 2):
+                self.assertGreater(math.dist(aci2rgb(src[a]), aci2rgb(src[b])), 160)
+        for n in names[1:]:
+            self.assertEqual(permit.FILL[n][2], layers[n])
+
+    def test_actual_clean_legend(self):
+        self.addCleanup(setattr, cad, "DRAW_XDOORS", cad.DRAW_XDOORS)
+        import make_permit_walls as pw
+        import ezdxf
+        from unittest.mock import patch
+        for key in fu.UPPER_CLEAN_ROOMS:
+            msp = ezdxf.new().modelspace()
+            sh = cad.Sheet.__new__(cad.Sheet)
+            sh.msp, sh.key = msp, key
+            with patch.object(pw, "KIND", "new"):
+                pw.legend(sh, msp, (0, 0, 42000, 29700), 100)
+            shapes = list(msp.query("HATCH"))
+            samples = [e for e in shapes if e.paths[0].vertices[0][0] < 26900]
+            panes = [box(*p.paths[0].vertices[0][:2], *p.paths[0].vertices[2][:2])
+                     for p in shapes if p not in samples]
+            self.assertEqual(len(panes), 4)
+            self.assertAlmostEqual(unary_union(panes).area, (24*18 - 12*7.2)*100**2)
+            self.assertFalse(unary_union(panes).contains(box(27600, 27600, 28600, 28100)))
+            self.assertCountEqual([(e.dxf.pattern_name, e.dxf.color) for e in samples],
+                                  [("SOLID", cad.PANEL_FILL), ("ANSI31", cad.BRICK_COLOR),
+                                   ("ANSI37", cad.SHAFT_COLOR)])
+            self.assertEqual(len(msp.query('LINE[layer=="报建-窗"]')), 3)
+            texts = [e.dxf.text for e in msp.query("TEXT")]
+            self.assertEqual(sum("J01～J11" in s for s in texts), 1)
+            self.assertEqual(sum("洁净彩钢板" in s for s in texts), 1)
+
     def test_wall_and_lining(self):
         for key, fl in fu.FLOORS.items():
             with self.subTest(floor=key):

@@ -48,12 +48,12 @@ KEEP = {"new": set(WALL_LAYERS) | {"稔田-卫生间", M.SHOWER_FILL, M.SHOWER_M
 # 新建墙按材料填充：图层 → (图案, 比例, 颜色, 图例说明)
 FILL = {
     "稔田-防火墙": ("SOLID", 1, 8, "防火墙（200 厚砌块，耐火 ≥ 3.00 h，砌到梁底 / 楼板底）"),
-    "稔田-新建隔墙": ("ANSI31", 12, 5, "新砌隔墙（轻质砖 / 砌块，厚度按图）"),
+    "稔田-新建隔墙": ("ANSI31", 12, M.BRICK_COLOR, "新砌隔墙（轻质砖 / 砌块，厚度按图）"),
     "稔田-装配式隔墙": ("ANSI37", 10, 150, "装配式隔墙（岩棉夹芯板，可拆装）"),
-    "稔田-洁净隔墙": ("ANSI33", 12, 4, "洁净隔墙（彩钢板，做到吊顶）"),
+    "稔田-洁净隔墙": ("SOLID", 1, M.PANEL_FILL, "洁净隔墙（岩棉芯彩钢板，封顶做法见对应楼层）"),
     "稔田-其它隔断": ("ANSI31", 8, 8, "其它隔断 / 隔板"),
-    "稔田-井道隔墙": ("ANSI35", 10, 6, "垂直输送机井道防火隔墙（100 厚，耐火 ≥ 1.00 h；进出箱口防火卷帘）"),   # 12-04
-    "稔田-玻璃隔断": (None, 0, 4, "观察窗 / 防火窗 / 玻璃隔断（三线窗，旁注窗型、宽度 mm）"),
+    "稔田-井道隔墙": ("ANSI37", 16, M.SHAFT_COLOR, "垂直输送机井道防火隔墙（100 厚，耐火 ≥ 1.00 h；进出箱口防火卷帘）"),   # 12-04
+    "稔田-玻璃隔断": (None, 0, M.GLASS_COLOR, "观察窗 / 防火窗 / 玻璃隔断（三线窗，旁注窗型、宽度 mm）"),
 }
 # 自动比较抓不到的（原有墙上的门、窗把墙断成小段；核心筒墙上新开的门），按定版手工补；replace = 这一块里自动算出的碎段不再单独标
 MANUAL_DEMO = M.MANUAL_DEMO   # 12-04 晚 挪到 make_cad_dxf（新建墙体图、平面布置图的底图也按它去掉整段拆的墙）
@@ -76,7 +76,7 @@ FLOOR_NOTES = {
                      "西南风淋按设备门净高2100控制，原洞不扩。西南外门门槛抬高150，须从槛顶复测净高，不足2100报设计处理。"]},
 }
 PW_LAYERS = [("报建-新建墙填充", 5, "Continuous", 13), ("报建-拆除墙", 1, "DASHED", 35), ("报建-拆除填充", 1, "Continuous", 13),
-             ("报建-开洞", 1, "Continuous", 35), ("报建-门标注", 7, "Continuous", 13), ("报建-图例", 7, "Continuous", 18), ("报建-窗", 4, "Continuous", 25),
+             ("报建-开洞", 1, "Continuous", 35), ("报建-门标注", 7, "Continuous", 13), ("报建-图例", 7, "Continuous", 18), ("报建-窗", M.GLASS_COLOR, "Continuous", 30),
              ("报建-墙体尺寸", 94, "Continuous", 13)]
 
 
@@ -420,7 +420,9 @@ def draw_window(sh, w, key=None):
         # 统一规格只标一次，短索引避开墙体连续尺寸线和读图区。
         pane = next(p for p in FU.FLOORS[key]["clean_windows"] if it and p["seg"] == it["seg"])
         side = -1 if pane["where"] == "电梯厅侧" else 1
-        cx, cy = sh.P((x0+x1)/2+nx*.37*side, (y0+y1)/2+ny*.37*side)
+        # 包装车间角窗让开电梯厅长尺寸线，只移索引，不动洞口。
+        shift = -.49 if key == "28栋2F" and pane["ref"] == "J09" else 0
+        cx, cy = sh.P((x0+x1)/2+nx*.37*side, (y0+y1)/2+ny*.37*side+shift)
         sh.text(pane["ref"], cx, cy, 200, "报建-门标注", rot=rot)
         return
     if it:                                                 # 12-16 编号、宽×高同门窗表，第二行窗台 / 窗顶标高
@@ -552,8 +554,6 @@ def process_floor(doc, msp, key, picked, base):
             if lay == "稔田-原墙洁净覆板":
                 continue
             pat, scl, col, _ = FILL.get(lay, ("ANSI31", 12, 5, ""))
-            if key in FU.UPPER_CLEAN_ROOMS and lay == "稔田-洁净隔墙":
-                col = 136
             if not pat:
                 continue
             part = unary_union(polys).intersection(newp)
@@ -1105,30 +1105,34 @@ def legend(sh, msp, fr, sc):
         if sh.key in FU.UPPER_CLEAN_ROOMS:
             windows = FU.FLOORS[sh.key]["clean_windows"]
             code = DC.find_win(sh.key, windows[0]["seg"])["code"]
-            def row(layer, text):
-                pat, scl, col, _ = FILL[layer]
-                return layer, (pat, scl, 136 if layer == "稔田-洁净隔墙" else col, text)
-            rows = [
-                row("稔田-洁净隔墙", "JQ  十万级组装车间及更衣区新隔墙  /  A级岩棉芯洁净彩钢板"),
-                row("稔田-玻璃隔断", f"J01～J{len(windows):02d}  {code} 固定防火观察窗  2000×1200  共{len(windows)}樘"),
-                row("稔田-玻璃隔断", "窗台 H+1.000  窗顶 H+2.200  双面齐平密封  更衣区不透视"),
-                row("稔田-新建隔墙", "非洁净区新砌墙及封堵  /  不适用于 JQ 墙段"),
-                row("稔田-井道隔墙", "输送井道防火隔墙  /  核心筒、楼梯及设备房防火分隔保留"),
-                row("稔田-洁净隔墙", "板墙接 H+3.000 密封吊顶  /  防火分隔延至梁、板底并封严"),
+            # 每种材料只画一次。颜色、图案、层名与墙身共用，黑白打印仍可辨读。
+            entries = [
+                ("稔田-洁净隔墙", "JQ  A级岩棉芯洁净彩钢板",
+                 "十万级组装车间及更衣区新隔墙，接 H+3.000 密封吊顶"),
+                ("稔田-玻璃隔断", f"J01～J{len(windows):02d}  {code}  固定防火观察窗  2000×1200  共{len(windows)}樘",
+                 "窗台 H+1.000  窗顶 H+2.200  双面齐平密封，更衣区不透视"),
+                ("稔田-新建隔墙", "非洁净区新砌墙及封堵",
+                 "轻质砖或砌块，厚度按图，JQ 墙段禁用"),
+                ("稔田-井道隔墙", "输送井道防火隔墙",
+                 "保留核心筒、楼梯及设备房防火分隔，延至梁或板底封严"),
             ]
+            rows = [(lay, (*FILL[lay][:3], (title, note))) for lay, title, note in entries]
     else:
         rows = [("报建-拆除墙", (None, 0, 1, "拆除的原有墙（红色虚框 + 斜线），在原有墙上断开处 = 开门洞")),
                 ("报建-开洞", (None, 0, 1, "外墙新开门洞（叉线框）")),
                 ("稔田-楼板开洞", (None, 0, 1, "楼板开洞（叉线框，垂直输送机井道，新开，须结构复核）"))]   # 12-04
-    ncol = 2 if M.CD and len(rows) > 3 else 1                # 施工图模式：图上方留白有限（28栋 的尺寸线高），图例排两列、行距收紧
+    ncol = 2 if len(rows) > 3 and (M.CD or sh.key in FU.UPPER_CLEAN_ROOMS) else 1                # 施工图模式：图上方留白有限（28栋 的尺寸线高），图例排两列、行距收紧
     per = int(math.ceil(len(rows) / ncol))
     x00 = x0
     for i, (lay, (pat, scl, col, txt)) in enumerate(rows):
         x0 = x00 + (i // per) * 125 * sc
-        y = y1 - (6 + (4.4 if M.CD else 5.2) * (i % per)) * sc
-        q = sbox(0, 0, 1, 1)
-        pts = [(x0, y - 1.6 * sc), (x0 + 9 * sc, y - 1.6 * sc), (x0 + 9 * sc, y + 1.6 * sc), (x0, y + 1.6 * sc)]
-        msp.add_lwpolyline(pts, close=True, dxfattribs=dict(layer=lay if lay.startswith("稔田") or lay.startswith("报建") else "报建-图例"))
+        paired = isinstance(txt, tuple)
+        spacing = 8.1 if paired else (4.4 if M.CD else 5.2)
+        y = y1 - ((7.6 if paired else 6) + spacing * (i % per)) * sc
+        h, w = (2.5, 10) if paired else (1.6, 9)
+        pts = [(x0+dx*sc, y+dy*sc) for dx,dy in ((0,-h),(w,-h),(w,h),(0,h))]
+        sample_layer = "报建-窗" if lay == "稔田-玻璃隔断" else lay
+        msp.add_lwpolyline(pts, close=True, dxfattribs=dict(layer=sample_layer))
         if KIND == "new" and pat:
             h = msp.add_hatch(color=col, dxfattribs=dict(layer="报建-新建墙填充"))
             if pat == "SOLID":
@@ -1137,8 +1141,8 @@ def legend(sh, msp, fr, sc):
                 h.set_pattern_fill(pat, scale=scl * 2, color=col)
             h.paths.add_polyline_path(pts, is_closed=True)
         if KIND == "new" and lay == "稔田-玻璃隔断":
-            for d in (-.6, 0, .6):
-                msp.add_line((x0, y+d*sc), (x0+9*sc, y+d*sc), dxfattribs=dict(layer="报建-窗"))
+            for d in (-h/3, 0, h/3):
+                msp.add_line((x0, y+d*sc), (x0+w*sc, y+d*sc), dxfattribs=dict(layer="报建-窗"))
         if KIND == "demo" and lay == "报建-拆除墙":
             h = msp.add_hatch(color=1, dxfattribs=dict(layer="报建-拆除填充"))
             h.set_pattern_fill("ANSI31", scale=16, color=1)
@@ -1146,7 +1150,11 @@ def legend(sh, msp, fr, sc):
         if KIND == "demo" and lay in ("报建-开洞", "稔田-楼板开洞"):
             msp.add_line(pts[0], pts[2], dxfattribs=dict(layer="报建-开洞"))
             msp.add_line(pts[1], pts[3], dxfattribs=dict(layer="报建-开洞"))
-        sh.text(txt, x0 + 11 * sc, y, 2.4 * sc, "报建-图例", align=TA.MIDDLE_LEFT)
+        if paired:
+            sh.text(txt[0], x0+12*sc, y+1.75*sc, 2.65*sc, "报建-图例", align=TA.MIDDLE_LEFT)
+            sh.text(txt[1], x0+12*sc, y-1.8*sc, 2.1*sc, "报建-图例", align=TA.MIDDLE_LEFT)
+        else:
+            sh.text(txt, x0 + 11 * sc, y, 2.4 * sc, "报建-图例", align=TA.MIDDLE_LEFT)
     if KIND == "new" and sh.key in FU.UPPER_CLEAN_ROOMS:
         # 图例右栏画标准观察窗立面，不与图中门窗串尺寸挤占位置。
         layer = "报建-图例"
@@ -1154,6 +1162,11 @@ def legend(sh, msp, fr, sc):
             return (fx0+(269+x)*sc, y1-y*sc)
         def rect(x, y, u, v, lay):
             sh.poly([pt(x,y),pt(u,y),pt(u,v),pt(x,v)], lay)
+        # 四个实板拼出窗洞，兼容不处理实填内环的打印驱动。
+        for x,y,u,v in [(0,0,24,4.8), (0,12,24,18), (0,4.8,6,12), (18,4.8,24,12)]:
+            gold = msp.add_hatch(color=M.PANEL_FILL, dxfattribs=dict(layer="报建-新建墙填充"))
+            gold.set_solid_fill(color=M.PANEL_FILL)
+            gold.paths.add_polyline_path([pt(x,y),pt(u,y),pt(u,v),pt(x,v)], is_closed=True)
         rect(0, 0, 24, 18, "稔田-洁净隔墙")
         rect(6, 4.8, 18, 12, "报建-窗")
         sh.poly([pt(8, 11), pt(11, 6.2)], "报建-窗", closed=False)
