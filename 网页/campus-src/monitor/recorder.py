@@ -11,10 +11,6 @@ import urllib.request
 from urllib.parse import quote
 import xml.etree.ElementTree as ET
 
-import av
-
-# libavformat diagnostics can contain an authenticated URL. Never forward them.
-av.logging.set_level(av.logging.PANIC)
 CHANNELS = range(1, 41)
 
 
@@ -25,6 +21,12 @@ class DirectOnly(urllib.request.HTTPRedirectHandler):
 
 class Recorder:
     def __init__(self, directory: Path):
+        # Browsing the model and exporting points require neither video package.
+        import av
+        from PIL import Image  # Required by VideoFrame.to_image().
+        # libavformat diagnostics can contain an authenticated URL. Never forward them.
+        av.logging.set_level(av.logging.PANIC)
+        self.av = av
         self.directory = directory
         self.lock = threading.Lock()
         self.status = (0., {})
@@ -67,7 +69,7 @@ class Recorder:
         track = channel * 100 + (1 if hd else 2)
         url = f"rtsp://{user}:{password}@{cfg['host']}:{int(cfg['rtspPort'])}/Streaming/Channels/{track}"
         opts = {"rtsp_transport": "tcp", "analyzeduration": "450000", "probesize": "350000"}
-        with av.open(url, options=opts, timeout=(7., 5.)) as container:
+        with self.av.open(url, options=opts, timeout=(7., 5.)) as container:
             video = container.streams.video[0]
             video.thread_count = 4 if hd else 2
             deadline = 0.

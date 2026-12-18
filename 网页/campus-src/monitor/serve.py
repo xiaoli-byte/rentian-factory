@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import closing
 import hmac
 import json
 from pathlib import Path
@@ -12,6 +13,7 @@ import sqlite3
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import urllib.request
 from urllib.parse import quote
@@ -25,21 +27,60 @@ sys.path.insert(0, str(LOCAL / "vendor"))
 sys.path.insert(0, str(HERE))
 from recorder import CHANNELS, DirectOnly, Recorder
 
-recorder = Recorder(LOCAL)
 TOKEN = secrets.token_urlsafe(32)
 TOUR_TOKEN = secrets.token_urlsafe(32)
 TOUR_ORIGINS = frozenset(("http://localhost:8776", "http://127.0.0.1:8776"))
 TOUR_API = re.compile(r"/api/(session|status|points|live/([1-9]|[1-3][0-9]|40)/(sd|hd))")
 SLOTS = threading.BoundedSemaphore(6)
 DB = LOCAL / "campus-points.sqlite3"
+SNAPSHOT = WEB.parent / "模型" / "摄像头点位.json"
 APP_ID = "rentian-campus-live-1"
 
 
+def validate_snapshot(document):
+    if not isinstance(document, dict) or set(document) != {"revision", "points"}:
+        raise ValueError("Invalid point snapshot")
+    rev, rows = document["revision"], document["points"]
+    if type(rev) is not int or not 1 <= rev < 2**63:
+        raise ValueError("Invalid point revision")
+    if not isinstance(rows, dict) or set(rows) != {str(i) for i in CHANNELS}:
+        raise ValueError("The snapshot must contain all 40 camera positions")
+    for channel, point in rows.items():
+        if point is None or not valid(point):
+            raise ValueError(f"Invalid point for channel {channel}")
+
+
+def export_points():
+    """Export one consistent read, without creating or modifying the local database."""
+    with closing(sqlite3.connect(DB.resolve().as_uri() + "?mode=ro", uri=True)) as db, db:
+        db.execute("BEGIN")
+        revision = db.execute("SELECT n FROM revision").fetchone()[0]
+        rows = {str(i): json.loads(data) for i, data in db.execute("SELECT id, data FROM points ORDER BY id")}
+    document = {"revision": revision, "points": rows}
+    validate_snapshot(document)
+    payload = json.dumps(document, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+    with tempfile.TemporaryDirectory(dir=SNAPSHOT.parent) as folder:
+        temp = Path(folder) / SNAPSHOT.name
+        temp.write_text(payload, encoding="utf-8", newline="\n")
+        temp.replace(SNAPSHOT)
+    print(f"Exported {len(rows)} camera positions (revision {revision}) to {SNAPSHOT}")
+
+
 def init_db():
-    with sqlite3.connect(DB) as db:
+    DB.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(DB)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
         db.execute("CREATE TABLE IF NOT EXISTS points (id INTEGER PRIMARY KEY, data TEXT)")
         db.execute("CREATE TABLE IF NOT EXISTS revision (n INTEGER NOT NULL)")
         db.execute("INSERT INTO revision SELECT 0 WHERE NOT EXISTS (SELECT 1 FROM revision)")
+        # A later revision with no rows means the operator deliberately removed all pins.
+        if db.execute("SELECT n FROM revision").fetchone()[0] or db.execute("SELECT 1 FROM points LIMIT 1").fetchone():
+            return
+        document = json.loads(SNAPSHOT.read_text(encoding="utf-8-sig"))
+        validate_snapshot(document)
+        db.executemany("INSERT INTO points (id, data) VALUES (?, ?)",
+                       [(int(i), json.dumps(point)) for i, point in document["points"].items()])
+        db.execute("UPDATE revision SET n=?", (document["revision"],))
 
 
 def valid(point):
@@ -74,7 +115,7 @@ def valid(point):
 
 
 def points(edit=None):
-    with sqlite3.connect(DB) as db:
+    with closing(sqlite3.connect(DB)) as db, db:
         db.execute("BEGIN IMMEDIATE" if edit else "BEGIN")
         rev = db.execute("SELECT n FROM revision").fetchone()[0]
         if edit:
@@ -190,7 +231,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({"key": TOUR_TOKEN})
         if self.path == "/api/status":
             try:
-                return self.reply(recorder.online())
+                return self.reply(self.server.recorder.online() if self.server.recorder else {})
             except (OSError, ValueError, KeyError):
                 return self.reply({})
         if self.path == "/api/points":
@@ -212,13 +253,15 @@ class Handler(BaseHTTPRequestHandler):
         return self.reply(status=404)
 
     def live(self, channel, hd):
+        if self.server.recorder is None:
+            return self.reply(status=204)
         if not SLOTS.acquire(timeout=2):
             return self.reply(status=429)
         started = False
         try:
             self.connection.settimeout(3)
             self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-            for jpg in recorder.frames(channel, hd):
+            for jpg in self.server.recorder.frames(channel, hd):
                 if not started:
                     self.start(200, "application/octet-stream")
                     started = True
@@ -250,14 +293,30 @@ def prepare_tour():
     return url + "#live"
 
 
+def local_recorder():
+    try:
+        source = Recorder(LOCAL)
+        cfg = source.config()
+        if all(cfg.get(k) for k in ("host", "httpPort", "rtspPort", "username", "password")):
+            return source
+    except (ImportError, OSError, ValueError, KeyError, TypeError):
+        pass
+    return None
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8796)
     parser.add_argument("--open", action="store_true")
     parser.add_argument("--tour", action="store_true", help="use the original localhost:8776 campus tour")
-    parser.add_argument("--test", action="store_true", help="use isolated test database")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--test", action="store_true", help="use isolated test database")
+    mode.add_argument("--export-points", action="store_true", help="update the Git snapshot from local points and exit")
     args = parser.parse_args()
     global DB
+    if args.export_points:
+        export_points()
+        return
     if args.test:
         DB = LOCAL / "campus-test.sqlite3"
     addr = f"127.0.0.1:{args.port}"
@@ -274,10 +333,10 @@ def main():
             return
         raise
     with server:
-        cfg = recorder.config()
-        if not cfg["password"] or not cfg["host"]:
-            raise ValueError("Check local NVR configuration")
         init_db()
+        server.recorder = local_recorder()
+        if server.recorder is None:
+            print("Point map only. Check local NVR configuration, PyAV and Pillow for live video.", flush=True)
         result = subprocess.run(["node", str(HERE / "build.mts")], cwd=WEB.parent, stdout=subprocess.PIPE,
                                 check=True, timeout=100)
         if not result.stdout.startswith(b"<!doctype html>") or result.stdout.count(b"__CAMPUS_KEY__") != 1:

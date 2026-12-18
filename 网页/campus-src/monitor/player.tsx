@@ -30,6 +30,11 @@ export function viewer(shell:HTMLElement){
     watch=window.setTimeout(()=>task.abort(),13000);
     try{
       const r=await api('live/'+active+'/'+(hd?'hd':'sd'),undefined,task.signal);
+      if(r.status===204){
+        clearTimeout(watch);
+        if(controller===task)display('off','本机未配置录像机或视频组件，可查看和调整点位。');
+        return;
+      }
       const reader=r.body!.getReader();
       // Length prefix and JPEG payload can span any number of HTTP chunks.
       const header=new Uint8Array(4);
