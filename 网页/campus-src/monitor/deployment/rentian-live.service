@@ -1,0 +1,29 @@
+[Unit]
+Description=Rentian live camera viewer
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=rentian-live
+Group=rentian-live
+WorkingDirectory=/opt/rentian-live/current/service
+ExecStart=/opt/rentian-live/venv/bin/python -B -u site_server.py --config-dir /etc/rentian-live --points points.json --port 18797
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=10s
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+UMask=0077
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target
