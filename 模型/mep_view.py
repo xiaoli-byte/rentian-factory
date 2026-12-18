@@ -1,5 +1,5 @@
 """按综合定位数据生成离线三维会审图。运行 mep_view.py --three <three@0.160.0 包目录> --out <目录>。
-模型以本层完成地面为 Z0。建筑定位、交叉 CSV 和几何共用坐标，不虚构梁与喷淋。
+模型以本层完成地面为 Z0。建筑定位、交叉 CSV 和几何共用坐标，推演梁另分层，不代表实测，既有喷淋未建模。
 """
 import argparse
 import csv
@@ -13,9 +13,10 @@ from shapely.ops import unary_union
 import ceiling_layout as cl
 import make_mep_coord as mc
 import height_table as ht
+import mep_beams as mb
 
-GROUPS = ["送风","回风","排风","桥架","给水","冷媒","排水","灯具","末端","柱网","吊顶","运输","隔墙","试排"]
-COLOR = ["077F89","1253AF","BC441D","CE8307","CE2B77","7F4DB9","61478B","DAC03B","47767C","7F92A4","96C7D9","566782","ACC0C9","D93B42"]
+GROUPS = ["送风","回风","排风","桥架","给水","冷媒","排水","灯具","末端","柱网","吊顶","运输","隔墙","试排","推演主梁","推演副梁","机组试占","检修带"]
+COLOR = ["077F89","1253AF","BC441D","CE8307","CE2B77","7F4DB9","61478B","DAC03B","47767C","7F92A4","96C7D9","566782","ACC0C9","D93B42","3D4963","986237","335A86","34AE8E"]
 BEAM = {"B":"走梁间","C":"避低梁","":"核梁底","P":"平面冲突","A":"空间不足"}
 
 
@@ -128,7 +129,7 @@ def trial_routes(h,k,s,items,shapes,mesh,add):
     return review
 
 
-def build(d,h,p,k):
+def build(d,h,p,k,recorded=None):
     import floors_upper as fu
     import make_cad_dxf as cad
     s=d["space"][k]
@@ -211,10 +212,12 @@ def build(d,h,p,k):
         add("T%03d"%(i+1),8,dict(ac="天花机",fresh="新风口",hepa="高效口",exhaust="排风口")[kind]+" "+lab,
             area,z,z+t,note="末端暂占高度，设备及支管须按样本核实")
     entries=[]
+    sections=[]
     for q in d["res"][k]["cross"]:
         a,b=q["a"],q["b"]
         hit=shapes[a["id"]].intersection(shapes[b["id"]])
         section=min(pieces(hit),key=lambda g:g.centroid.distance(Point(q["x"],q["y"])))
+        sections.append(section)
         pt=section.centroid
         if family(a)==6:
             pt=max((Point(pt) for pt in section.exterior.coords),key=paths[a["id"]].project)
@@ -222,12 +225,13 @@ def build(d,h,p,k):
                             x=q["x"],y=q["y"],z=q["upper_base"],base=b["top"],gap=q["clear_gap"],
                             req=mc._gap(a,b),head=q["headroom"],beam=BEAM[q["cls"]]))
     trials=trial_routes(h,k,s,items,shapes,mesh,add)
-    return dict(trials=trials,k=k,w=s["W"],d=s["D"],slab=s["slab"],low=s["b_low"],high=s["b_high"],mesh=mesh,
+    study=mb.study(cols,s,items,paths,shapes,mesh,entries,sections,profile,recorded)
+    return dict(study=study,plant=mb.unit_zone(h,k),trials=trials,k=k,w=s["W"],d=s["D"],slab=s["slab"],low=s["b_low"],high=s["b_high"],mesh=mesh,
                 joints=len(joints),num=len(items),cross=sorted(entries,key=lambda x:x["gap"]-x["req"]))
 
 
 def solid_cad(s,out):
-    """原坐标、毫米制分层 MESH。以构件编号为扩展数据，梁底单独标注，不放假梁。"""
+    """原坐标、毫米制分层 MESH。以构件编号为扩展数据，推演工况各自成层，仅 A 默认显示。"""
     import ezdxf
     from ezdxf import colors
     from shapely import constrained_delaunay_triangles, Polygon
@@ -239,7 +243,15 @@ def solid_cad(s,out):
         layer.rgb=colors.int2rgb(int(COLOR[i],16))
         if name in ("运输","隔墙","吊顶"):
             layer.off()
-    for id_,group,name,pts,note in s["mesh"]:
+    rows=list(s["mesh"])
+    for key,mode in s["study"].items():
+        for g in (14,15):
+            layer=doc.layers.add("补录-D-"+GROUPS[g][2:] if key=="D" else "假设-"+key+"-"+GROUPS[g])
+            layer.rgb=colors.int2rgb(int(COLOR[g],16))
+            if key!="A":
+                layer.off()
+        rows.extend(mode["beams"])
+    for id_,group,name,pts,note in rows:
         poly=[(x,y) for x,y,*_ in pts]
         if not Polygon(poly).exterior.is_ccw:
             poly.reverse()
@@ -255,7 +267,10 @@ def solid_cad(s,out):
         if not faces:
             raise ValueError((s["k"],id_,"空轮廓"))
         faces.extend([(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)])
-        mesh=m.add_mesh(dxfattribs={"layer":"M-"+GROUPS[group]})
+        layer=("假设-"+id_[0]+"-" if group in (14,15) else "M-")+GROUPS[group]
+        if group in (14,15) and id_.startswith("D-"):
+            layer="补录-D-"+GROUPS[group][2:]
+        mesh=m.add_mesh(dxfattribs={"layer":layer})
         with mesh.edit_data() as data:
             data.vertices=[(pt[0],pt[1],pt[j]) for j in (2,3) for pt in pts]
             data.faces=faces
@@ -264,15 +279,16 @@ def solid_cad(s,out):
     filename=out/(s["k"]+"_管线三维会审.dxf")
     doc.saveas(filename)
     checked=ezdxf.readfile(filename)
-    if len(checked.modelspace())!=len(s["mesh"]) or checked.audit().has_errors:
+    if len(checked.modelspace())!=len(rows) or checked.audit().has_errors:
         raise ValueError(filename)
 
 
-def export(out,three):
+def export(out,three,beam_csv=None):
     import make_hvac_system as hv
     import make_power_system as ps
     d,h,p=mc.get_design(),hv.get_design(),ps.get_design()
-    data=[build(d,h,p,k) for k in mc.ORDER]
+    records=mb.read_beams(beam_csv,d["space"]) if beam_csv else {}
+    data=[build(d,h,p,k,records.get(k)) for k in mc.ORDER]
     out.mkdir(exist_ok=True,parents=True)
     with (out/"六层三维构件坐标.csv").open("w",encoding="utf-8-sig",newline="") as f:
         w=csv.writer(f)
@@ -290,8 +306,9 @@ def export(out,three):
                 w.writerow([s["k"],t["code"],t["name"],"试排，非下料尺寸" if t["path"] else "仅有位置，无管路",
                             round(t["x"],3),round(t["y"],3),t.get("width"),t.get("lo"),t.get("hi"),t.get("beam"),
                             "、".join("%s / %d / %d"%tuple(a) for a in t["tests"]),json.dumps(t["path"])])
+    mb.write_checks(out,data)
     view=Path(__file__).with_name("mep_view.html").read_text(encoding="utf-8")
-    payload=json.dumps(dict(floors=data,groups=GROUPS,colors=COLOR),ensure_ascii=False,separators=(",",":")).replace("<","\\u003c")
+    payload=json.dumps(dict(floors=data,groups=GROUPS,colors=COLOR,states=mb.STATE,width=mb.WIDTH),ensure_ascii=False,separators=(",",":")).replace("<","\\u003c")
     library=(three/"build/three.min.js").read_text()
     page=view.replace("/*ENGINE*/","/*! "+(three/"LICENSE").read_text()+" */\n"+library).replace("/*MODEL*/",payload)
     (out/"六层管线三维复核.html").write_text(page,encoding="utf-8")
@@ -301,5 +318,6 @@ if __name__=="__main__":
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--three",type=Path,required=True)
     ap.add_argument("--out",type=Path,required=True)
+    ap.add_argument("--beam-csv",type=Path,help="补录矩形梁的西南、东北外边角与本层梁底，单位 mm，输出单独 D 工况")
     args=ap.parse_args()
-    export(args.out,args.three)
+    export(args.out,args.three,args.beam_csv)

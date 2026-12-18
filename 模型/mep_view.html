@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>稔田厂区 · 六层管线三维复核</title>
+<title>稔田厂区 · 梁网与管线三维复核</title>
 <style>
 :root{--ink:#173047;--teal:#00695e;--bg:#eff4f6;--dim:#4e6876;--line:#ccd9df}
 *{box-sizing:border-box}body{margin:0;font:14px/1.55 "PingFang SC","Microsoft Yahei",sans-serif;color:var(--ink);background:white}header,nav,.row,.tools,.tags,#plans{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -26,28 +26,40 @@ h3{font-size:14px;margin:13px 0 7px}p{margin:5px 0 8px}small,.muted{color:var(--
 #list button{display:flex;border:0;justify-content:space-between;width:100%;text-align:left;border-bottom:1px solid var(--line);border-radius:0;padding:9px 6px;font-size:13px;gap:7px}
 .alert{padding:9px 11px;border-radius:6px;background:#fff3de;color:#844419;font-size:12px;margin-top:14px}
 #picked{font-size:13px;padding:8px 15px;background:#f9fbfc;min-height:36px;border-top:1px solid var(--line)}
+
+.study{background:#fff6e1;border-bottom:1px solid #e8d8b9;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 14px;color:#804212;font-size:13px}
+.study select{font-weight:600;padding:4px 8px}
+#info{font-size:13px}.warn{color:#b23326}button.on .warn{color:white}
+#hits{overflow:auto;max-height:178px}#hits button{display:flex;justify-content:space-between;width:100%;border-width:0 0 1px;border-radius:0;padding:7px;font-size:13px}
+#summary{margin:10px 0 6px;background:#f2f6fa;padding:9px;font-size:13px}
+#roof:not([hidden]){color:#fff;background:#20557b;border-color:#20557b}
+#scene #stamp{position:absolute;top:10px;left:12px;font-size:12px;color:#784621;background:#fff9eeec;padding:5px 9px;pointer-events:none}
+#plans button{font-size:13px;padding:4px 8px}
 @media(max-width:960px){main{grid-template-columns:1fr;height:auto}#scene{height:56dvh;flex:auto}aside{border-top:1px solid var(--line)}header{padding:9px}header button{font-size:12px;padding:5px}#dir{display:none}#list{max-height:170px}}
 </style>
-<header><div><b>稔田厂区 · 管线三维复核</b>　<small>会审版　2026.12.18</small></div><nav id="floors"></nav></header>
+<header><div><b>稔田厂区 · 梁网与管线</b>　<small>推演会审　2026.12.18</small></div><nav id="floors"></nav></header>
 <main>
 <article>
+<div class="study"><b>梁位筛查</b><select id="scenario" aria-label="梁网工况"></select>
+<span id="note"></span><button id="roof" hidden>屋面机组与检修</button></div>
 <div class="tools">
 <button id="home">全层</button><button id="iso">轴测</button><button id="top">俯视</button><button id="east">东视</button><button id="south">南视</button>
 <label>水平剖切 <input type="range" id="cut" min="1900" max="5300" step="10" value="5300"><span id="level">全高</span></label>
 <label><input type="checkbox" id="local">只看附近</label><button id="reset">恢复图层</button>
 </div>
-<div id="scene"><div id="callouts"></div><div id="hint">左拖旋转　右拖平移　滚轮缩放　点选构件查标高</div><div id="dir">X 东　Y 北　Z 高</div></div>
+<div id="scene"><div id="stamp"></div><div id="callouts"></div><div id="hint">左拖旋转　右拖平移　滚轮缩放　点选构件查标高</div><div id="dir">X 东　Y 北　Z 高</div></div>
 <div id="picked">点选构件可查看安装外包及标高</div>
 <div class="tags" id="layers"></div></article>
 <aside>
 <h2 id="title"></h2><div id="count" class="muted"></div>
-<h3>定位视角</h3><div id="plans"></div>
+<div id="summary"></div><div id="plans"></div>
 <div id="info"></div>
-<h3>交叉点　<small>按余量升序 · mm · 红色试排另计</small></h3>
-<div class="muted">上段 / 下段　　　净距 / 控制　　　梁位条件</div>
+<div class="row"><h3>交叉区</h3><label><input type="checkbox" id="bay">只看走梁间</label></div>
+<div class="muted">上段 / 下段　　　净距 / 控制　　　推演结果</div>
 <div id="list"></div>
+<h3>沿程预警　<small>逐梁定位 · mm</small></h3><div class="row" id="switches"></div><div id="hits"></div>
 <div class="alert" id="risks"></div>
-<p class="muted">各层完成地面为 0。隔墙截短显示，吊顶为标高参照面，设备开孔未扣。连接点按同系统接驳处理。管道为安装外包，排水计坡降。灯体暂占 150，机身及支管按预留复核。点位详见交叉表及 GD-14、15。</p>
+<p class="muted">各层完成地面为 0。隔墙截短显示，吊顶为标高参照面，设备开孔未扣。连接点按同系统接驳处理。管道为安装外包，排水计坡降。灯体暂占 150，机身及支管按预留复核。梁位以柱心均值推演，跨中梁仅为敏感性检查。附属件按 50 顶留，运输区仅查实体外包。</p>
 </aside></main>
 <script>/*ENGINE*/</script>
 <script>
@@ -61,7 +73,11 @@ const light=new T.DirectionalLight(0xffffff,2.15);light.position.set(30,-40,70);
 const group=new T.Group(), marks=new T.Group();scene.add(group,marks)
 const plane=new T.Plane(new T.Vector3(0,0,-1),6)
 const ray=new T.Raycaster(), center=new T.Vector3(), visible=data.groups.map(()=>true)
-let s,az,el,size,focus=[],pins=[],selected,span,frame,outline
+let mode,activeBeam,roofMode=false,rows,selectedPair,az,s,el,size,focus=[],pins=[],selected,span,frame,outline
+const scenario=$('scenario')
+
+scenario.onchange=()=>{const current=selectedPair;use(data.floors.indexOf(s));if(current)$('list').children[s.cross.indexOf(current)].click()}
+$('bay').onchange=()=>Array.from($('list').children).forEach((b,j)=>{b.hidden=$('bay').checked&&s.cross[j].beam!=='走梁间';b.style.display=b.hidden?'none':''})
 function button(parent,text,fn){
  let b=document.createElement('button');b.textContent=text;b.onclick=fn;$(parent).append(b);return b
 }
@@ -124,7 +140,7 @@ function refresh(){
  const loc=$('local').checked
  for(const a of group.children){
   const [id,g]=a.userData.row, b=a.geometry.boundingBox,near=b.distanceToPoint(frame)<span
-  const key=focus.includes(id),faint=focus.length&&!key
+  const beam=g===14||g===15,key=focus.includes(id)||id===activeBeam,faint=focus.length&&!key
   const slice=key&&loc&&focus.length===2&&!focus[0].startsWith("E")?frame.x+'|'+frame.y:''
   if((a.userData.slice||'')!==slice){
    let points=a.userData.row[3]
@@ -139,9 +155,10 @@ function refresh(){
   }
   a.visible=visible[g]&&(!loc||near||key)
   const m=a.material
-  m.opacity=key?1:g===13?.80:g===10?.14:g===11?.22:g===12?.18:g===9?.32:faint?.17:.98
-  m.depthWrite=m.opacity>.5;a.renderOrder=m.depthWrite?0:1
-  a.children[0].material.opacity=key?.88:faint?.15:g>=9?.22:.5
+  m.color.set(id===activeBeam?'#de3c26':'#'+data.colors[g])
+  m.opacity=beam?(key?.64:focus.length?.23:.48):g===17?.22:key?1:g===13?.80:g===10?.14:g===11?.22:g===12?.18:g===9?.32:faint?.17:.98
+  m.depthWrite=!beam&&m.opacity>.5;a.renderOrder=m.depthWrite?0:1
+  a.children[0].material.opacity=key?.88:beam?.45:faint?.15:g>=9?.22:.5
   a.material.emissive.setHex(a===selected?0x655233:0)
  }
  draw()
@@ -155,23 +172,39 @@ function pin(txt,x,y,z){
  dot.position.set(x,y,z);marks.add(dot)
 }
 function normal(){az=.53;el=.70}
-function zoomAt(x,y,z,d,codes,title,details,b){
+function showMeshes(localRoom){
+ clear(group);rows=localRoom?localRoom.mesh:[...s.mesh,...mode.beams];rows.forEach(build)
+ roofMode=!!localRoom
+ $('stamp').textContent=localRoom?'屋面机组 · 局部示意，不代表屋面定位':scenario.value==='D'?'D · 仅核补录梁，不代表整层':'工况 '+scenario.value+' · 假设梁位，未经实测'
+ $('dir').textContent=localRoom?'局部轴向 · 屋面为 0':'X 东　Y 北　Z 高'
+ $('note').textContent=localRoom?'机组试占 · 不含外接弯头':scenario.value==='D'?'仅核已录梁边':'梁宽假设 '+data.width+' mm · 非实测'
+ outline.visible=!localRoom
+ for(let j=0;j<data.groups.length;j++)$('layers').children[j].style.display=(localRoom?[0,1,9,16,17].includes(j):j<16)?'flex':'none'
+}
+function zoomAt(x,y,z,d,codes,title,details,b,room){
+ if(room||roofMode)showMeshes(room)
+ activeBeam=null;selectedPair=null
+ if(b&&['hits','list'].includes(b.parentElement?.id)&&div.clientWidth>600)document.querySelector('aside').scrollTop=0
  visible.fill(true);document.querySelectorAll("#layers input").forEach(t=>t.checked=true)
  focus=codes;center.set(x,y,z);frame=center.clone();span=d*.64
  size=d;normal();selected=null;clear(marks);pins=[]
  $('cut').value=$('cut').max;$('local').checked=!!codes.length
  $('info').innerHTML='<b>'+title+'</b>'+details
- for(let t of document.querySelectorAll('#plans button,#list button'))t.classList.toggle('on',t===b)
- $('picked').textContent='点选构件查标高　·　现场既有喷淋及梁边线尚未建模'
+ for(let t of document.querySelectorAll('#plans button,#list button,#hits button'))t.classList.toggle('on',t===b)
+ $('picked').textContent='点选构件查标高　·　梁网为推演，既有喷淋未建模'
 }
 function overview(){
- zoomAt(s.w*.5,s.d*.5,2,Math.max(41,54*div.clientHeight/div.clientWidth),[],'全层布置','<p>管线按实际模型坐标叠合。余量按两段外包净距扣除项目控制值计算。</p>','')
+ zoomAt(s.w*.5,s.d*.5,2,Math.max(46,61*div.clientHeight/div.clientWidth),[],'全层布置','<p>深蓝灰为主梁，棕色为副梁。点下方预警可看相交范围与梁下差值。未遇假设梁也需核实现场。</p>','')
  el=1.12;az=1.26;refresh()
 }
 function pair(q,b){
  const gap=q.gap-q.req
  zoomAt(q.x,q.y,(q.z+q.base)/2000,3.5,[q.a,q.b],q.a+' 在上　/　'+q.b+' 在下',
  '<p><span class="num">'+q.gap+'</span> mm 净距　余 '+gap+' mm</p>上段底 '+q.z+'　下段顶 '+q.base+'<br>板下余量 '+q.head+'　'+q.beam+'<br><small>X '+q.x+'　Y '+q.y+' m</small>',b)
+ selectedPair=q
+ const t=q.checks[scenario.value]
+ activeBeam=t.st>=2?t.bm:null
+ $('info').innerHTML+='<p class="'+(t.st>=2?'warn':'')+'"><b>'+data.states[t.st]+'</b> '+(t.bm?t.id+' 对 '+t.bm+'　梁底 '+t.bottom+'，管顶 '+t.top+'，净距 '+t.gap+'，顶留 '+t.need:'仅限交叉范围，另查全段。')+'</p>'
  const up=s.mesh.find(t=>t[0]===q.a),dn=s.mesh.find(t=>t[0]===q.b)
  const color=t=>'#'+data.colors[t[1]]
  $('info').innerHTML+='<br><small>局部截取 ±1.42 m，可取消“只看附近”</small>'
@@ -183,27 +216,82 @@ function pair(q,b){
  el=.085;az=.82
  if(s.k==='28栋2F'&&q.a==='064'&&q.b==='009'){az=1.23;el=.027;size=2.08}
  line([q.mx,q.my,q.base/1000],[q.mx,q.my,q.z/1000],0xad2414)
- pin(q.a+' / '+q.b+'　净距 '+q.gap,q.mx,q.my,q.z/1000);refresh()
+ if(t.st>=2){
+  el=.39;az=.66;pin(t.bm+' · '+(t.gap<0?'超梁底 '+(-t.gap):'顶留差 '+(-t.left))+' mm',t.x,t.y,t.top/1000)
+ }else pin(q.a+' / '+q.b+'　管间 '+q.gap,q.mx,q.my,q.z/1000)
+ refresh()
+}
+function showHit(t,b){
+ const target=s.mesh.find(m=>m[0]===t.id)
+ const beam=mode.beams.find(m=>m[0]===t.bm)
+ const label=t.gap<0?'侵入 '+(-t.gap):'顶留差 '+(-t.left)
+ zoomAt(t.x,t.y,t.bottom/1000,3.6,[t.id,t.bm],t.id+' · '+target[2],
+ '<p class="warn"><b>'+t.bm+'　'+data.states[t.st]+'　'+label+' mm</b></p>梁底 '+t.bottom+'　外包顶 '+t.top+'　净距 '+t.gap+'<br>应留 '+t.need+'　扣留后 '+t.left+'<br><small>X '+t.x+'　Y '+t.y+' m　'+beam[2]+'</small><p>先量梁边和梁底。若梁位吻合，需移线或改断面后重核。此处未授权开梁。</p>',b)
+ activeBeam=t.bm;az=.72;el=.40
+ pin(t.id+' × '+t.bm+'　'+label,t.x,t.y,Math.max(t.top,t.bottom)/1000);refresh()
+}
+function showUnit(key){
+ const p=s.plant,trial=p.cases[key]
+ zoomAt(.25,.05,1,Math.max(11,17*div.clientHeight/div.clientWidth),[],p.code+' · 屋面机组试占',
+ '<p><b>'+p.flow+' m³/h</b>　新风 '+p.fresh+'，回风 '+p.ret+'</p>'+p.route+
+ '<p>柜体试占 7 × 2.8 m，检修侧试留 3 m。机组与直段分开示意，未设计转接、基础或开孔。</p>'+
+ '<p class="'+(trial.gap<0?'warn':'')+'">同高直段轴距 '+trial.space+'，'+(trial.gap<0?'重叠 '+(-trial.gap):'裸管净距 '+trial.gap)+' mm，未含保温、法兰及支架。</p><div class="row" id="variants"></div>',null,trial)
+ for(let v of Object.keys(p.cases))button('variants',v,()=>showUnit(v)).classList.toggle('on',v===key)
+ $('picked').textContent='送风 '+p.ducts[0].join('×')+'　回风 '+p.ducts[1].join('×')+'　·　非屋面定位。点「全层」返回。'
+ pin('机组试占',3.5,1.4,2.8);pin('抽芯检修带',3.5,-1.45,.15)
+ pin(trial.gap<0?'重叠 '+(-trial.gap):'净距 '+trial.gap,-3.5,1,1.42)
+ az=.22;el=.92;refresh()
+}
+function populate(){
+ const all=data.floors.filter(f=>f.study[scenario.value]).flatMap(f=>f.cross).filter(q=>q.beam==='走梁间')
+ const tally=a=>a.filter(q=>q.checks[scenario.value].st===3).length+' 碰梁 · '+a.filter(q=>q.checks[scenario.value].st===2).length+' 顶留不足'
+ const local=s.cross.filter(q=>q.beam==='走梁间')
+ $('summary').innerHTML='<b>'+(scenario.value==='D'?'已补录层走梁间 ':'六层走梁间 ')+all.length+' 处</b>　'+tally(all)+'<br>本层 '+local.length+' 处　'+tally(local)
+ $('roof').hidden=!s.plant
+ $('roof').onclick=()=>showUnit('错开试排')
+ $('switches').replaceChildren()
+ for(const [field,label] of [['runs','管线'],['extra','附属及试排']]){
+  const btn=button('switches',label+' '+mode[field].length,()=>{
+    for(const a of $('switches').children)a.classList.toggle('on',a===btn)
+    $('hits').replaceChildren()
+    for(const t of mode[field]){
+      const b=button('hits','',()=>showHit(t,b))
+      b.innerHTML='<b>'+t.id+' / '+t.bm+'</b><span>'+data.states[t.st]+'</span><span class="warn">'+(t.st===3?t.gap:t.left)+' mm</span>'
+    }
+    if(!mode[field].length)$('hits').textContent='当前工况无预警'
+    $('hits').scrollTop=0
+  })
+ }
+ $('switches').firstChild.click()
+ $('list').scrollTop=0;document.querySelector('aside').scrollTop=0
 }
 function use(i){
- s=data.floors[i];clear(group);s.mesh.forEach(build)
+ s=data.floors[i]
+ const previous=scenario.value
+ scenario.replaceChildren()
+ for(const [code,c] of Object.entries(s.study))scenario.add(new Option(code+'　'+c.title,code))
+ if(s.study[previous])scenario.value=previous
+ mode=s.study[scenario.value]
  if(outline){scene.remove(outline);outline.geometry.dispose();outline.material.dispose()}
  const corners=[[0,0],[s.w,0],[s.w,s.d],[0,s.d],[0,0]]
  outline=new T.Line(new T.BufferGeometry().setFromPoints(corners.map(([x,y])=>new T.Vector3(x,y,0))),new T.LineBasicMaterial({color:0x8ca2b4}))
- scene.add(outline)
+ scene.add(outline);showMeshes()
  $('cut').max=Math.ceil((s.slab+100)/10)*10
  $('title').textContent=s.k+'　管线综合'
  $('count').textContent=s.num+' 段管线　·　'+s.cross.length+' 处交叉　·　标高 mm'
- $('risks').textContent='低梁底 '+s.low+'，高梁底 '+s.high+'，暂估板底 '+s.slab+'。梁网和原消防未实测，图中不推测梁的位置。需复核孔洞、吊点、外包和安装顺序后再施工。'
+ $('risks').textContent='低梁底 '+s.low+'，高梁底 '+s.high+'，暂估板底 '+s.slab+'。缺结构梁平面与原消防坐标。严禁按假设梁定位开孔、下料或施工。'
  Array.from($('floors').children).forEach((b,j)=>b.classList.toggle('on',i===j))
  $('list').replaceChildren()
  s.cross.forEach(q=>{
   const b=button('list','',()=>pair(q,b))
-  b.innerHTML='<b>'+q.a+' / '+q.b+'</b><span>'+q.gap+' / '+q.req+'</span><span>'+q.beam+'</span>'
+  b.innerHTML='<b>'+q.a+' / '+q.b+'</b><span>'+q.gap+' / '+q.req+'</span><span class="'+(q.checks[scenario.value].st>=2?'warn':'')+'">'+data.states[q.checks[scenario.value].st]+'</span>'
  })
+ $('bay').onchange();populate()
  $('plans').replaceChildren()
  button('plans','整层',overview)
- button('plans','最紧交叉',()=>$('list').firstChild.click())
+ const first=mode.runs[0]
+ if(first)button('plans','沿程最紧',()=>{$('switches').firstChild.click();$('hits').firstChild.click()})
+ button('plans','最紧交叉',()=>Array.from($('list').children).find(b=>!b.hidden)?.click())
  if(i===4){
   const wc=button('plans','卫生间 E16',()=>{
    zoomAt(14.05,48.03,3.17,2.65,['F16','002','065','K16','058','059','L001'],'E16　北窗排风',
@@ -212,7 +300,9 @@ function use(i){
   })
   const col=button('plans','回风柱 R05',()=>{
    zoomAt(.5,26.64,2.73,3.16,['R05','008','017','018','061'],'R05　通顶回风柱',
-    '<p><span class="num">100</span> mm 横向净距</p>柱心北移 260 至 Y27.060。柱身北侧接回风，南侧避让 008 号送风管。柱前预留 600。',col)
+    '<p><span class="num">100</span> mm 横向净距</p>柱心北移 260 至 Y27.060。柱身北侧接回风，南侧避让 008 号送风管。柱前预留 600。另核柱顶与边梁，见附属预警。',col)
+   const hit=mode.extra.find(t=>t.id==='R05')
+   if(hit){activeBeam=hit.bm;$('info').innerHTML+='<p class="warn">'+hit.bm+'　梁底 '+hit.bottom+'，柱顶 '+hit.top+'，扣留后 '+hit.left+' mm</p>'}
    az=1.56;el=.29;pin('R05',.41,27.17,3.37);pin('008 送风',.82,25.81,3.4);refresh()
   })
  }
@@ -275,5 +365,5 @@ div.onpointerup=e=>{
  $('picked').textContent=[id,title,range,note].join('　·　');refresh()
 }
 div.onwheel=e=>{e.preventDefault();size=T.MathUtils.clamp(size*Math.exp(e.deltaY*.0015),.35,88);draw()}
-resize();use(4);$('plans').children[2].click();new ResizeObserver(resize).observe(div)
+resize();use(4);new ResizeObserver(resize).observe(div)
 </script></html>
