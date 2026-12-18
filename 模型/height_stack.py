@@ -407,7 +407,7 @@ def return_rows(d,h,k):
         front = box(x+.2,y-.6,x+.8,y+.6) if x<9 else box(x-.8,y-.6,x-.2,y+.6)
         a,b = nearest_points(body,track)
         branches = [t for t in d["items"][k] if t["kind"]=="净化回风管" and
-                    LineString(t["pts"]).distance(body.centroid)<.002]
+                    t.get("riser")=="R%02d"%j]
         if len(branches)!=1:
             raise ValueError((k,j,"回风柱接管数量",len(branches)))
         t=branches[0]

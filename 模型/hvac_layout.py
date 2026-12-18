@@ -494,10 +494,10 @@ def louver_checks(fds, fas, exh, d_min, d_acc):
 # 总管都不放在洁净吊顶里：吊顶内梁下净空只有 0.2～0.6 m，走不了几万风量的总管。26栋1F 采用独立的工业降温及排风系统。
 CLEAN_DUCT = {
     "JK-26-3": dict(mode="grid", axis="x", at=24.6, lat="rows", hmax_lat=250, hmax_head=800, q_out=1000,
-                    where_head="屋面明装（保温、防雨）", pass_txt="支管逐条穿屋面板下到吊顶内（屋面开洞要结构复核）",
+                    where_head="屋面明装（保温、防雨）", pass_txt="回风分 5 点接至屋面板底，穿板定位须经结构与防水复核",
                     units=[dict(id="JK-26-3A", rng=(-1e9, 1e9), ahu=(22.6, 24.6), where="屋面（包装车间 2 上方），做基础、减振")]),
     "JK-28-2": dict(mode="grid", axis="y", at=-0.9, lat="windows", wall="W", hmax_lat=200, hmax_head=800, q_out=1000,
-                    where_head="西外墙外侧明装（保温、防雨）", pass_txt="支管逐跨从窗洞上部进楼，进楼后上翻进吊顶",
+                    where_head="西外墙外侧明装（保温、防雨）", pass_txt="回风分 8 路至西立面，5 路超出原窗洞水平范围，外墙接口须复核",
                     units=[dict(id="JK-28-2A", rng=(-1e9, 1e9), ahu=(-0.9, 45.6), where="屋面，送、回风竖管沿西外墙外侧下到二层")]),
 }
 
@@ -562,24 +562,54 @@ def return_pieces(cid, u, ret, axes, v):
 
     q = u["q_ret"]
     if cid == "JK-26-3":
-        # 两个屋面接点各分前后三根柱，每条水平干管只计本侧三口。
-        for j, x in enumerate((1.25, 17.04)):
-            for side in (ret[j*6:j*6+3], ret[j*6+3:j*6+6]):
-                y0 = u["rhead"][0][1]
-                far = max(side, key=lambda p: abs(p[1]-y0))[1]
-                run((x, y0), (x, far), q/4, (1000, 250))
-                for p in side:
-                    run(p, (x, p[1]), q/12, (600, 250), "柱侧接")
-        u["takeoffs"] = [((x, u["rhead"][0][1]), (1000,500), q/2) for x in (1.25, 17.04)]
-        u["rhead"][0] = u["takeoffs"][0][0]
+        # R1：按桥架分段，室内只到屋面接口。接口需另核原屋面结构及防水。
+        u["takeoffs"] = []
+        for x,y,indices in [(1.17,16.0,(0,1,2)),(1.17,27.3,(3,4,5)),(17.20,9.60,(6,)),
+                            (17.20,16.0,(7,8)),(17.20,27.30,(9,10,11))]:
+            share=q/12
+            u["takeoffs"].append(((x,y),(600 if len(indices)==1 else 850,250),len(indices)*share))
+            ys=[ret[i][1] for i in indices]
+            if len(indices)>1:
+                run((x,min(ys)),(x,max(ys)),len(indices)*share,(850,250),"汇集",2920)
+            for i in indices:
+                p=ret[i]
+                run(p,(x,p[1]),share,(600,250),"柱侧接",2920)
+                segs[-1]["riser"]="R%02d"%(i+1)
     elif cid == "JK-28-2":
-        for j, r in enumerate(axes):
-            y = r["a"]
-            west, east = ret[j*2:j*2+2]
-            # 室外下降总管在墙外，跨窗至东柱先按全跨双口设计。
-            run((u["rhead"][0][0], y), (east[0], y), q/4, (900, 250))
-            for p in (west, east):
-                run(p, (p[0],y), q/8, (650,200), "柱侧接")
+        # 东侧逐跨回至西立面，西侧独立短接。平行段每口独立，不能按双口同管计。
+        # 过轨段上抬，变高段按始末两端总外包检查。每段安装外包另计 100。
+        q0=q/8
+        wall=u["rhead"][0][0]
+        def part(a,b,z,typ="低段"):
+            run(a,b,q0,(1000,100),typ,z)
+        for j,(y,highs) in enumerate([(15.0,[]),(21.76,[(1.58,7.65),(11.26,16.60)]),
+                                       (28.85,[(4.05,5.20)]),(36.31,[(4.05,5.20)])]):
+            west,east=ret[2*j:2*j+2]
+            part((wall,west[1]),west,2900,"西柱侧接")
+            segs[-1]["riser"]="R%02d"%(2*j+1)
+            last=wall
+            for a,b in highs:
+                part((last,y),(a-.6,y),2900)
+                part((a-.6,y),(a,y),2900,"抬升过渡")
+                segs[-1]["rise"]=160
+                part((a,y),(b,y),3060,"跨轨")
+                end=b+(.31 if b>16 else .6)
+                part((b,y),(end,y),2900,"下降过渡")
+                segs[-1]["rise"]=-160
+                last=end
+            if j==0:
+                # 绕过东列结构柱，再从柱南接回风。弯头占位计至外边。
+                part((last,y),(16.35,y),2900)
+                part((16.85,y+.50),(16.85,east[1]-.50),2900)
+                part((17.35,east[1]),east,2900,"东柱侧接")
+                segs[-1]["riser"]="R02"
+                continue
+            if 16.91-last>.03:
+                part((last,y),(16.91,y),2900)
+            start=y+(.50 if east[1]<y else -.50)
+            part((17.41,start),(17.41,east[1]),2900,"东柱侧接")
+            segs[-1]["riser"]="R%02d"%(2*j+2)
+        u["rhead"][0]=(wall,15.0)
     u["rlat"] = segs
     u["rlat_size"] = max((r["size"] for r in segs), key=bank_width)
 
@@ -638,7 +668,7 @@ def clean_ducts(fds, clean, win, model, V):
             if c["id"]=="JK-28-2":
                 # 在补开口位置确定后再偏移，避免改变相邻补开口的基准。
                 pos_s=[20.13 if abs(v-19.63)<.01 else 34.46 if abs(v-33.39)<.01 else v for v in pos_s]
-                pos_r=[21.85 if abs(v-22.53)<.01 else v for v in pos_r]
+                pos_r=[15.00,21.76,28.85,36.31]  # R1 东侧独立回风，西侧短接按柱位另设
             pos_s.sort()
             pos_r.sort()
         else:
@@ -670,15 +700,15 @@ def clean_ducts(fds, clean, win, model, V):
                     continue
                 # 面向室内，避让工位、门扇及检修面，接管折向同跨支管。
                 x0, x1 = 0.41, 17.74
-                ys = [(16.45, 14.35), (22.25, 21.00), (27.06, 27.95), (36.9, 36.29)]
+                ys = [(16.72, 9.36), (23.35, 18.50), (27.06, 26.40), (39.18, 37.42)]
                 yw, ye = ys[len(rlat)]
                 ret += [(x0, yw), (x1, ye)]
                 rlat.append(dict(a=v, lo=at, hi=x1))
             extra = [[p, (p[0], rlat[i // 2]["a"])] for i, p in enumerate(ret) if abs(p[1] - rlat[i // 2]["a"]) > .01]
         else:
             ret, rlat = [], []
-            for x, ys in [(0.41, [13.50, 16.90, 22.90, 27.1, 34.55, 40.7]),
-                          (17.96, [9.50, 14.4, 19.80, 28.45, 34.55, 40.7])]:
+            for x, ys in [(0.41, [12.41, 17.16, 23.10, 26.10, 31.18, 38.18]),
+                          (17.96, [9.60, 12.78, 18.88, 26.25, 31.18, 39.90])]:
                 ret += [(x, y) for y in ys]
                 rlat.append(dict(a=x, lo=min(ys), hi=max(max(ys), at)))
             extra = []

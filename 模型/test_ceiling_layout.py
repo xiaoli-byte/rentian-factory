@@ -266,6 +266,42 @@ class ProjectTest(unittest.TestCase):
                 self.assertFalse(any(access.intersects(o) for o in obs), (k,code))
                 self.assertGreaterEqual(access.distance(cl.track(k)),cl.TRACK_HALF)
 
+    def test_return_revision(self):
+        from shapely.geometry import Polygon
+        import mep_view
+        for k,n,adjacent,taps in [("26栋3F",12,6,5),("28栋2F",8,4,0)]:
+            model=mep_view.build(self.m,self.h,self.p,k)
+            self.assertEqual(len(model["risers"]),n)
+            self.assertEqual(sum(r["dist"]==50 for r in model["risers"]),adjacent)
+            self.assertTrue(all(r["dist"]>=50 and min(r["track"],r["access"])>0 for r in model["risers"]))
+            mesh=model["mesh"]
+            self.assertEqual(sum(g==18 for _,g,*_ in mesh),11)
+            self.assertEqual(sum(g==1 and a.startswith("U") for a,g,*_ in mesh),taps)
+            ids={a for a,g,*_ in mesh if g==1}
+            for mode,case in model["study"].items():
+                self.assertFalse(ids.intersection(t["id"] for t in case["runs"]+case["extra"]),(k,mode))
+            solids=[(a,g,Polygon([v[:2] for v in vertices]),min(p[2] for p in vertices),max(p[3] for p in vertices))
+                    for a,g,_,vertices,_ in mesh]
+            # 回风管、柱和上翻段与其他外包逐件复核。穿吊顶的收口及检修带不按实体计。
+            for a,g,shape,lo,hi in solids:
+                if g!=1:
+                    continue
+                for b,f,region,bot,top in solids:
+                    if f not in (1,10,19) and min(hi,top)>max(lo,bot):
+                        self.assertLess(shape.intersection(region).area,1,(k,a,b))
+            routes=[item["id"] for item in self.m["items"][k]]
+            self.assertEqual(len(routes),len(set(routes)))
+
+    def test_return_transitions(self):
+        import mep_view
+        rows=[r for r in self.m["items"]["28栋2F"] if r.get("transition")]
+        self.assertEqual(len(rows),8)
+        for r in rows:
+            start,end=r["pts"]
+            levels=[mep_view.profile(r,LineString(r["pts"]),v) for v in (start,end)]
+            self.assertEqual(sorted(levels),[(2900,3100),(3060,3260)])
+            self.assertEqual(levels[1][0]-levels[0][0],r["transition"])
+
     def test_power_and_air(self):
         t = self.h["industrial"]["thermal"]
         self.assertEqual(sum(t["kw"].values()), self.p["floors"]["26栋1F"]["mach_kw"])

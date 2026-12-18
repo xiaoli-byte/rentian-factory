@@ -15,8 +15,8 @@ import make_mep_coord as mc
 import height_table as ht
 import mep_beams as mb
 
-GROUPS = ["送风","回风","排风","桥架","给水","冷媒","排水","灯具","末端","柱网","吊顶","运输","隔墙","试排","推演主梁","推演副梁","机组试占","检修带"]
-COLOR = ["077F89","1253AF","BC441D","CE8307","CE2B77","7F4DB9","61478B","DAC03B","47767C","7F92A4","96C7D9","566782","ACC0C9","D93B42","3D4963","986237","335A86","34AE8E"]
+GROUPS = ["送风","回风","排风","桥架","给水","冷媒","排水","灯具","末端","柱网","吊顶","运输","隔墙","试排","推演主梁","推演副梁","机组试占","检修带","观察窗","柱前留空"]
+COLOR = ["077F89","1253AF","BC441D","CE8307","CE2B77","7F4DB9","61478B","DAC03B","47767C","7F92A4","96C7D9","566782","ACC0C9","D93B42","3D4963","986237","335A86","34AE8E","0AB5BC","E39528"]
 BEAM = {"B":"走梁间","C":"避低梁","":"核梁底","P":"平面冲突","A":"空间不足"}
 
 
@@ -30,6 +30,11 @@ def family(a):
 
 def profile(a,path,point):
     """从上游顺坡至末点，尺寸含支架。累计落差不在弯头处归零。"""
+    dz=a.get("transition",0)
+    if dz:
+        f=path.project(Point(point),normalized=True)
+        offset=round(abs(dz)*(f if dz>0 else 1-f))
+        return a["under"]+offset,a["top"]-abs(dz)+offset
     if family(a)!=6:
         return a["under"],a["top"]
     fall=round(26*path.length)
@@ -157,11 +162,37 @@ def build(d,h,p,k,recorded=None):
         code="B" if a.get("bay_only") or need>s["b_high"] else "C" if need>s["b_low"] else ""
         info="宽 %d · 顶留 %d · %s"%(round(a["w"]*1000),a["ct"],BEAM[code])
         add(a["id"],family(a),a["label"],shapes[a["id"]],a["under"],a["top"],a,info)
+    risers=[]
+    openings=[]
+    cols=fu.fl_cols(fu.FLOORS[k]) if k in fu.FLOORS else h["W"]["COLS"+k[:2]]
+    band=cl.track(k).buffer(ht.TRACK_HALF)
     for tag,r in cl.returns(h,k):
         g=box(*r)
-        branch,=[a for a in items if a["kind"]=="净化回风管" and paths[a["id"]].distance(g.centroid)<.002]
+        branch,=[a for a in items if a["kind"]=="净化回风管" and a.get("riser")==tag]
         avoid(tag,g,0,branch["top"],lambda a:a["kind"]=="净化回风管")
+        if g.intersection(shapes[branch["id"]]).area<.05:
+            raise ValueError((k,tag,"接管没有落在柱顶"))
         add(tag,1,"通顶回风柱",g,0,branch["top"],note="密封接 "+branch["id"])
+        x,y,u,v=r
+        front=box(u,y,u+.6,v) if x<9 else box(x-.6,y,x,v)
+        gap,ci=min((g.distance(box(*c)),j+1) for j,c in enumerate(cols))
+        risers.append(dict(id=tag,x=round(g.centroid.x,3),y=round(g.centroid.y,3),
+                           col="C%02d"%ci,dist=round(gap*1000),track=round(g.distance(band)*1000),
+                           access=round(front.distance(band)*1000),top=branch["top"],
+                           seg=branch["id"].split("-")[-1],clear=list(front.bounds)))
+    # 26 栋三层室内段止于板底。上翻外包计入沿程复核，不能当作穿板开洞图。
+    if k=="26栋3F":
+        unit,=h["cducts"]["JK-26-3"]["units"]
+        for i,((x,y),(w,height),q) in enumerate(unit["takeoffs"],1):
+            dx,dy=(w+100)/2000,(height+100)/2000
+            g=box(x-dx,y-dy,x+dx,y+dy)
+            top=max(a["top"] for a in items if a["kind"]=="净化回风管"
+                    and shapes[a["id"]].intersection(g).area>1.e-6)
+            tag="U%02d"%i
+            avoid(tag,g,top,s["slab"],lambda a:False)
+            if any(g.intersects(box(*c)) for c in cols):
+                raise ValueError((tag,"接管碰柱"))
+            add(tag,1,"回风接至板底",g,top,s["slab"],note="%.1f m³/h · 屋面接口试排，禁止据此开洞"%q)
     for e in h["exh"]:
         if e["key"]!=k or not e.get("neck"):
             continue
@@ -169,15 +200,23 @@ def build(d,h,p,k,recorded=None):
             g=box(*e[b])
             avoid(tag,g,lo,3410,lambda a:a["sys"]=="E16")
             add(tag,2,label,g,lo,3410,note="梁间 · 详 GD-14")
-    cols=fu.fl_cols(fu.FLOORS[k]) if k in fu.FLOORS else h["W"]["COLS"+k[:2]]
     for i,r in enumerate(cols):
         g=box(*r)
         avoid("柱",g,0,s["slab"],lambda a:False)
         add("C%02d"%(i+1),9,"结构柱",g,0,s["slab"])
     wall=h["fds"][k]
+    if risers:
+        for win in wall["wins"]:
+            x,y,u,v=win["seg"]
+            outline=LineString([(x,y),(u,v)]).buffer(win["t"]/2,cap_style=2)
+            openings.append((win,outline))
+    cutouts=unary_union([g for _,g in openings])
     for i,a in enumerate(wall["walls"] or cad.walls_from_rooms(wall)):
         g=LineString(a["seg"]).buffer(a["t"]/2,cap_style=2)
-        add("W%d"%i,12,"隔墙定位",g,0,1100,note="截短示意 · 非墙顶标高")
+        if openings and (a.get("kind")=="洁净隔墙" or g.intersection(cutouts).area>1e-5):
+            add("W%d"%i,12,"隔墙定位",g.difference(cutouts),0,ht.CLEAN_MM,note="围护示意 · 防火分隔另核")
+        else:
+            add("W%d"%i,12,"隔墙定位",g,0,1100,note="截短示意 · 非墙顶标高")
     for tag,(z,rs) in s["ceil"].items():
         thickness=ht.CLEAN_PANEL if k in ht.CLEAN_KEYS and tag!="卫生间" else ht.GRID_DEPTH
         for r in rs:
@@ -226,7 +265,15 @@ def build(d,h,p,k,recorded=None):
                             req=mc._gap(a,b),head=q["headroom"],beam=BEAM[q["cls"]]))
     trials=trial_routes(h,k,s,items,shapes,mesh,add)
     study=mb.study(cols,s,items,paths,shapes,mesh,entries,sections,profile,recorded)
-    return dict(study=study,plant=mb.unit_zone(h,k),trials=trials,k=k,w=s["W"],d=s["D"],slab=s["slab"],low=s["b_low"],high=s["b_high"],mesh=mesh,
+    for win,g in openings:
+        uid=win["ref"]
+        lo,hi=round(win["sill"]*1000),round(win["top"]*1000)
+        add(uid,18,win["where"]+"观察窗",g,lo,hi,note="2000×1200 · 双面齐平")
+        add("W"+uid,12,"窗下板",g,0,lo)
+        add("W"+uid,12,"窗上板",g,hi,ht.CLEAN_MM)
+    for r in risers:
+        add("F"+r["id"],19,"百叶前检修带",box(*r["clear"]),0,1050,note="600 留空 · 非实体")
+    return dict(risers=risers,study=study,plant=mb.unit_zone(h,k),trials=trials,k=k,w=s["W"],d=s["D"],slab=s["slab"],low=s["b_low"],high=s["b_high"],mesh=mesh,
                 joints=len(joints),num=len(items),cross=sorted(entries,key=lambda x:x["gap"]-x["req"]))
 
 
@@ -283,14 +330,16 @@ def solid_cad(s,out):
         raise ValueError(filename)
 
 
-def export(out,three,beam_csv=None):
+def export(out,three,beam_csv=None,revision=False):
     import make_hvac_system as hv
     import make_power_system as ps
     d,h,p=mc.get_design(),hv.get_design(),ps.get_design()
     records=mb.read_beams(beam_csv,d["space"]) if beam_csv else {}
-    data=[build(d,h,p,k,records.get(k)) for k in mc.ORDER]
+    keys=[k for k in mc.ORDER if not revision or k in ht.CLEAN_KEYS]
+    data=[build(d,h,p,k,records.get(k)) for k in keys]
+    title="R1_两层回风柱与观察窗" if revision else "六层"
     out.mkdir(exist_ok=True,parents=True)
-    with (out/"六层三维构件坐标.csv").open("w",encoding="utf-8-sig",newline="") as f:
+    with (out/(title+"三维构件坐标.csv")).open("w",encoding="utf-8-sig",newline="") as f:
         w=csv.writer(f)
         w.writerow(["楼层","编号","图层","名称","外包轮廓顶点 X,Y,底Z,顶Z（mm）","说明"])
         for s in data:
@@ -311,7 +360,7 @@ def export(out,three,beam_csv=None):
     payload=json.dumps(dict(floors=data,groups=GROUPS,colors=COLOR,states=mb.STATE,width=mb.WIDTH),ensure_ascii=False,separators=(",",":")).replace("<","\\u003c")
     library=(three/"build/three.min.js").read_text()
     page=view.replace("/*ENGINE*/","/*! "+(three/"LICENSE").read_text()+" */\n"+library).replace("/*MODEL*/",payload)
-    (out/"六层管线三维复核.html").write_text(page,encoding="utf-8")
+    (out/(title+"管线三维复核.html")).write_text(page,encoding="utf-8")
 
 
 if __name__=="__main__":
@@ -319,5 +368,6 @@ if __name__=="__main__":
     ap.add_argument("--three",type=Path,required=True)
     ap.add_argument("--out",type=Path,required=True)
     ap.add_argument("--beam-csv",type=Path,help="补录矩形梁的西南、东北外边角与本层梁底，单位 mm，输出单独 D 工况")
+    ap.add_argument("--return-review",action="store_true",help="仅导出 R1 两层回风专项")
     args=ap.parse_args()
-    export(args.out,args.three,args.beam_csv)
+    export(args.out,args.three,args.beam_csv,args.return_review)

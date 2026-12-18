@@ -119,7 +119,7 @@ class CleanPartitionTest(unittest.TestCase):
                     if x == u == a == c or y == v == b == d:
                         gaps.append(round(1000 * LineString([(x,y),(u,v)]).distance(
                             LineString([(a,b),(c,d)]))))
-            self.assertEqual(min(gaps), 1500)
+            self.assertEqual(min(gaps), 850 if key=="28栋2F" else 1500)
             self.assertGreater(min(gaps), cp.MIN_PIER_MM)
             for name, q, *_ in fl["entries"]:
                 if name == "风淋":

@@ -1257,8 +1257,8 @@ def build_sheets(D, recs_ac, recs_duct, path):
             gap = "主梁下 %d，副梁下 %d" % (c["gap_main"], c["gap_sub"])
             lim = min(c["gap_main"], c["gap_sub"])
             if key in CLEAN_KEYS:
-                ok = ("板顶至低梁 %d。送风支管高 %d，回风汇管高 250。风管外包另加 100、上留 50，按管综走梁间，禁止降顶。"
-                      % (lim, D["cducts"]["JK-%s-%s"%(key[:2],key[3])]["hmax_lat"]))
+                ok = ("板顶至低梁 %d。送风支管高 %d，回风管高 %d。外包另加 100、上留 50，过轨按 R1 变高，禁止降顶。"
+                      % (lim, D["cducts"]["JK-%s-%s"%(key[:2],key[3])]["hmax_lat"],250 if key=="26栋3F" else 100))
             else:
                 ok = "板顶至低梁 %d。另扣保温、横担及上部预留 150，局部不足处改走梁间。" % lim
         else:

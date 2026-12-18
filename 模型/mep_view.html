@@ -59,7 +59,7 @@ h3{font-size:14px;margin:13px 0 7px}p{margin:5px 0 8px}small,.muted{color:var(--
 <div id="list"></div>
 <h3>沿程预警　<small>逐梁定位 · mm</small></h3><div class="row" id="switches"></div><div id="hits"></div>
 <div class="alert" id="risks"></div>
-<p class="muted">各层完成地面为 0。隔墙截短显示，吊顶为标高参照面，设备开孔未扣。连接点按同系统接驳处理。管道为安装外包，排水计坡降。灯体暂占 150，机身及支管按预留复核。梁位以柱心均值推演，跨中梁仅为敏感性检查。附属件按 50 顶留，运输区仅查实体外包。</p>
+<p class="muted">各层完成地面为 0。洁净隔墙示意至吊顶，其他隔墙截短显示，吊顶为标高参照面，设备开孔未扣。连接点按同系统接驳处理。管道为安装外包，排水计坡降。灯体暂占 150，机身及支管按预留复核。梁位以柱心均值推演，跨中梁仅为敏感性检查。附属件按 50 顶留，运输区仅查实体外包。</p>
 </aside></main>
 <script>/*ENGINE*/</script>
 <script>
@@ -74,6 +74,12 @@ const group=new T.Group(), marks=new T.Group();scene.add(group,marks)
 const plane=new T.Plane(new T.Vector3(0,0,-1),6)
 const ray=new T.Raycaster(), center=new T.Vector3(), visible=data.groups.map(()=>true)
 let mode,activeBeam,roofMode=false,rows,selectedPair,az,s,el,size,focus=[],pins=[],selected,span,frame,outline
+const revision=data.floors.length===2
+if(revision){
+ document.title='R1 · 两层回风柱与观察窗'
+ document.querySelector('header b').textContent=document.title
+ document.querySelector('header small').textContent='专项变更 · 会审'
+}
 const scenario=$('scenario')
 
 scenario.onchange=()=>{const current=selectedPair;use(data.floors.indexOf(s));if(current)$('list').children[s.cross.indexOf(current)].click()}
@@ -156,7 +162,7 @@ function refresh(){
   a.visible=visible[g]&&(!loc||near||key)
   const m=a.material
   m.color.set(id===activeBeam?'#de3c26':'#'+data.colors[g])
-  m.opacity=beam?(key?.64:focus.length?.23:.48):g===17?.22:key?1:g===13?.80:g===10?.14:g===11?.22:g===12?.18:g===9?.32:faint?.17:.98
+  m.opacity=beam?(key?.64:focus.length?.23:.48):g===19?.30:g===18?.82:g===17?.22:key?1:g===13?.80:g===10?.14:g===11?.22:g===12?.18:g===9?.32:faint?.17:.98
   m.depthWrite=!beam&&m.opacity>.5;a.renderOrder=m.depthWrite?0:1
   a.children[0].material.opacity=key?.88:beam?.45:faint?.15:g>=9?.22:.5
   a.material.emissive.setHex(a===selected?0x655233:0)
@@ -179,7 +185,7 @@ function showMeshes(localRoom){
  $('dir').textContent=localRoom?'局部轴向 · 屋面为 0':'X 东　Y 北　Z 高'
  $('note').textContent=localRoom?'机组试占 · 不含外接弯头':scenario.value==='D'?'仅核已录梁边':'梁宽假设 '+data.width+' mm · 非实测'
  outline.visible=!localRoom
- for(let j=0;j<data.groups.length;j++)$('layers').children[j].style.display=(localRoom?[0,1,9,16,17].includes(j):j<16)?'flex':'none'
+ for(let j=0;j<data.groups.length;j++)$('layers').children[j].style.display=(localRoom?[0,1,9,16,17].includes(j):(j<16||j>17&&s.risers.length))?'flex':'none'
 }
 function zoomAt(x,y,z,d,codes,title,details,b,room){
  if(room||roofMode)showMeshes(room)
@@ -246,8 +252,9 @@ function populate(){
  const all=data.floors.filter(f=>f.study[scenario.value]).flatMap(f=>f.cross).filter(q=>q.beam==='走梁间')
  const tally=a=>a.filter(q=>q.checks[scenario.value].st===3).length+' 碰梁 · '+a.filter(q=>q.checks[scenario.value].st===2).length+' 顶留不足'
  const local=s.cross.filter(q=>q.beam==='走梁间')
- $('summary').innerHTML='<b>'+(scenario.value==='D'?'已补录层走梁间 ':'六层走梁间 ')+all.length+' 处</b>　'+tally(all)+'<br>本层 '+local.length+' 处　'+tally(local)
- $('roof').hidden=!s.plant
+ const alerts=[...mode.runs,...mode.extra].filter(t=>s.mesh.some(r=>r[1]===1&&r[0]===t.id))
+ $('summary').innerHTML=(s.risers.length?'<b>本层回风柱 '+s.risers.length+' 根　回风梁预警 '+alerts.length+' 组</b><br>':'')+(revision?(s.k==='26栋3F'?'U01–05 只到板底，穿板另核。':'西立面 8 路须核实开口，5 路超出原窗。')+'<br>':'')+'<b>'+(scenario.value==='D'?'已补录层走梁间 ':revision?'两层走梁间 ':'六层走梁间 ')+all.length+' 处</b>　'+tally(all)+'<br>本层 '+local.length+' 处　'+tally(local)
+ $('roof').hidden=revision||!s.plant
  $('roof').onclick=()=>showUnit('错开试排')
  $('switches').replaceChildren()
  for(const [field,label] of [['runs','管线'],['extra','附属及试排']]){
@@ -292,23 +299,35 @@ function use(i){
  const first=mode.runs[0]
  if(first)button('plans','沿程最紧',()=>{$('switches').firstChild.click();$('hits').firstChild.click()})
  button('plans','最紧交叉',()=>Array.from($('list').children).find(b=>!b.hidden)?.click())
- if(i===4){
+ if(s.k==='28栋2F'){
   const wc=button('plans','卫生间 E16',()=>{
    zoomAt(14.05,48.03,3.17,2.65,['F16','002','065','K16','058','059','L001'],'E16　北窗排风',
    '<p><span class="num">2800</span> mm 吊顶下净空</p>主管 3150–3410，风机从下方检修。北侧转低接窗，短接 2940–3080。<p>距龙骨顶 40。按梁底 3165 扣留 50 后余 35，须复测实际边梁和窗顶。</p>',wc)
    az=1.78;el=.39;pin('E16 梁间段',14.05,47.94,3.41);pin('北窗短接',14.05,48.96,3.08);pin('上层排水',13.42,47.4,3.59);refresh()
   })
-  const col=button('plans','回风柱 R05',()=>{
-   zoomAt(.5,26.64,2.73,3.16,['R05','008','017','018','061'],'R05　通顶回风柱',
-    '<p><span class="num">100</span> mm 横向净距</p>柱心北移 260 至 Y27.060。柱身北侧接回风，南侧避让 008 号送风管。柱前预留 600。另核柱顶与边梁，见附属预警。',col)
-   const hit=mode.extra.find(t=>t.id==='R05')
-   if(hit){activeBeam=hit.bm;$('info').innerHTML+='<p class="warn">'+hit.bm+'　梁底 '+hit.bottom+'，柱顶 '+hit.top+'，扣留后 '+hit.left+' mm</p>'}
-   az=1.56;el=.29;pin('R05',.41,27.17,3.37);pin('008 送风',.82,25.81,3.4);refresh()
-  })
  }
- if(i===2||i===4){
+ if(s.risers.length){
+  const panel=document.createElement('div')
+  panel.className='row';panel.style.cssText='flex-basis:100%;gap:4px'
+  $('plans').prepend(panel)
+  for(const a of s.risers){
+   const b=document.createElement('button')
+   b.textContent=a.id;b.style.cssText='font-size:12px;padding:3px 7px';panel.append(b)
+   b.onclick=()=>{
+    const hit=mode.extra.find(t=>t.id===a.id)||mode.runs.find(t=>t.id===a.seg)
+    zoomAt(a.x,a.y,1.85,Math.max(5.4,3.5+a.dist/1000),[a.id,a.col,a.seg,'F'+a.id],
+     a.id+'　通顶回风柱　/　接管 '+a.seg,
+     '<p><span class="num">'+a.dist+'</span> mm 至 '+a.col+' 结构柱外边</p>X '+Math.round(1000*a.x)+'　Y '+Math.round(1000*a.y)+'　顶 '+a.top+' mm<br>至轨道预留边 '+a.track+' mm<br>橙色为柱前 600 检修带，青色为观察窗。'+
+     (hit?'<p class="warn">'+hit.bm+' 顶留扣后 '+hit.left+' mm</p>':'<p>本工况柱体及侧接段无梁预警，实际梁位待核。</p>'),b)
+    activeBeam=hit?.bm
+    el=.34;az=a.x<9?1.18:-1.18
+    pin(a.id+' · 顶 '+a.top,a.x,a.y,a.top/1000);refresh()
+   }
+  }
+ }
+ if(s.k==='26栋3F'||s.k==='28栋2F'){
   const aging=button('plans','明顶老化房',()=>{
-    const code=i===2?'E11':'E19',it=s.mesh.find(a=>a[2].includes(code+' '))
+    const code=s.k==='26栋3F'?'E11':'E19',it=s.mesh.find(a=>a[2].includes(code+' '))
     zoomAt(s.w-2.4,2,2.6,6,[it[0]],'老化房 · '+code,'<p>排热风管底 2700。该房间无吊顶，未进入净区。</p>',aging);refresh()
   })
  }
@@ -365,5 +384,5 @@ div.onpointerup=e=>{
  $('picked').textContent=[id,title,range,note].join('　·　');refresh()
 }
 div.onwheel=e=>{e.preventDefault();size=T.MathUtils.clamp(size*Math.exp(e.deltaY*.0015),.35,88);draw()}
-resize();use(4);new ResizeObserver(resize).observe(div)
+resize();use(revision?0:4);new ResizeObserver(resize).observe(div)
 </script></html>
