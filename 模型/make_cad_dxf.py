@@ -1796,7 +1796,7 @@ def toilets():
         p = os.path.join(HERE, "卫生间_匠芯1128.json")
         if os.path.exists(p):
             with open(p, encoding="utf-8") as src:
-                _TOILETS = json.load(src)
+                _TOILETS = {k: FU.toilet_layout(k, wc) for k, wc in json.load(src).items()}
             for wc in _TOILETS.values():
                 wc.pop("part", None)  # 旧快照中的隔板高度与材质没有原图依据
         else:
@@ -1807,9 +1807,28 @@ def toilets():
 def toilet_lines(key, r):
     """每间只标一次隔板实高。把洁具数合成一行，避免文字压住门弧。"""
     n = r.get("count") or {}
+    if n.get("坐便器"):
+        fixtures = "  ".join("%s%d" % (name, n[k]) for k, name in
+                             (("蹲便器", "蹲位"), ("坐便器", "坐便"), ("小便斗", "小便斗")) if n.get(k))
+        return [r["name"], fixtures, "隔板高%d" % FU.WC_PANEL_MM]
     fixtures = "  ".join("%s %d" % (name, n[fixture]) for fixture, name in
                          (("蹲便器", "蹲位"), ("小便斗", "小便斗")) if n.get(fixture))
     return [r.get("name") or "卫生间", fixtures, "隔板高%d" % FU.WC_PANEL_MM]
+
+
+def seated_wc_segments(bounds):
+    """短款落地坐便器俯视图。后方是水箱，前方为椭圆形座圈，冲水键不表示排水口。"""
+    x0, y0, x1, y1 = bounds
+    y = (y0+y1)/2
+    def oval(x, rx, ry):
+        pts = [(x+rx*math.cos(i*math.pi/18), y+ry*math.sin(i*math.pi/18)) for i in range(36)]
+        return pts + [pts[0]]
+    yield [(x0, y0), (x0+.125, y0), (x0+.125, y1), (x0, y1), (x0, y0)]
+    yield oval(x0+.0625, .022, .028)
+    yield [(x0+.125, y-.130), (x0+.210, y-.130)]
+    yield [(x0+.125, y+.130), (x0+.210, y+.130)]
+    yield oval(x1-.216, .216, .171)
+    yield oval(x1-.216, .164, .124)
 
 
 def toilet_segments(key):
@@ -1819,7 +1838,9 @@ def toilet_segments(key):
     if key in ("28栋1F", "28栋2F"):
         return  # 这两层导出的隔间门齐全
     for fx in wc["fixtures"]:
-        if fx["kind"] != "蹲便器":
+        if fx["kind"] == "坐便器":
+            yield from seated_wc_segments(fx["box"])
+        elif fx["kind"] != "蹲便器":
             continue
         x0, y0, x1, y1 = fx["box"]
         x, y = (x0 + x1) / 2, (y0 + y1) / 2
@@ -1848,6 +1869,10 @@ def draw_toilets(sh, key):
         return
     for s in toilet_segments(key):
         sh.poly([sh.P(x, y) for x, y in s], "稔田-卫生间", closed=False)
+    for fx in wc["fixtures"]:
+        if fx["kind"] == "坐便器":
+            _, y0, x1, y1 = fx["box"]
+            sh.text("坐便器", *sh.P(x1+.215, (y0+y1)/2), 125, "稔田-卫生间")
     for r in wc["rooms"]:
         if not r.get("label"):
             continue

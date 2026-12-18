@@ -202,6 +202,8 @@ def _floor(key):
         leaf = kind in ("双扇平开门", "单扇平开门")
         evac = leaf and (at_stair or "疏散" in t or "疏散" in room or not room)
         note = "常闭，带闭门器、顺序器（双扇），向疏散方向开启" if fire else ("疏散门向疏散方向开启" if "疏散" in room or not room else "")
+        if kind == "门洞" and key == "28栋3F" and room in ("男卫门", "女卫门"):
+            note = "男女卫各一处，只留洞口，不装门扇。厕位隔间门保留"
         if kind in ("卷帘门", "快速卷帘门") and key == "28栋1F":
             note = WH_ROLL_NOTE
         if key == "28栋1F" and room == "电池仓":

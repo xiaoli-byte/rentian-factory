@@ -2497,6 +2497,46 @@ def _mirror26_3f(floors):
 # 卫生间隔板、隔间门的板材实高，不含下方留缝。匠芯平面只提供平面位置。
 WC_PANEL_MM = 2100
 
+
+def toilet_layout(key, original):
+    """在匠芯原始线稿上应用洁具变更，CAD 和楼层漫游共用。图左为北，右端厕位取最小 Y。"""
+    if key != "28栋3F":
+        return original
+    from copy import deepcopy
+
+    wc = deepcopy(original)
+    for room in wc["rooms"]:
+        if room["name"] not in ("男卫", "女卫"):
+            continue
+        pans = []
+        for item in wc["fixtures"]:
+            if item["kind"] not in ("蹲便器", "坐便器"):
+                continue
+            a, b, u, v = item["box"]
+            if any(x <= (a+u)/2 <= x1 and y <= (b+v)/2 <= y1 for x, y, x1, y1 in room["rects"]):
+                pans.append(item)
+        target = min(pans, key=lambda p: p["box"][1])
+        if target["kind"] == "坐便器":
+            continue
+        a, b, u, v = target["box"]
+        # 原始洁具块被拆成许多线段，只删除该块内的线，不删隔间门及隔板。
+        wc["segs"] = [s for s in wc["segs"] if not all(a <= x <= u and b <= y <= v for x, y in s)]
+        # 从相邻隔板取后墙位置。靠背留 10，短款落地水箱式按 580×360 占位，朝原门。
+        y = (b+v)/2
+        edges = []
+        for line in wc["segs"]:
+            if len(line) == 2:
+                (x0, y0), (x1, y1) = line
+                if y0 == y1 and min(x0, x1) < a < u < max(x0, x1):
+                    edges.append((abs(y-y0), min(x0, x1)))
+        distance, wall = min(edges, default=(float("inf"), 0))
+        if distance > 0.8 or not 0.20 <= a-wall <= 0.30:
+            raise ValueError("厕位后墙与原洁具不符，须复核 " + key + room["name"])
+        target.update(kind="坐便器", box=[round(t, 4) for t in (wall+0.010, y-0.180, wall+0.590, y+0.180)])
+        room["count"]["蹲便器"] -= 1
+        room["count"]["坐便器"] = 1
+    return wc
+
 # 甲方确认两层组装车间按十万级设计。更衣区同做洁净地坪、吊顶并计入空调估算，单独核压差。
 CLEAN_WORKSHOP = "塑料包胶类组装车间"
 UPPER_CLEAN_ROOMS = {key: (CLEAN_WORKSHOP, "更衣区") for key in ("26栋3F", "28栋2F")}
@@ -2514,14 +2554,16 @@ def _toilet_swings(key, fl):
     doors = cad_doors(fl)
     if key.startswith("28"):
         offset = 0.06 if key == "28栋3F" else 0
-        # 女卫自前室侧入，南墙连续，门开向女卫。不能在走廊墙上再开一次。
+        # 女卫自前室侧入，南墙连续。三楼两个入口均留洞，不装门扇。
         women = next(c for c in fl_cores(fl) if c["name"] == "女卫")
         old, = women["doors"]
         x = women["rects"][0][2]
         opening = [x, 45.29, x, 46.09]
         for d in doors:
             if d["seg"] == old:
-                d.update(id="女卫门", seg=opening, swing="西")
+                d.update(id="女卫门", seg=opening, w=0.8)
+                if key == "28栋2F":
+                    d["swing"] = "西"
         women["doors"] = [opening]
         for room in fl["rooms"]:
             if room["name"] == "电梯厅":
@@ -2539,7 +2581,11 @@ def _toilet_swings(key, fl):
         fl["walls"].extend([(True, 46.74, round(a - 0.15, 3), a, 0.1, "隔墙"),
                             (True, 46.74, b, round(b + 0.15, 3), 0.1, "隔墙")])
     for d in doors:
-        if d.get("id") in ("卫生间门", "男卫门") and d["seg"][1] == d["seg"][3]:
+        if key == "28栋3F" and d.get("id") in ("女卫门", "男卫门"):
+            d.update(type="门洞（无门扇）", opening_h=2.10)
+            d.pop("swing", None)
+            d.pop("hinge_end", None)
+        elif d.get("id") in ("卫生间门", "男卫门") and d["seg"][1] == d["seg"][3]:
             d.update(swing="北", hinge_end=True)
 
 

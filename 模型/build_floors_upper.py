@@ -561,13 +561,32 @@ def cubicle_leaf(mb, x, y, angle):
         mb.poly([low[j-1], low[j], high[j], high[j-1]], "door")
 
 
+def seated_wc(mb, bounds):
+    """落地式短款水箱和座圈，外缘与平面占位共用。"""
+    x0, y0, x1, y1 = bounds
+    y = (y0+y1)/2
+    mb.pbox(x0, y0, x0+.125, y1, .04, .74, "toilet")
+    mb.pbox(x0+.125, y-.125, x0+.24, y+.125, .15, .36, "toilet")
+    mb.cyl("z", x0+.0625, y, .74, .746, .023, "m_dark")
+    def ring(cx, rx, ry, h):
+        return [(cx+rx*math.cos(i*math.pi/16), y+ry*math.sin(i*math.pi/16), h) for i in range(32)]
+    rings = [ring(x1-.25, .145, .116, .005), ring(x1-.25, .14, .109, .16),
+             ring(x1-.216, .216, .171, .34), ring(x1-.216, .216, .171, .40),
+             ring(x1-.216, .164, .124, .40), ring(x1-.216, .115, .079, .24)]
+    for low, high in zip(rings, rings[1:]):
+        for i in range(len(low)):
+            mb.poly([low[i-1], low[i], high[i], high[i-1]], "toilet", smooth=True)
+    mb.poly(rings[0][::-1], "toilet")
+    mb.poly(rings[-1], "m_dark")
+
+
 def toilet_fixtures(mb, key):
     """按匠芯平面的洁具外轮廓建模。洁具安装高度只供漫游示意。"""
     path = os.environ.get("RT_TOILETS") or os.path.join(ROOT, "模型", "卫生间_匠芯1128.json")
     if not os.path.isfile(path):
         path = os.path.join(os.path.dirname(globals().get("__file__", "")), "卫生间_匠芯1128.json")
     with open(path, encoding="utf-8") as src:
-        wc = json.load(src)[key]
+        wc = toilet_layout(key, json.load(src)[key])
     for fx in wc["fixtures"]:
         x0, y0, x1, y1 = fx["box"]
         if fx["kind"] == "小便斗":
@@ -583,6 +602,9 @@ def toilet_fixtures(mb, key):
             else:
                 front = 13.77 if x < 14 else (16.11 if key == "28栋2F" else 16.17)
             cubicle_leaf(mb, front, y-0.30, math.radians(105))
+        if fx["kind"] == "坐便器":
+            seated_wc(mb, fx["box"])
+            continue
         mb.pbox(x0, y0, x1, y1, 0.012, 0.05, "toilet")
         mb.pbox(x0+0.13, y0+0.13, x1-0.13, y1-0.13, 0.05, 0.055, "m_dark")
 
@@ -834,8 +856,8 @@ def door_leaves(mb, fl):
                 box(b - 0.05, b, 0, fh, "frame", 0.12)
                 box(a, b, fh, fh + 0.06, "frame", 0.12)
                 box(a, b, fh + 0.06, H_PART, "part")
-            else:                                           # 门洞（洞口 / 门洞）：上面墙从 2.35 m 起
-                box(a, b, OPEN_H, H_PART, "part")
+            else:                                           # 有明确洞高时按门窗表建门头
+                box(a, b, dr.get("opening_h", OPEN_H), H_PART, "part")
             if leafless:
                 continue
             if "推拉" in typ:                               # 推拉门画成开着：两头的扇不动（里轨），中间的扇推到两头、叠在外侧（外轨）

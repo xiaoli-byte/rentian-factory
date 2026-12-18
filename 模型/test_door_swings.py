@@ -114,10 +114,21 @@ class DoorSwingTest(unittest.TestCase):
             fd = M.floor_data(key)
             for name, side in [("女卫门", "西"), ("男卫门", "北")]:
                 d, = [d for d in fd["doors"] if d["room"] == name]
-                self.assertEqual(DC.find(key, d["seg"])["code"], "M0821a")
+                item = DC.find(key, d["seg"])
                 x, y, u, v = d["seg"]
                 self.assertAlmostEqual(abs(x-u) + abs(y-v), 0.8)
                 swept = sweep(d, fd["rooms"])
+                if key == "28栋3F":
+                    self.assertEqual((item["kind"], item["code"], item["h"]), ("门洞", "DK0821", 2100))
+                    model, = [r for r in FU.cad_doors(FU.FLOORS[key]) if r["seg"] == d["seg"]]
+                    self.assertEqual(model["opening_h"] * 1000, item["h"])
+                    self.assertTrue(swept.is_empty)
+                    self.assertIn("无门扇", d["type"])
+                    mid = LineString([(x, y), (u, v)]).interpolate(.5, normalized=True)
+                    self.assertTrue(all(mid.distance(LineString(w["seg"])) > .35
+                                        for w in fd["walls"]))
+                    continue
+                self.assertEqual(item["code"], "M0821a")
                 if side == "西":
                     self.assertAlmostEqual(swept.bounds[0], x-0.8)
                     self.assertAlmostEqual(swept.bounds[2], x)
@@ -140,21 +151,65 @@ class DoorSwingTest(unittest.TestCase):
     def test_toilet_fixtures_match_plumbing(self):
         import make_water_system as ws
         from collections import Counter
-        expected = {"26栋2F": (6, 0, 2), "26栋3F": (5, 2, 1), "28栋1F": (6, 0, 2),
-                    "28栋2F": (5, 2, 1), "28栋3F": (5, 2, 1)}
-        for k, (pans, urinals, sinks) in expected.items():
+        expected = {"26栋2F": (6, 0, 0, 2), "26栋3F": (5, 0, 2, 1), "28栋1F": (6, 0, 0, 2),
+                    "28栋2F": (5, 0, 2, 1), "28栋3F": (3, 2, 2, 1)}
+        for k, (pans, seated, urinals, sinks) in expected.items():
             wc = M.toilets()[k]
             counts = Counter(x["kind"] for x in wc["fixtures"])
-            self.assertEqual((counts["蹲便器"], counts["小便斗"]), (pans, urinals))
-            rows = [p for p in ws.POINTS if p["key"] == k and "蹲便器" in dict(p["fix"])]
+            self.assertEqual((counts["蹲便器"], counts["坐便器"], counts["小便斗"]), (pans, seated, urinals))
+            rows = [p for p in ws.POINTS if p["key"] == k and {"蹲便器", "坐便器"}.intersection(dict(p["fix"]))]
             self.assertEqual([sum(dict(p["fix"]).get(f, 0) for p in rows)
-                              for f in ("蹲便器", "小便器", "洗手盆")], [pans, urinals, sinks])
+                              for f in ("蹲便器", "坐便器", "小便器", "洗手盆")], [pans, seated, urinals, sinks])
             segs = list(M.toilet_segments(k))
             # 每个便器前须有一扇斜向门，排除工具间的门。
             doors = [s for s in segs if len(s) == 5 and s[0] == s[-1] and
                      any(0.59 < ((x-u)**2+(y-v)**2)**0.5 < 0.61 and min(abs(x-u), abs(y-v)) > 0.1
                          for (x, y), (u, v) in zip(s, s[1:])) and s[0][0] < 16.8]
-            self.assertEqual(len(doors), pans, k)
+            self.assertEqual(len(doors), pans + seated, k)
+
+    def test_wc_opening_label_keeps_hall_separate(self):
+        self.addCleanup(setattr, M, "DRAW_XDOORS", M.DRAW_XDOORS)
+        from make_permit_walls import wc_opening_tags
+        sh = M.Sheet.__new__(M.Sheet)
+        sh.msp = ezdxf.new().modelspace()
+        sh.xr = sh.yb = 0
+        items = DC.floor_items("28栋3F")
+        pair = [it for it in items if it["room"] in ("男卫门", "女卫门")]
+        self.assertEqual(len(pair), 2)
+        self.assertFalse(wc_opening_tags(sh, DC.floor_items("28栋2F")))
+        self.assertFalse(wc_opening_tags(sh, [pair[0], dict(pair[1], h=2200)]))
+        self.assertEqual(wc_opening_tags(sh, items), {tuple(it["seg"]) for it in pair})
+        labels = [e.dxf.text for e in sh.msp.query("TEXT")]
+        self.assertEqual(sum("DK0821" in t for t in labels), 1)
+        self.assertEqual(sum("宽800×高2100" in t and "无门扇" in t for t in labels), 1)
+        self.assertEqual(sum(e.dxf.layer == "报建-门标注" and len(e) == 3
+                             for e in sh.msp.query("LWPOLYLINE")), 2)
+
+    def test_seated_wc_locations_and_clearance(self):
+        import json
+        import os
+        import make_water_system as ws
+        k = "28栋3F"
+        with open(os.path.join(M.HERE, "卫生间_匠芯1128.json"), encoding="utf8") as f:
+            original = json.load(f)[k]
+        wc = M.toilets()[k]
+        for room in wc["rooms"]:
+            fixtures = [item for item in wc["fixtures"] if item["kind"] != "小便斗"
+                        and any(box(*rect).contains(box(*item["box"]).centroid) for rect in room["rects"])]
+            seat, = [q for q in fixtures if q["kind"] == "坐便器"]
+            self.assertEqual(seat, min(fixtures, key=lambda q: q["box"][1]))
+            self.assertEqual(room["count"]["坐便器"], 1)
+            pt, = [p for p in ws.POINTS if p["key"] == k and p["name"] == room["name"]]
+            self.assertEqual(dict(pt["fix"])["坐便器"], 1)
+            shape = box(*seat["box"])
+            old, = [q for q in original["fixtures"] if q["kind"] == "蹲便器" and
+                    abs(box(*q["box"]).centroid.y - shape.centroid.y) < .001]
+            self.assertFalse(any(box(*old["box"]).covers(LineString(s)) for s in wc["segs"]))
+            front = 16.15 if room["name"] == "男卫" else 13.75
+            # 整个门扇的 600 mm 转动半径外仍有不少于 30 mm 的图面余量。
+            self.assertGreaterEqual(round((front-shape.bounds[2])*1000), 630)
+        tool, = [d for d in M.floor_data(k)["doors"] if d["room"] == "工具间"]
+        self.assertEqual(tool["type"], "单开")
 
     def test_packaging_doors(self):
         for key in ("26栋3F", "28栋2F"):
