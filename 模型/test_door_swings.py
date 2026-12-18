@@ -45,6 +45,28 @@ class DoorSwingTest(unittest.TestCase):
             for (a, ga), (b, gb) in combinations(unique.items(), 2):
                 self.assertTrue(ga.disjoint(gb), (key, a, b))
 
+    def test_aging_out_to_packaging(self):
+        for key in FU.UPPER_CLEAN_ROOMS:
+            fd, fl = M.floor_data(key), FU.FLOORS[key]
+            door, = [d for d in fd["doors"] if d["room"] == "老化房" and d.get("out")]
+            x, y, u, v = door["seg"]
+            original, = [d for d in fl["doors_cad"] if d["seg"] == door["seg"]]
+            self.assertEqual(original["swing"], "北")
+            it = DC.find(key, door["seg"])
+            self.assertEqual((it["code"], it["w"], it["h"], it["out"]), ("M1521", 1500, 2100, True))
+            self.assertIn("向包装车间", it["note"])
+            sweep_area = sweep(door, fd["rooms"])
+            self.assertEqual(len(sweep_area.geoms), 2)
+            for found, target in zip(sweep_area.bounds, (x, y, u, y + .75)):
+                self.assertAlmostEqual(found, target)
+            solids = unary_union([box(*q) for q in fl["col_rects"]] +
+                                 [box(*o["rect"]) for o in fd["objs"]])
+            self.assertTrue(sweep_area.disjoint(solids))
+            for w in fl['clean_windows']:
+                s = w["seg"]
+                pane = LineString([s[:2], s[2:]]).buffer(w["t"]/2, cap_style="flat")
+                self.assertGreaterEqual(sweep_area.distance(pane), .2999)
+
     def test_personnel_door(self):
         key = "28栋1F"
         fd = M.floor_data(key)

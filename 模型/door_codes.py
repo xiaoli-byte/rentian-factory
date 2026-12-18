@@ -210,6 +210,8 @@ def _floor(key):
             note = "男女卫各一处，只留洞口，不装门扇。厕位隔间门保留"
         if kind in ("卷帘门", "快速卷帘门") and key == "28栋1F":
             note = WH_ROLL_NOTE
+        if room == "老化房" and d.get("out"):
+            note = "老化房双扇向包装车间开启，设90°限位，避让观察窗"
         if key == "28栋1F" and room == "电池仓":
             note = "电池仓双扇向通道外开，常闭，设闭门器及顺序器。门凹内退1100，两门全开含五金净通道≥2000"
         if key == "28栋1F" and room == "电子仓防静电房" and leaf:

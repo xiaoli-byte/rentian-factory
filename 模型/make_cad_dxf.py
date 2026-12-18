@@ -197,7 +197,7 @@ def floor_upper(name):
     doors = []
     for d in FU.cad_doors(fl):
         doors.append(dict(seg=d["seg"], type=d.get("type", "单开"), room=d.get("id") or d.get("room"), h=d.get("h"),
-                          hinge_end=d.get("hinge_end")))
+                          hinge_end=d.get("hinge_end"), out=bool(d.get("out"))))
     objs = [dict(name=l["name"], rect=l["rect"], cls="line") for l in fl.get("lines", [])]
     for e in fl.get("equip", []):
         if "未标名" in e[0]:

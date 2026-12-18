@@ -2596,13 +2596,16 @@ def _toilet_swings(key, fl):
 
 
 def _packaging_swings(fl):
-    """按相邻房间识别包装车间的两樘相邻门。CAD 按 id 所在侧开，三维按 swing 开。"""
-    adjacent = {r["name"]: r["doors"] for r in fl["rooms"] if r["name"] in ("电梯厅", "治具房", "包装车间")}
+    """包装车间相邻门按房间识别。out 反转 CAD 默认朝向，swing 指定三维开启侧。"""
+    adjacent = {r["name"]: r["doors"] for r in fl["rooms"] if r["name"] in ("电梯厅", "治具房", "包装车间", "老化房")}
     for d in cad_doors(fl):
         if d["seg"] not in adjacent.get("包装车间", []):
             continue
         if d["seg"] in adjacent.get("电梯厅", []):
             d.update(id="电梯厅", swing="西")
+        elif d["seg"] in adjacent.get("老化房", []) and d.get("id") == "老化房":
+            # 只调整老化房北侧通往包装车间的门。保留老化房归属和原洞口。
+            d.update(out=True, swing="北")
         elif d["seg"] in adjacent.get("治具房", []):
             d.update(swing="南")  # 治具房门仍开向包装车间
 

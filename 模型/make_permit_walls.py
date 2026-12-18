@@ -580,12 +580,14 @@ def process_floor(doc, msp, key, picked, base):
             mx, my = (x0 + x1) / 2, (y0 + y1) / 2
             if key in FU.UPPER_CLEAN_ROOMS and it["room"]=="老化房" and it["w"]==1500:
                 # 门旁位置短，用引线将三行文字移出墙段尺寸界线。
-                px = x1+1.11
-                sh.poly([sh.P(mx, my), sh.P(mx, my+.16), sh.P(px, my+.16),
-                         sh.P(px, my+.39)], "报建-门标注", closed=False)
-                for offset, label in [(1.25, it["code"]), (.91, M.wh_s(it["w"],it["h"])),
-                                      (.58, M.door_elev(it["h"]))]:
-                    sh.text(label, *sh.P(px, my+offset), 153, "报建-门标注", rot=90)
+                px = x1+1.31
+                side = -1 if it["out"] else 1
+                sh.poly([sh.P(mx, my), sh.P(mx, my+side*.16), sh.P(px, my+side*.16),
+                         sh.P(px, my+side*.39)], "报建-门标注", closed=False)
+                title = it["code"] + ("  向包装车间开" if it["out"] else "")
+                for offset, label in [(.34, title), (0, M.wh_s(it["w"],it["h"])),
+                                      (-.33, M.door_elev(it["h"]))]:
+                    sh.text(label, *sh.P(px, my+side*.91+offset), 153, "报建-门标注", rot=90)
                 nl += 1
                 continue
             if it.get("away"):                             # 楼梯间的门：字写在楼梯间外面
