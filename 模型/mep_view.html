@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>稔田厂区 · 六层管线三维复核</title>
+<style>
+:root{--ink:#173047;--teal:#00695e;--bg:#eff4f6;--dim:#4e6876;--line:#ccd9df}
+*{box-sizing:border-box}body{margin:0;font:14px/1.55 "PingFang SC","Microsoft Yahei",sans-serif;color:var(--ink);background:white}header,nav,.row,.tools,.tags,#plans{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+header{background:#112e41;color:white;padding:13px 20px;justify-content:space-between}header b{font-size:19px;letter-spacing:1px}header small{color:#d2e6ed}button,select{font:inherit;border:1px solid var(--line);background:white;color:var(--ink);border-radius:6px;padding:5px 10px;cursor:pointer}
+button:hover,select:hover{background:#e6f1f3}button.on,button[aria-pressed=true]{color:white;background:var(--teal);border-color:var(--teal)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 346px;height:calc(100dvh - 62px)}
+article{display:flex;flex-direction:column;min-height:0}
+.tools{padding:10px 14px;border-bottom:1px solid var(--line)}
+.tools label{display:flex;align-items:center;gap:5px}input{accent-color:var(--teal)}input[type=range]{width:104px}
+#scene{position:relative;flex:1;min-height:310px;overflow:hidden;background:var(--bg)}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#hint,#dir,#callouts{position:absolute;pointer-events:none}
+#hint{bottom:8px;left:12px;font-size:12px;color:var(--dim);background:#ffffffd9;padding:3px 9px;border-radius:4px}
+#dir{right:14px;bottom:8px;font-size:12px;color:var(--dim)}
+#callouts{inset:0} .pin{position:absolute;transform:translate(-50%,-100%);background:#173047e8;color:white;padding:5px 9px;border-radius:4px;white-space:nowrap;font-size:12px}
+.pin:after{content:"";position:absolute;bottom:-7px;left:50%;border:4px solid transparent;border-top-color:#173047e8}
+.tags{padding:9px 15px;gap:6px 16px;border-top:1px solid var(--line)}.tags label{font-size:13px;cursor:pointer;display:flex;align-items:center;gap:4px}.tags i{display:inline-block;width:12px;height:12px;border-radius:2px}
+aside{padding:16px 18px;border-left:1px solid var(--line);overflow:auto}h2{font-size:19px;margin:0 0 5px}
+h3{font-size:14px;margin:13px 0 7px}p{margin:5px 0 8px}small,.muted{color:var(--dim);font-size:12px}
+#info{background:#eaf4f3;padding:12px;border-radius:7px;margin:10px 0 12px;border-left:3px solid var(--teal)}
+.num{font-size:25px;color:var(--teal);font-weight:650}#list{margin-top:6px;max-height:213px;overflow:auto;border-top:1px solid var(--line)}
+#list button{display:flex;border:0;justify-content:space-between;width:100%;text-align:left;border-bottom:1px solid var(--line);border-radius:0;padding:9px 6px;font-size:13px;gap:7px}
+.alert{padding:9px 11px;border-radius:6px;background:#fff3de;color:#844419;font-size:12px;margin-top:14px}
+#picked{font-size:13px;padding:8px 15px;background:#f9fbfc;min-height:36px;border-top:1px solid var(--line)}
+@media(max-width:960px){main{grid-template-columns:1fr;height:auto}#scene{height:56dvh;flex:auto}aside{border-top:1px solid var(--line)}header{padding:9px}header button{font-size:12px;padding:5px}#dir{display:none}#list{max-height:170px}}
+</style>
+<header><div><b>稔田厂区 · 管线三维复核</b>　<small>会审版　2026.12.18</small></div><nav id="floors"></nav></header>
+<main>
+<article>
+<div class="tools">
+<button id="home">全层</button><button id="iso">轴测</button><button id="top">俯视</button><button id="east">东视</button><button id="south">南视</button>
+<label>水平剖切 <input type="range" id="cut" min="1900" max="5300" step="10" value="5300"><span id="level">全高</span></label>
+<label><input type="checkbox" id="local">只看附近</label><button id="reset">恢复图层</button>
+</div>
+<div id="scene"><div id="callouts"></div><div id="hint">左拖旋转　右拖平移　滚轮缩放　点选构件查标高</div><div id="dir">X 东　Y 北　Z 高</div></div>
+<div id="picked">点选构件可查看安装外包及标高</div>
+<div class="tags" id="layers"></div></article>
+<aside>
+<h2 id="title"></h2><div id="count" class="muted"></div>
+<h3>定位视角</h3><div id="plans"></div>
+<div id="info"></div>
+<h3>交叉点　<small>按净距余量升序 · 单位 mm</small></h3>
+<div class="muted">上段 / 下段　　　净距 / 控制　　　梁位条件</div>
+<div id="list"></div>
+<div class="alert" id="risks"></div>
+<p class="muted">各层完成地面为 0。隔墙截短显示，吊顶为标高参照面，设备开孔未扣。连接点按同系统接驳处理。管道为安装外包，排水计坡降。灯体暂占 150，机身及支管按预留复核。点位详见交叉表及 GD-14、15。</p>
+</aside></main>
+<script>/*ENGINE*/</script>
+<script>
+'use strict'
+const data=/*MODEL*/, $=id=>document.getElementById(id), T=THREE, div=$('scene')
+const scene=new T.Scene(), camera=new T.OrthographicCamera(-1,1,1,-1,.01,340)
+camera.up.set(0,0,1)
+const r=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true})
+r.setPixelRatio(Math.min(2,devicePixelRatio));div.prepend(r.domElement)
+const light=new T.DirectionalLight(0xffffff,2.15);light.position.set(30,-40,70);scene.add(light,new T.AmbientLight(0xffffff,1.93))
+const group=new T.Group(), marks=new T.Group();scene.add(group,marks)
+const plane=new T.Plane(new T.Vector3(0,0,-1),6)
+const ray=new T.Raycaster(), center=new T.Vector3(), visible=data.groups.map(()=>true)
+let s,az,el,size,focus=[],pins=[],selected,span,frame,outline
+function button(parent,text,fn){
+ let b=document.createElement('button');b.textContent=text;b.onclick=fn;$(parent).append(b);return b
+}
+function clear(g){
+ g.traverse(a=>{if(a.geometry)a.geometry.dispose();if(a.material)a.material.dispose()});g.clear()
+}
+function draw(){
+ const w=div.clientWidth,h=div.clientHeight,aspect=w/h,scale=size/2
+ camera.left=-scale*aspect;camera.right=scale*aspect;camera.top=scale;camera.bottom=-scale
+ camera.position.set(Math.sin(az)*Math.cos(el),-Math.cos(az)*Math.cos(el),Math.sin(el)).multiplyScalar(112).add(center)
+ camera.lookAt(center);camera.updateProjectionMatrix()
+ plane.constant=+$('cut').value/1000
+ $('level').textContent=plane.constant*1000>=s.slab?'全高':Math.round(plane.constant*1000)+' mm'
+ r.clippingPlanes=[plane]
+ if(focus.length===2&&$('local').checked){
+  for(let i of [-1,1]){
+   r.clippingPlanes.push(new T.Plane(new T.Vector3(i,0,0),1.421-i*frame.x))
+   r.clippingPlanes.push(new T.Plane(new T.Vector3(0,i,0),1.421-i*frame.y))
+  }
+ }
+ r.render(scene,camera)
+ const divs=$('callouts');divs.replaceChildren()
+ for(const [txt,x,y,z] of pins){
+   if(z>plane.constant+.04)continue
+   const p=new T.Vector3(x,y,z).project(camera),a=document.createElement('span')
+   a.className='pin';a.textContent=txt;a.style.left=(p.x+1)*w/2+'px';a.style.top=((1-p.y)*h/2-8)+'px';divs.append(a)
+ }
+}
+function resize(){r.setSize(div.clientWidth,div.clientHeight,false);if(s)draw()}
+function solid(v){
+ const xy=v.map(t=>new T.Vector2(t[0],t[1])),indices=T.ShapeUtils.triangulateShape(xy,[])
+ const out=[],n=v.length
+ function vertex(j,k){out.push(v[j][0]/1000,v[j][1]/1000,v[j][k]/1000)}
+ for(let [i,j,k]of indices){vertex(i,3);vertex(j,3);vertex(k,3);vertex(k,2);vertex(j,2);vertex(i,2)}
+ for(let i=0;i<n;i++){
+  const j=(i+1)%n;vertex(i,2);vertex(j,2);vertex(j,3);vertex(i,2);vertex(j,3);vertex(i,3)
+ }
+ const geom=new T.BufferGeometry()
+ geom.setAttribute('position',new T.Float32BufferAttribute(out,3));geom.computeVertexNormals();geom.computeBoundingBox()
+ return geom
+}
+// 平面裁剪后重建截面，保留倾斜排水管各顶点的局部底和顶。
+function clip(v,axis,edge,sign){
+ const out=[]
+ for(let j=0;j<v.length;j++){
+  const a=v[j],b=v[(j+1)%v.length],da=sign*(a[axis]-edge),db=sign*(b[axis]-edge)
+  if(da>=0)out.push(a)
+  if(da*db<0)out.push(a.map((x,i)=>x+(b[i]-x)*da/(da-db)))
+ }
+ return out
+}
+function build(row){
+ const [id,g,name,v]=row,geom=solid(v)
+ const mat=new T.MeshStandardMaterial({color:'#'+data.colors[g],roughness:.82,metalness:0,side:T.DoubleSide,transparent:true})
+ const a=new T.Mesh(geom,mat);a.userData={row}
+ const edge=new T.LineSegments(new T.EdgesGeometry(geom,24),new T.LineBasicMaterial({color:g>=9?0x708a9b:0x1a3547,transparent:true}))
+ a.add(edge);group.add(a)
+}
+function refresh(){
+ const loc=$('local').checked
+ for(const a of group.children){
+  const [id,g]=a.userData.row, b=a.geometry.boundingBox,near=b.distanceToPoint(frame)<span
+  const key=focus.includes(id),faint=focus.length&&!key
+  const slice=key&&loc&&focus.length===2?frame.x+'|'+frame.y:''
+  if((a.userData.slice||'')!==slice){
+   let points=a.userData.row[3]
+   if(slice)for(const i of [-1,1]){
+    points=clip(points,0,frame.x*1000-i*1420,i)
+    points=clip(points,1,frame.y*1000-i*1420,i)
+   }
+   a.geometry.dispose();a.children[0].geometry.dispose()
+   a.geometry=solid(points.length>=3?points:a.userData.row[3])
+   a.children[0].geometry=new T.EdgesGeometry(a.geometry,24)
+   a.userData.slice=slice
+  }
+  a.visible=visible[g]&&(!loc||near||key)
+  const m=a.material
+  m.opacity=key?1:g===10?.14:g===11?.22:g===12?.18:g===9?.32:faint?.17:.98
+  m.depthWrite=m.opacity>.5;a.renderOrder=m.depthWrite?0:1
+  a.children[0].material.opacity=key?.88:faint?.15:g>=9?.22:.5
+  a.material.emissive.setHex(a===selected?0x655233:0)
+ }
+ draw()
+}
+function line(a,b,c){
+ let geom=new T.BufferGeometry().setFromPoints([a,b].map(v=>new T.Vector3(...v)))
+ marks.add(new T.Line(geom,new T.LineBasicMaterial({color:c})))
+}
+function pin(txt,x,y,z){
+ pins.push([txt,x,y,z]);const dot=new T.Mesh(new T.SphereGeometry(.036,10,8),new T.MeshBasicMaterial({color:0x182639}))
+ dot.position.set(x,y,z);marks.add(dot)
+}
+function normal(){az=.53;el=.70}
+function zoomAt(x,y,z,d,codes,title,details,b){
+ visible.fill(true);document.querySelectorAll("#layers input").forEach(t=>t.checked=true)
+ focus=codes;center.set(x,y,z);frame=center.clone();span=d*.64
+ size=d;normal();selected=null;clear(marks);pins=[]
+ $('cut').value=$('cut').max;$('local').checked=!!codes.length
+ $('info').innerHTML='<b>'+title+'</b>'+details
+ for(let t of document.querySelectorAll('#plans button,#list button'))t.classList.toggle('on',t===b)
+ $('picked').textContent='点选构件查标高　·　现场既有喷淋及梁边线尚未建模'
+}
+function overview(){
+ zoomAt(s.w*.5,s.d*.5,2,Math.max(41,54*div.clientHeight/div.clientWidth),[],'全层布置','<p>管线按实际模型坐标叠合。余量按两段外包净距扣除项目控制值计算。</p>','')
+ el=1.12;az=1.26;refresh()
+}
+function pair(q,b){
+ const gap=q.gap-q.req
+ zoomAt(q.x,q.y,(q.z+q.base)/2000,3.5,[q.a,q.b],q.a+' 在上　/　'+q.b+' 在下',
+ '<p><span class="num">'+q.gap+'</span> mm 净距　余 '+gap+' mm</p>上段底 '+q.z+'　下段顶 '+q.base+'<br>板下余量 '+q.head+'　'+q.beam+'<br><small>X '+q.x+'　Y '+q.y+' m</small>',b)
+ const up=s.mesh.find(t=>t[0]===q.a),dn=s.mesh.find(t=>t[0]===q.b)
+ const color=t=>'#'+data.colors[t[1]]
+ $('info').innerHTML+='<br><small>局部截取 ±1.42 m，可取消“只看附近”</small>'
+ const scale=Math.min(.25,52/q.gap),y=27+Math.round(scale*q.gap)
+ $('info').innerHTML+='<svg viewBox="0 0 268 '+(y+34)+'" style="width:100%;display:block;margin-top:8px" role="img" aria-label="交叉处上下关系">'+
+ '<g font-size="12" font-weight="bold" text-anchor="middle"><rect x="0" y="3" width="133" height="24" fill="'+color(up)+'"/><text x="66" y="19" fill="white">'+q.a+' · '+data.groups[up[1]]+'</text>'+
+ '<rect x="0" y="'+y+'" width="133" height="24" fill="'+color(dn)+'"/><text x="66" y="'+(y+16)+'" fill="white">'+q.b+' · '+data.groups[dn[1]]+'</text>'+
+ '<path d="M134 27H156 M147 27V'+y+' M134 '+y+'H156" stroke="#173047" fill="none"/><text x="209" y="'+((y+27)/2+4)+'" fill="#173047">净距 '+q.gap+' mm</text></g></svg><small>交叠区最不利剖面示意，非比例</small>'
+ el=.085;az=.82
+ if(s.k==='28栋2F'&&q.a==='064'&&q.b==='009'){az=1.23;el=.027;size=2.08}
+ line([q.mx,q.my,q.base/1000],[q.mx,q.my,q.z/1000],0xad2414)
+ pin(q.a+' / '+q.b+'　净距 '+q.gap,q.mx,q.my,q.z/1000);refresh()
+}
+function use(i){
+ s=data.floors[i];clear(group);s.mesh.forEach(build)
+ if(outline){scene.remove(outline);outline.geometry.dispose();outline.material.dispose()}
+ const corners=[[0,0],[s.w,0],[s.w,s.d],[0,s.d],[0,0]]
+ outline=new T.Line(new T.BufferGeometry().setFromPoints(corners.map(([x,y])=>new T.Vector3(x,y,0))),new T.LineBasicMaterial({color:0x8ca2b4}))
+ scene.add(outline)
+ $('cut').max=Math.ceil((s.slab+100)/10)*10
+ $('title').textContent=s.k+'　管线综合'
+ $('count').textContent=s.num+' 段管线　·　'+s.cross.length+' 处交叉　·　标高 mm'
+ $('risks').textContent='低梁底 '+s.low+'，高梁底 '+s.high+'，暂估板底 '+s.slab+'。梁网和原消防未实测，图中不推测梁的位置。需复核孔洞、吊点、外包和安装顺序后再施工。'
+ Array.from($('floors').children).forEach((b,j)=>b.classList.toggle('on',i===j))
+ $('list').replaceChildren()
+ s.cross.forEach(q=>{
+  const b=button('list','',()=>pair(q,b))
+  b.innerHTML='<b>'+q.a+' / '+q.b+'</b><span>'+q.gap+' / '+q.req+'</span><span>'+q.beam+'</span>'
+ })
+ $('plans').replaceChildren()
+ button('plans','整层',overview)
+ button('plans','最紧交叉',()=>$('list').firstChild.click())
+ if(i===4){
+  const wc=button('plans','卫生间 E16',()=>{
+   zoomAt(14.05,48.03,3.17,2.65,['F16','002','065','K16','058','059','L001'],'E16　北窗排风',
+   '<p><span class="num">2800</span> mm 吊顶下净空</p>主管 3150–3410，风机从下方检修。北侧转低接窗，短接 2940–3080。<p>距龙骨顶 40。按梁底 3165 扣留 50 后余 35，须复测实际边梁和窗顶。</p>',wc)
+   az=1.78;el=.39;pin('E16 梁间段',14.05,47.94,3.41);pin('北窗短接',14.05,48.96,3.08);pin('上层排水',13.42,47.4,3.59);refresh()
+  })
+  const col=button('plans','回风柱 R05',()=>{
+   zoomAt(.5,26.64,2.73,3.16,['R05','008','017','018','061'],'R05　通顶回风柱',
+    '<p><span class="num">100</span> mm 横向净距</p>柱心北移 260 至 Y27.060。柱身北侧接回风，南侧避让 008 号送风管。柱前预留 600。',col)
+   az=1.56;el=.29;pin('R05',.41,27.17,3.37);pin('008 送风',.82,25.81,3.4);refresh()
+  })
+ }
+ if(i===2||i===4){
+  const aging=button('plans','明顶老化房',()=>{
+    const code=i===2?'E11':'E19',it=s.mesh.find(a=>a[2].includes(code+' '))
+    zoomAt(s.w-2.4,2,2.6,6,[it[0]],'老化房 · '+code,'<p>排热风管底 2700。该房间无吊顶，未进入净区。</p>',aging);refresh()
+  })
+ }
+ overview()
+}
+data.groups.forEach((g,i)=>{
+ let l=document.createElement('label')
+ l.innerHTML='<input type="checkbox" checked><i style="background:#'+data.colors[i]+'"></i>'+g
+ l.firstChild.onchange=e=>{visible[i]=e.target.checked;refresh()};$('layers').append(l)
+})
+data.floors.forEach((f,i)=>button('floors',f.k,()=>use(i)))
+$('cut').oninput=draw;$('local').onchange=refresh;$('home').onclick=overview
+$('reset').onclick=()=>{visible.fill(true);document.querySelectorAll('#layers input').forEach(t=>t.checked=true);$('cut').value=$('cut').max;refresh()}
+$('iso').onclick=()=>{normal();draw()};$('top').onclick=()=>{az=0;el=1.57079;draw()}
+$('east').onclick=()=>{az=Math.PI/2;el=.001;draw()};$('south').onclick=()=>{az=0;el=.001;draw()}
+let drag
+div.oncontextmenu=e=>e.preventDefault()
+div.onpointerdown=e=>{div.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,e.button!==0||e.shiftKey,0]}
+div.onpointermove=e=>{
+ if(!drag)return
+ const x=e.clientX-drag[0],y=e.clientY-drag[1]
+ drag[0]=e.clientX;drag[1]=e.clientY;drag[3]+=Math.abs(x)+Math.abs(y)
+ if(drag[2]){
+  const shift=new T.Vector3(-x,y,0).applyQuaternion(camera.quaternion)
+  center.addScaledVector(shift,size/div.clientHeight)
+ }else{az-=x*.008;el=T.MathUtils.clamp(el+y*.007,-1.55,1.57079)}
+ draw()
+}
+div.onpointercancel=()=>drag=null
+div.onpointerup=e=>{
+ if(!drag||drag[3]>4){drag=null;return}
+ drag=null
+ const b=div.getBoundingClientRect()
+ ray.setFromCamera(new T.Vector2((e.clientX-b.x)/b.width*2-1,1-2*(e.clientY-b.y)/b.height),camera)
+ const hits=ray.intersectObjects(group.children.filter(a=>a.visible),false).filter(a=>a.point.z<=plane.constant)
+ const hit=hits.find(a=>a.object.userData.row[1]<9)||hits[0]
+ if(!hit)return
+ selected=hit.object
+ const [id,g,title,v,note]=selected.userData.row
+ let range='H'+Math.min(...v.map(q=>q[2]))+'～'+Math.max(...v.map(q=>q[3]))
+ if(g===12)range='位置示意'
+ $('picked').textContent=[id,title,range,note].join('　·　');refresh()
+}
+div.onwheel=e=>{e.preventDefault();size=T.MathUtils.clamp(size*Math.exp(e.deltaY*.0015),.35,88);draw()}
+resize();use(4);$('plans').children[2].click();new ResizeObserver(resize).observe(div)
+</script></html>

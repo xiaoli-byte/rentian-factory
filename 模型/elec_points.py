@@ -254,7 +254,7 @@ def _assign(items, boxes):
     return split
 
 
-def light_design(key, fd, boxes, extra=(), hvac=None):
+def light_design(key, fd, boxes, extra=(), hvac=None, services=None):
     """本层照明逐回路。boxes = [(箱号, (x, y))]，南头的在前 → dict(lamps, circuits, switches, rooms, kw, flags)
     circuits[i] = dict(no, box, label, rooms, lamps[按走线顺序], n, kw, len, du, s)"""
     ls = lamps_of(key)
@@ -270,7 +270,7 @@ def light_design(key, fd, boxes, extra=(), hvac=None):
             ls.append(l)
     if hvac is not None:
         from ceiling_layout import align_lamps
-        align_lamps(hvac, key, ls)
+        align_lamps(hvac, key, ls, services)
     split = _assign(ls, boxes)
     half = dict((bid, "南半" if i == 0 else "北半") for i, (bid, _p) in enumerate(boxes))
     circuits, switches = [], []

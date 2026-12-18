@@ -387,6 +387,29 @@ def fresh_air(fds, ppl, win, V, q_person):
 
 
 # ============================================================================================ 排风路由：排风点 → 最近的外墙（指定墙面）
+def toilet_bay(e, shell, win, velocity):
+    """28栋二层。北窗中心向东让开厕位隔板，取消穿过上层排水的长直段。窗顶及边梁内缘需实测。"""
+    span=next((w for w in win["N"] if w[0] <= e["pos"][0] <= w[1]),None)
+    if not span or span[1]-span[0] < .94:
+        raise ValueError("E16 北窗宽度不足，重新定位")
+    x=round(sum(span)/2+.095,3)
+    # 上层 DN100 横排中心 Y47.40，末端和吊点都留在其北侧。
+    inlet=(x,47.90)
+    bend=(x,48.32)
+    end=wall_xy(shell,"N",x)
+    # 上部管和风机在梁间，边梁前收低。窗端为独立短接，上下框及包覆计入 140。
+    size=(1,320,160)
+    slot=(700,100)
+    if duct_v(e["q"],size[1:]) > velocity["branch"] or duct_v(e["q"]/.50,slot) > velocity["louver_out"]:
+        raise ValueError("E16 排风速度超出设计值，复核截面及百叶有效面积")
+    e.update(pos=inlet,path=[inlet,bend,end],size=size,under=3150,
+             louver=dict(wall="N",s=x,span=span,pos=end,size=slot),
+             neck=dict(start=bend,end=end,base=2940,top=3080,width=740),
+             fan_box=(x-.25,47.65,x+.25,48.15), turn_box=(x-.37,48.15,x+.37,48.47),
+             how="梁间排风机，窗前转接",
+             note="梁间段底3150，边梁前转低，窗端外包2940～3080。复测梁边、窗顶和开启扇，详GD-14。")
+
+
 def exhaust_routes(fds, exh, win, V):
     for e in exh:
         if not e.get("wall") or not e.get("pos"):
@@ -419,13 +442,10 @@ def exhaust_routes(fds, exh, win, V):
             e["louver"] = dict(wall=wall, s=c, span=span, pos=end, size=louver_size(e["q"], V["louver_out"]) if e["q"] else None)
         e["size"] = duct_multi(e["q"], V["branch"] if e["q"] <= 1500 else V["main"], _hm(V, e["key"])) if e["q"] else None
         if e.get("ach") == "wc":
-            # 含保温及吊架取 100，上留 50。二层低梁下改扁管，排风机置梁间。
-            e["under"] = {"26栋2F": 3010, "26栋3F": 3010, "28栋1F": 3600,
-                          "28栋2F": 2910, "28栋3F": 3000}[e["key"]]
             if e["key"] == "28栋2F":
-                e["size"] = (1, 400, 100)
-                if duct_v(e["q"], e["size"][1:]) > V["branch"]:
-                    raise ValueError("卫浴排风量超过扁管容量，须重选")
+                toilet_bay(e,s,win[e["key"]],V)
+            else:
+                e["under"] = {"26栋2F":3010,"26栋3F":3010,"28栋1F":3600,"28栋3F":3000}[e["key"]]
         if e.get("heat") == "老化房" and e["q"]:
             # 两条并排排风管占宽超出窗跨。未吊顶的老化房单管侧出，按窗中布置。
             a, b = e["louver"]["span"]
@@ -650,7 +670,7 @@ def clean_ducts(fds, clean, win, model, V):
                     continue
                 # 面向室内，避让工位、门扇及检修面，接管折向同跨支管。
                 x0, x1 = 0.41, 17.74
-                ys = [(16.45, 14.35), (22.25, 21.00), (26.8, 27.95), (36.9, 36.29)]
+                ys = [(16.45, 14.35), (22.25, 21.00), (27.06, 27.95), (36.9, 36.29)]
                 yw, ye = ys[len(rlat)]
                 ret += [(x0, yw), (x1, ye)]
                 rlat.append(dict(a=v, lo=at, hi=x1))

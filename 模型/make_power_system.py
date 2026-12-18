@@ -355,7 +355,7 @@ def machine_ratings(rows):
     return out
 
 
-def design():
+def design(services=None):
     import make_cad_dxf as M
     import floors_upper as FU
     import power_lines as PLN
@@ -843,7 +843,7 @@ def design():
         extra = [("注塑防尘区", [(q[0], q[1] + 30.0, q[2], q[3] + 30.0) for q in W["CEIL26"]["rects"]])] if key == "26栋1F" else []
         fd_ = floors[key]["fd"]
         # 照明
-        LD = EP.light_design(key, fd_, als, extra, HD)
+        LD = EP.light_design(key, fd_, als, extra, HD, services)
         its = [it for b_ in boxes.values() if b_["key"] == key for it in items[b_["id"]] if it["g"] == "G11" and it["lump"] and it["kw"]]
         old = sum(it["kw"] for it in its)
         for b_ in boxes.values():
@@ -1143,7 +1143,11 @@ _D = None
 def get_design():
     global _D
     if _D is None:
-        _D = design()
+        # 先由初排回路得到桥架宽度、各管线标高，再协调灯位并重算实际回路。
+        import make_mep_coord as mc
+        services = mc.collect(power=design())
+        mc.analyse(services)
+        _D = design(services)
     return _D
 
 

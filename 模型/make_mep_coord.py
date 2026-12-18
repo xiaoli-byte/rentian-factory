@@ -98,7 +98,7 @@ def _item(key, d, sys_, kind, grp, pts, w, h, label, ct=None, rank=None, under=N
                 rank=RANK[grp] if rank is None else rank, label=label, min_bot=under or 0, L=round(sum(math.dist(a, b) for a, b in zip(pts, pts[1:])), 1))
 
 
-def collect():
+def collect(power=None):
     import make_cad_dxf as M
     import make_hvac_system as HV
     import make_water_system as WS
@@ -107,7 +107,7 @@ def collect():
     from shapely.geometry import LineString
     from shapely.ops import unary_union
     W = M._wms()
-    HD, WD, PD = HV.get_design(), WS.get_design(), PS.get_design()
+    HD, WD, PD = HV.get_design(), WS.get_design(), power if power is not None else PS.get_design()
     items = defaultdict(list)
 
     def add(key, *a, **k):
@@ -129,6 +129,11 @@ def collect():
         if e.get("path") and e.get("size"):
             w_, h_, t_ = _wh(e["size"])
             segment = add(e["key"], "暖", "E%s" % e["no"], "排风管", "风管", e["path"], w_ / 1000.0, h_, "排风 E%s %s %s" % (e["no"], e["short"], t_), under=e.get("under"))
+            if segment and e.get("neck"):
+                segment["pts"]=segment["pts"][:2]
+                segment["L"]=round(math.dist(*segment["pts"]),2)
+                segment["label"]+=" 梁间段 GD-14"
+                segment["bay_only"]=True
             if segment and e.get("ach") == "wc":
                 segment["wc_exhaust"] = True
     for run in HD["industrial"]["runs"]:
@@ -250,6 +255,14 @@ def collect():
     if cz26["none"]:                                                 # 不吊顶：行车运行范围上方的管线最低点不低于 cz26["low"]（行车主梁顶以上），三台行车都算
         space["26栋1F"]["over"] = (cz26["low"], [q for _nm, q in crane["runs"]])
     from service_levels import split_service, water_tees
+    # 保留既有段号。窗端短接单列，外包高度含上下边框，不重复计主风管保温吊架。
+    for e in HD["exh"]:
+        n=e.get("neck")
+        if not n:
+            continue
+        piece=add(e["key"],"暖","E%d"%e["no"],"排风管","风管",[n["start"],n["end"]],
+                  n["width"]/1000,100,"E%d 窗端短接 700×100 外包740×140 GD-14"%e["no"],under=n["base"])
+        piece.update(hb=n["top"]-n["base"],fixed_height=True,window_link=True)
     runs = {k:[piece for it in water_tees(its) for piece in split_service(it)] for k,its in items.items()}
     return dict(items=runs, space=space, crane=crane, cz26=cz26)
 

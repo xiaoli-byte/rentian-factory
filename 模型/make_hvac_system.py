@@ -113,7 +113,7 @@ EXH = [
     E("28栋1F", "化学品仓（楼外现有小房）", room="@化学品仓", how="防爆排风机 + 防爆空调（清单已列 1 套）", ach="accident", to="直接排室外",
       note="火灾危险性类别、防爆等级按所存化学品的种类和数量，由消防设计定", st="待确认", wall="E"),
     E("28栋1F", "电房（现有）排热", pos=(22.0, 2.0), how="利用既有通风", to="南外墙", note="既有通风够不够，待电气设计核", st="待确认"),
-    E("28栋2F", "卫生间", pos=(14.10, 47.0), area=WC_AREA["28栋2F"], how="吊顶排气扇 + 排风管", ach="wc", to="北外墙或屋面", wall="N"),
+    E("28栋2F", "卫生间", pos=(14.05, 47.90), area=WC_AREA["28栋2F"], how="吊顶排气扇 + 排风管", ach="wc", to="北外墙或屋面", wall="N"),
     E("28栋2F", "茶水间", room="茶水间", how="排气扇", ach="tea", to="北外墙", wall="N"),
     E("28栋2F", "刷胶房", room="刷胶房", how="排风机（风量按工艺）", to="西 / 南外墙", note="胶水挥发的有机废气要不要处理、排放高度按环评", st="待确认", wall="W"),
     E("28栋2F", "老化房排热", room="老化房", how="排风机，或改用空调降温", heat="老化房", to="东 / 南外墙", note="匠芯图上老化房没有天花机；按设备发热全部靠排风带走估的风量，实际做法待定", st="待确认", wall="E", makeup="S"),
@@ -684,7 +684,9 @@ def plan_duct(sh, msp, key, fd, ctx):
         busy.append(tuple(e["pos"]))
         if not e.get("path"):
             continue
-        _duct(sh, ctx, e["path"], HL.bank_width(e["size"])/1000 if e.get("size") else .0, "暖-排风管")
+        _duct(sh, ctx, e["path"][:2] if e.get("neck") else e["path"], HL.bank_width(e["size"])/1000 if e.get("size") else .0, "暖-排风管")
+        if e.get("neck"):
+            _duct(sh,ctx,e["path"][1:],e["neck"]["width"]/1000,"暖-排风管")
         lv = e["louver"]
         w = (lv["size"][0] / 1000.0) if lv["size"] else 0.5
         _wall_box(sh, lv["pos"], lv["wall"], w, 0.3, "暖-百叶")
@@ -696,7 +698,9 @@ def plan_duct(sh, msp, key, fd, ctx):
             ml = e["makeup_louver"]
             _wall_box(sh, ml["pos"], ml["wall"], ml["size"][0] / 1000.0, 0.3, "暖-百叶")
             _out_text(sh, "E%d 补风百叶 %s" % (e["no"], HL.size_txt(ml["size"])), ml["pos"], ml["wall"], 0.95, 260, "暖-新风管")
-        if e.get("ach") == "wc":
+        if e.get("neck"):
+            rows.append((None,"E16 口面2800，梁间3150～3410，窗接2940～3080，详GD-14"))
+        elif e.get("ach") == "wc":
             rows.append((None, "卫生间排风口面 H%d，风管含支架底 H%d，风机梁间下检修" % (WC_MM, e["under"])))
         rows.append((("circle", "暖-排风"), "E%d %s：%s，风管 %s，%s墙百叶 %s%s" % (
             e["no"], e["short"], ("%d %s" % (e["q"], M3)) if e["q"] else "风量待定", HL.size_txt(e["size"]) if e["size"] else "待定", WALL_CN[lv["wall"]],
@@ -897,7 +901,11 @@ def materials(D):
                 duct[("新风管", HL.size_txt(sz))] += d1 - d0
     for e in ex:
         if e["size"]:
-            duct[("排风管", HL.size_txt(e["size"]))] += e["len"]
+            if e.get("neck"):
+                duct[("排风管",HL.size_txt(e["size"]))] += round(math.dist(*e["path"][:2]),2)
+                duct[("转接箱及窗端短接","700×100")] += round(math.dist(*e["path"][1:]),2)
+            else:
+                duct[("排风管", HL.size_txt(e["size"]))] += e["len"]
     for cid, cd in D["cducts"].items():
         for run in cd["tails"]:
             duct[("净化末端接管",HL.size_txt(run["size"]))] += HL.poly_len(run["seg"])

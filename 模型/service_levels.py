@@ -145,7 +145,7 @@ def set_levels(items, crossings, slab, gap):
     bounds = {}
     for it in items:
         low, high = it["floor_min"], slab-it["ct"]-it["hb"]
-        if it["grp"] == "桥架" or it.get("wc_exhaust"):
+        if it["grp"] == "桥架" or it.get("wc_exhaust") or it.get("fixed_height"):
             high = min(it["min_bot"],high)
         if low>high:
             raise ValueError((it["id"],it["label"],"净高不足",low-high))
@@ -182,6 +182,16 @@ def set_levels(items, crossings, slab, gap):
         result = None
     if not result:
         raise ValueError("%s 连续管段无可行标高，请调整分段或平面" % items[0]["key"])
+    # 先保证全层板下余量、坡度和桥架操作带。再逐档扩大交叉余量，
+    # 某一个受限交叉不能阻止其余交叉继续提高净距。
+    pairs = [[option] for option in result[1]]
+    for _ in range(6):
+        for idx, [(u,l,delta)] in enumerate(pairs):
+            candidate = pairs.copy()
+            candidate[idx] = [(u,l,delta+5)]
+            ok = _constrain(limits.copy(), candidate)
+            if ok:
+                pairs, result = candidate, ok
     # 给水三通优先同中心接驳。若两侧受净空限制，保留实际高差并列入变高表。
     mains = {it["id"]:it for it in items}
     for it in items:

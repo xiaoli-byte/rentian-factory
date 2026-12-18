@@ -1,0 +1,253 @@
+"""按综合定位数据生成离线三维会审图。运行 mep_view.py --three <three@0.160.0 包目录> --out <目录>。
+模型以本层完成地面为 Z0。建筑定位、交叉 CSV 和几何共用坐标，不虚构梁与喷淋。
+"""
+import argparse
+import csv
+import json
+import math
+from pathlib import Path
+from itertools import combinations
+from shapely.geometry import LineString, Point, box
+from shapely.ops import unary_union
+
+import ceiling_layout as cl
+import make_mep_coord as mc
+import height_table as ht
+
+GROUPS = ["送风","回风","排风","桥架","给水","冷媒","排水","灯具","末端","柱网","吊顶","运输","隔墙"]
+COLOR = ["077F89","1253AF","BC441D","CE8307","CE2B77","7F4DB9","61478B","DAC03B","47767C","7F92A4","96C7D9","566782","ACC0C9"]
+BEAM = {"B":"走梁间","C":"避低梁","":"核梁底","P":"平面冲突","A":"空间不足"}
+
+
+def family(a):
+    if a["kind"].startswith("排水"):
+        return 6
+    if a["grp"] == "风管":
+        return 1 if "回风" in a["kind"] else 2 if "排风" in a["kind"] else 0
+    return {"桥架":3,"水管":4,"冷媒":5}[a["grp"]]
+
+
+def profile(a,path,point):
+    """从上游顺坡至末点，尺寸含支架。累计落差不在弯头处归零。"""
+    if family(a)!=6:
+        return a["under"],a["top"]
+    fall=round(26*path.length)
+    rise=min(fall,max(0,math.floor(26*(path.length-path.project(Point(point)))+1e-8)))
+    return a["under"]+rise,a["top"]-fall+rise
+
+
+def pieces(shape):
+    if shape.is_empty:
+        return
+    if shape.geom_type=="Polygon":
+        if not shape.interiors:
+            yield shape
+        else:
+            from shapely.ops import triangulate
+            for tri in triangulate(shape):
+                if shape.covers(tri):
+                    yield tri
+    elif hasattr(shape,"geoms"):
+        for g in shape.geoms:
+            yield from pieces(g)
+
+
+def inspect_paths(items):
+    """复查同管网的几何交叉。只把端部接驳和已登记三通作为连接。"""
+    shapes={}
+    routes={}
+    for a in items:
+        path=LineString(a["pts"])
+        routes[a["id"]]=path
+        shapes[a["id"]]=path.buffer(a["w"]/2,cap_style=2,join_style=2)
+    connections=[]
+    for a,b in combinations(items,2):
+        ai,bi=a["id"],b["id"]
+        ga,gb=shapes[ai],shapes[bi]
+        if not ga.intersects(gb):
+            continue
+        for part in pieces(ga.intersection(gb)):
+            if part.area<1e-9:
+                continue
+            same=(a["sys"]==b["sys"] and a["kind"]==b["kind"]) or a["grp"]==b["grp"]=="桥架"
+            joint=any(routes[i].distance(Point(pt))<.001 and part.distance(Point(pt))<max(a["w"],b["w"])/2+.002
+                      for u,i in [(a,bi),(b,ai)] for pt in (u["pts"][0],u["pts"][-1]))
+            if same and joint:
+                connections.append([ai,bi])
+                continue
+            def span(it):
+                vals=[profile(it,routes[it["id"]],pt) for pt in part.exterior.coords]
+                return min(v[0] for v in vals),max(v[1] for v in vals)
+            u,v=span(a)
+            x,y=span(b)
+            if max(x-v,u-y)<mc._gap(a,b):
+                raise ValueError(("复核相交",ai,bi,part.bounds,max(x-v,u-y)))
+    return routes,shapes,connections
+
+
+def build(d,h,p,k):
+    import floors_upper as fu
+    import make_cad_dxf as cad
+    s=d["space"][k]
+    items=d["items"][k]
+    paths,shapes,joints=inspect_paths(items)
+    mesh=[]
+    def add(id_,group,name,g,lo,hi,route=None,note=""):
+        for shape in pieces(g):
+            outline=[]
+            for x,y in list(shape.exterior.coords)[:-1]:
+                u,v=profile(route,paths[id_],(x,y)) if route else (lo,hi)
+                outline.append([round(x*1000),round(y*1000),u,v])
+            if len(outline)>=3:
+                mesh.append([id_.split("-")[-1] if route else id_,group,name,outline,note])
+    def avoid(tag,g,lo,hi,allowed):
+        for a in items:
+            if allowed(a) or a["top"]<=lo or a["under"]>=hi:
+                continue
+            if g.intersection(shapes[a["id"]]).area>1e-7:
+                raise ValueError((k,tag,a["id"],"立体冲突"))
+    for a in items:
+        need=a["top"]+a["ct"]
+        if need>s["slab"] or a["under"]<a["floor_min"]:
+            raise ValueError(a["id"])
+        code="B" if a.get("bay_only") or need>s["b_high"] else "C" if need>s["b_low"] else ""
+        info="宽 %d · 顶留 %d · %s"%(round(a["w"]*1000),a["ct"],BEAM[code])
+        add(a["id"],family(a),a["label"],shapes[a["id"]],a["under"],a["top"],a,info)
+    for tag,r in cl.returns(h,k):
+        g=box(*r)
+        branch,=[a for a in items if a["kind"]=="净化回风管" and paths[a["id"]].distance(g.centroid)<.002]
+        avoid(tag,g,0,branch["top"],lambda a:a["kind"]=="净化回风管")
+        add(tag,1,"通顶回风柱",g,0,branch["top"],note="密封接 "+branch["id"])
+    for e in h["exh"]:
+        if e["key"]!=k or not e.get("neck"):
+            continue
+        for tag,label,b,lo in [("F16","E16 风机检修预留","fan_box",ht.WC_MM),("K16","E16 变径箱","turn_box",e["neck"]["base"])]:
+            g=box(*e[b])
+            avoid(tag,g,lo,3410,lambda a:a["sys"]=="E16")
+            add(tag,2,label,g,lo,3410,note="梁间 · 详 GD-14")
+    cols=fu.fl_cols(fu.FLOORS[k]) if k in fu.FLOORS else h["W"]["COLS"+k[:2]]
+    for i,r in enumerate(cols):
+        g=box(*r)
+        avoid("柱",g,0,s["slab"],lambda a:False)
+        add("C%02d"%(i+1),9,"结构柱",g,0,s["slab"])
+    wall=h["fds"][k]
+    for i,a in enumerate(wall["walls"] or cad.walls_from_rooms(wall)):
+        g=LineString(a["seg"]).buffer(a["t"]/2,cap_style=2)
+        add("W%d"%i,12,"隔墙定位",g,0,1100,note="截短示意 · 非墙顶标高")
+    for tag,(z,rs) in s["ceil"].items():
+        thickness=ht.CLEAN_PANEL if k in ht.CLEAN_KEYS and tag!="卫生间" else ht.GRID_DEPTH
+        for r in rs:
+            avoid(tag,box(*r),z,z+thickness,lambda a:False)
+            add("CH",10,tag,box(*r),z,z+thickness,note="下表面标高固定 · 末端开孔未扣")
+    track=cl.track(k)
+    if not track.is_empty:
+        band=track.buffer(ht.TRACK_HALF,quad_segs=4).simplify(.015)
+        avoid("运输预留",band,ht.TRACK_FLOOR,ht.track_z(k)[1],lambda a:False)
+        add("TR",11,"载箱及轨道占位",band,ht.TRACK_FLOOR,ht.track_z(k)[1],note="含运行带及端站，非设备实物")
+    for r in s.get("over",(0,[]))[1]:
+        add("CR",11,"行车运行区",box(*r),3700,4180)
+    for r in s["racks"]:
+        add("RK",11,"货架预留",box(*r),0,3600)
+    blocked=cl.lamp_obstacles(d,k)
+    for l in p["lights"][k]["lamps"]:
+        x,y,w,t,z=l["x"],l["y"],l["w"]/2,l["h"]/2,l["face_mm"]
+        g=box(x-w,y-t,x+w,y+t)
+        if blocked(l,g) or l.get("conflict"):
+            raise ValueError((k,l["i"],"照明避让失败"))
+        add("L%03d"%(l["i"]+1),7,l["room"]+" "+l["typ"],g,z,z+150,note="接线上另留 50")
+    for i,(kind,x,y,r,lab) in enumerate(cl.terminals(h,k)):
+        if not r or lab=="E16":
+            continue
+        area=box(x-r,y-r,x+r,y+r)
+        z=next((level for level,rs in s["ceil"].values() if any(box(*q).covers(Point(x,y)) for q in rs)),None)
+        if kind=="exhaust" and not z:
+            continue
+        z=z or (2800 if kind=="ac" else 3000)
+        t={"ac":350,"hepa":300,"fresh":250,"exhaust":250}[kind]
+        avoid(lab,area,z,z+t,lambda a:a["sys"]==lab or (kind=="hepa" and a["kind"]=="净化送风管") or (kind=="ac" and a["grp"]=="冷媒"))
+        add("T%03d"%(i+1),8,dict(ac="天花机",fresh="新风口",hepa="高效口",exhaust="排风口")[kind]+" "+lab,
+            area,z,z+t,note="末端暂占高度，设备及支管须按样本核实")
+    entries=[]
+    for q in d["res"][k]["cross"]:
+        a,b=q["a"],q["b"]
+        hit=shapes[a["id"]].intersection(shapes[b["id"]])
+        section=min(pieces(hit),key=lambda g:g.centroid.distance(Point(q["x"],q["y"])))
+        pt=section.centroid
+        if family(a)==6:
+            pt=max((Point(pt) for pt in section.exterior.coords),key=paths[a["id"]].project)
+        entries.append(dict(mx=round(pt.x,3),my=round(pt.y,3),a=a["id"].split("-")[-1],b=b["id"].split("-")[-1],
+                            x=q["x"],y=q["y"],z=q["upper_base"],base=b["top"],gap=q["clear_gap"],
+                            req=mc._gap(a,b),head=q["headroom"],beam=BEAM[q["cls"]]))
+    return dict(k=k,w=s["W"],d=s["D"],slab=s["slab"],low=s["b_low"],high=s["b_high"],mesh=mesh,
+                joints=len(joints),num=len(items),cross=sorted(entries,key=lambda x:x["gap"]-x["req"]))
+
+
+def solid_cad(s,out):
+    """原坐标、毫米制分层 MESH。以构件编号为扩展数据，梁底单独标注，不放假梁。"""
+    import ezdxf
+    from ezdxf import colors
+    from shapely import constrained_delaunay_triangles, Polygon
+    doc=ezdxf.new("R2013",units=4)
+    doc.appids.add("RENTIAN")
+    m=doc.modelspace()
+    for i,name in enumerate(GROUPS):
+        layer=doc.layers.add("M-"+name)
+        layer.rgb=colors.int2rgb(int(COLOR[i],16))
+        if name in ("运输","隔墙","吊顶"):
+            layer.off()
+    for id_,group,name,pts,note in s["mesh"]:
+        poly=[(x,y) for x,y,*_ in pts]
+        if not Polygon(poly).exterior.is_ccw:
+            poly.reverse()
+            pts=pts[::-1]
+        indexes={v:i for i,v in enumerate(poly)}
+        n=len(poly)
+        faces=[]
+        for tri in constrained_delaunay_triangles(Polygon(poly)).geoms:
+            ring=tuple(indexes[v] for v in list(tri.exterior.coords)[:-1])
+            if not tri.exterior.is_ccw:
+                ring=ring[::-1]
+            faces.extend([ring[::-1],tuple(i+n for i in ring)])
+        if not faces:
+            raise ValueError((s["k"],id_,"空轮廓"))
+        faces.extend([(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)])
+        mesh=m.add_mesh(dxfattribs={"layer":"M-"+GROUPS[group]})
+        with mesh.edit_data() as data:
+            data.vertices=[(pt[0],pt[1],pt[j]) for j in (2,3) for pt in pts]
+            data.faces=faces
+        mesh.set_xdata("RENTIAN",[(1000,v) for v in (s["k"],id_,name[:55],note[:55]) if v])
+    doc.set_modelspace_vport(s["d"]*1120,(s["w"]*500,s["d"]*500))
+    filename=out/(s["k"]+"_管线三维会审.dxf")
+    doc.saveas(filename)
+    checked=ezdxf.readfile(filename)
+    if len(checked.modelspace())!=len(s["mesh"]) or checked.audit().has_errors:
+        raise ValueError(filename)
+
+
+def export(out,three):
+    import make_hvac_system as hv
+    import make_power_system as ps
+    d,h,p=mc.get_design(),hv.get_design(),ps.get_design()
+    data=[build(d,h,p,k) for k in mc.ORDER]
+    out.mkdir(exist_ok=True,parents=True)
+    with (out/"六层三维构件坐标.csv").open("w",encoding="utf-8-sig",newline="") as f:
+        w=csv.writer(f)
+        w.writerow(["楼层","编号","图层","名称","外包轮廓顶点 X,Y,底Z,顶Z（mm）","说明"])
+        for s in data:
+            solid_cad(s,out)
+            print(s["k"],s["num"],len(s["cross"]),len(s["mesh"]),s["joints"])
+            for code,group,name,points,note in s["mesh"]:
+                w.writerow([s["k"],code,GROUPS[group],name,json.dumps(points),note])
+    view=Path(__file__).with_name("mep_view.html").read_text(encoding="utf-8")
+    payload=json.dumps(dict(floors=data,groups=GROUPS,colors=COLOR),ensure_ascii=False,separators=(",",":")).replace("<","\\u003c")
+    library=(three/"build/three.min.js").read_text()
+    page=view.replace("/*ENGINE*/","/*! "+(three/"LICENSE").read_text()+" */\n"+library).replace("/*MODEL*/",payload)
+    (out/"六层管线三维复核.html").write_text(page,encoding="utf-8")
+
+
+if __name__=="__main__":
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--three",type=Path,required=True)
+    ap.add_argument("--out",type=Path,required=True)
+    args=ap.parse_args()
+    export(args.out,args.three)

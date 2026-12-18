@@ -22,6 +22,22 @@ class CoordinationTest(unittest.TestCase):
         self.assertEqual(end - start, 208)
         self.assertEqual(end, a["ct"] + a["hb"] + mc._gap(a, b) + b["hb"])
 
+    def test_same_network_is_not_automatically_a_joint(self):
+        import mep_view
+        main=dict(id="01",grp="水管",kind="给水管",sys="A",pts=[(0,0),(5,0)],w=.06,under=3000,top=3100)
+        branch=dict(main,id="02",pts=[(2,0),(2,3)])
+        self.assertEqual(len(mep_view.inspect_paths([main,branch])[2]),1)
+        branch["pts"]=[(2,-1),(2,3)]
+        with self.assertRaises(ValueError):
+            mep_view.inspect_paths([main,branch])
+
+    def test_slope_across_bend(self):
+        import mep_view
+        a=dict(kind="排水横支管",under=3300,top=3690)
+        path=LineString([(0,0),(4,0),(4,6)])
+        self.assertEqual(mep_view.profile(a,path,(4,1)),(3430,3560))
+        self.assertEqual(mep_view.profile(a,path,(4,6)),(3300,3430))
+
     def test_parallel_rail(self):
         self.assertFalse(mc.rail_parallel((0,0),(10,0),(5,5),(5,-5)))
         self.assertTrue(mc.rail_parallel((0,0),(10,0),(5,0),(1,0)))
@@ -68,8 +84,40 @@ class ProjectTest(unittest.TestCase):
             seg, = [i for i in self.m["items"][k] if i.get("wc_exhaust")]
             self.assertGreaterEqual(seg["under"],2900)
             self.assertEqual(seg["under"],e["under"])
-            self.assertLessEqual(seg["top"]+seg["ct"],sp["b_low"])
+            if k!="28栋2F":
+                self.assertLessEqual(seg["top"]+seg["ct"],sp["b_low"])
+                continue
+            self.assertTrue(seg["bay_only"])
+            self.assertEqual((seg["under"],seg["top"]),(3150,3410))
+            self.assertGreater(seg["under"]-2900,200)
+            self.assertLessEqual(seg["top"]+seg["ct"],sp["slab"])
+            short,=[i for i in self.m["items"][k] if i.get("window_link")]
+            self.assertEqual(short["pts"][0],seg["pts"][-1])
+            self.assertEqual(short["pts"][-1],e["louver"]["pos"])
+            self.assertGreaterEqual(short["under"]-2900,40)
+            self.assertGreaterEqual(sp["b_low"]-short["top"]-short["ct"],35)
+            self.assertTrue(all(a["sys"]!=seg["sys"] for q in self.m["res"][k]["cross"] for a in (q["a"],q["b"])))
         self.assertTrue(all(z == 2800 for z, _ in self.m["space"]["28栋3F"]["ceil"].values()))
+
+    def test_vertical_obstacles(self):
+        for k in mc.ORDER:
+            items=self.m["items"][k]
+            risers=[(code,box(*r)) for code,r in cl.returns(self.h,k)]
+            for e in self.h["exh"]:
+                if e["key"]==k and e.get("neck"):
+                    for name in ("fan_box","turn_box"):
+                        g=box(*e[name])
+                        self.assertFalse(cl.obstacles(self.h,k).intersects(g))
+                        risers.append(("E16",g))
+            for code,g in risers:
+                for a in items:
+                    if a["sys"]==code or (code.startswith("R") and a["kind"]=="净化回风管"):
+                        continue
+                    path=LineString(a["pts"]).buffer(a["w"]/2,cap_style=2,join_style=2)
+                    self.assertGreaterEqual(g.distance(path),.05,(k,code,a["id"]))
+                for l in self.p["lights"][k]["lamps"]:
+                    x,y,w,h=l["x"],l["y"],l["w"]/2,l["h"]/2
+                    self.assertFalse(g.intersects(box(x-w,y-h,x+w,y+h)),(k,code,l))
 
     def test_six_floors(self):
         for k in mc.ORDER:
@@ -88,10 +136,13 @@ class ProjectTest(unittest.TestCase):
                             if kind == "ac":
                                 self.assertGreaterEqual(track.distance(Point(x,y)), 1)
                         occupied.append(q)
+                blocked=cl.lamp_obstacles(self.m,k)
                 for l in self.p["lights"][k]["lamps"]:
-                    self.assertFalse(l.get("conflict"))
+                    self.assertFalse(l.get("conflict"), l)
                     x,y,a,b = l["x"],l["y"],l["w"]/2,l["h"]/2
                     q = box(x-a,y-b,x+a,y+b)
+                    self.assertEqual(l["face_mm"], cl.lamp_level(self.m["space"][k],l,q))
+                    self.assertFalse(blocked(l,q),l)
                     self.assertFalse(q.intersects(fixed) or q.intersects(pts))
                     self.assertFalse(any(q.intersects(p) for p in occupied))
                     if not track.is_empty:
@@ -176,6 +227,18 @@ class ProjectTest(unittest.TestCase):
         self.assertFalse(any("用水点 %d）" % p["no"] in i["label"]
                              for i in self.m["items"]["28栋1F"]))
         self.assertEqual(ws.branch_mid(p, (18.37, 47.72), (17.45, 48.5), True), (17.45, 47.72))
+
+    def test_three_dimensional_paths(self):
+        import mep_view
+        for k in mc.ORDER:
+            model=mep_view.build(self.m,self.h,self.p,k)
+            self.assertEqual(model["num"],len(self.m["items"][k]))
+            self.assertTrue(all(t["gap"]>=t["req"] for t in model["cross"]))
+            self.assertEqual(len({o[0] for o in model["mesh"] if o[1]<=6 and o[0][:1].isdigit()}),model["num"])
+        k="28栋2F"
+        mop,=[i for i in self.m["items"][k] if "用水点 23）" in i["label"] and i["kind"]=="给水管"]
+        self.assertTrue(mop.get("tee"))
+        self.assertLess(mop["L"],.3)
 
     def test_access(self):
         import floors_upper as fu

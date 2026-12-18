@@ -125,7 +125,39 @@ def coordinate_fire(regs, key, params):
         r["det"] = pts
 
 
-def align_lamps(design, key, lamps):
+def lamp_level(sp, lamp, shape):
+    """灯面标高。跨边界时注塑行车上空从高控制。"""
+    from shapely.geometry import box
+    key=sp["key"]
+    for z,rects in sp["ceil"].values():
+        if any(box(*q).covers(shape.centroid) for q in rects):
+            return z
+    if key=="26栋1F":
+        if lamp["room"]=="注塑防尘区" or any(shape.intersects(box(*q)) for q in sp.get("over",(0,[]))[1]):
+            return 4350
+        return 4000 if lamp["room"].startswith("公共") else 3000
+    if key=="28栋1F" and (lamp["room"].startswith(("公共","成品仓")) or
+                         any(shape.intersects(box(*q))for q in sp["racks"])):
+        return 4000
+    return 3000
+
+
+def lamp_obstacles(services,key):
+    """灯体及接线暂按面上150，另留50。桥架下方及检修侧不布灯。"""
+    from shapely.geometry import LineString
+    from shapely.ops import unary_union
+    from shapely.prepared import prep
+    sp=services["space"][key]
+    masks={}
+    for z in (2800,3000,4000,4350):
+        masks[z]=prep(unary_union([
+            LineString(i["pts"]).buffer(i["w"]/2+.075,cap_style=3,join_style=2)
+            for i in services["items"][key] if i["grp"]=="桥架" or
+            (i["under"]<=z+200 and i["top"]>=z-50)]))
+    return lambda lamp,shape:masks[lamp_level(sp,lamp,shape)].intersects(shape)
+
+
+def align_lamps(design, key, lamps, services=None):
     """只在原房间内就近试移，保留原编号、功率。水平投影检查不代替安装净高复核。"""
     from shapely.geometry import box
     from shapely.ops import unary_union
@@ -150,19 +182,25 @@ def align_lamps(design, key, lamps):
         a, b = l["w"] / 2, l["h"] / 2
         return box(x-a, y-b, x+a, y+b)
 
+    blocked=lamp_obstacles(services,key) if services else lambda lamp,g:False
+    # 底图有符号小于实物。按标称灯体外框及原方向检查。
+    for l in lamps:
+        w,h=l["w"],l["h"]
+        dw,dh=(.6,.6) if l["typ"]=="板灯" else ((1.2,.3) if w>h else (.3,1.2))
+        l.update(w=max(dw,w),h=max(dh,h))
     placed = [footprint(l, l["x"], l["y"]) for l in lamps]
-    offsets = sorted(((i, j) for i in range(-15, 16) for j in range(-15, 16)
-                      if 0 < i*i + j*j <= 225), key=lambda v: (math.hypot(*v), all(v)))
+    offsets = sorted(((i, j) for i in range(-25, 26) for j in range(-25, 26)
+                      if 0 < i*i + j*j <= 625), key=lambda v: (math.hypot(*v), all(v)))
     for i, lamp in enumerate(lamps):
-        if not fixed.intersects(placed[i]) and not any(placed[i].distance(g) < .05 for g in placed[:i]):
+        if not fixed.intersects(placed[i]) and not blocked(lamp,placed[i]) and not any(placed[i].distance(g) < .05 for g in placed[:i]):
             continue
         x, y = lamp["x"], lamp["y"]
         room = where(x, y)
-        near = [g for j, g in enumerate(placed) if i != j and placed[i].distance(g) < 1.65]
+        near = [g for j, g in enumerate(placed) if i != j and placed[i].distance(g) < 2.7]
         for dx, dy in offsets:
             a, b = round(x + dx / 10, 4), round(y + dy / 10, 4)
             g = footprint(lamp, a, b)
-            if not inner.covers(g) or fixed.intersects(g) or where(a, b) != room:
+            if not inner.covers(g) or fixed.intersects(g) or where(a, b) != room or blocked(lamp,g):
                 continue
             if any(g.distance(q) < 0.1 for q in near):
                 continue
@@ -171,6 +209,9 @@ def align_lamps(design, key, lamps):
             break
         else:
             lamp["conflict"] = True
+    if services:
+        for lamp,shape in zip(lamps,placed):
+            lamp["face_mm"]=lamp_level(services["space"][key],lamp,shape)
     return lamps
 
 

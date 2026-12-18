@@ -91,7 +91,7 @@ def sort_rows(d,k):
 def summary(d):
     p=Page("GD-00","六层高度堆叠总览",mc.DATE,"各层独立归零    /    标高与净距  mm    /    竖向同刻度","高度协调")
     p.label(13,36.8,"01","先对照各层梁底，再看管线占用高度")
-    p.t(406,37,"色带表示各管段实际占用高度的并集。不同列可能位于不同区域，交叉净距见逐层图。",3,DIM,'r')
+    p.t(406,37,"整层标高汇总，横向不表示位置。逐点检查见 GD-15 和三维模型。",3,DIM,'r')
     x0,w=34.5,62
     Y=lambda h:188-h*.021
     for h in range(0,5501,500):
@@ -123,10 +123,16 @@ def summary(d):
         if zone_ceiling(s):
             p.layer="吊顶"
             for z in sorted({v[0] for v in s["ceil"].values()}):
-                p.line(x+8,Y(z),x+w-11,Y(z),BLUE,.48,2.1)
+                p.line(x+(22 if k in CLEAN else 8),Y(z),x+w-11,Y(z),BLUE,.48,2.1)
         for j,arr in enumerate(group(d["items"][k])):
             p.layer=LAY[j]
             a=x+12+10*j
+            if k in CLEAN and j==0:
+                for it in arr:
+                    if it["under"]<CLEAN_MM:
+                        p.box(x+6,Y(it["top"]),4.4,Y(it["under"])-Y(it["top"]),TEAL)
+                        p.t(x+7,Y(2540),it["sys"],2.72,TEAL,"c",True)
+                arr=[it for it in arr if it["under"]>=CLEAN_MM]
             for u,t in spans(arr):
                 p.box(a,Y(t),4.4,Y(u)-Y(t),PALETTE[j])
         p.layer="行车轨道"
@@ -171,7 +177,7 @@ def summary(d):
     p.t(406,245,"各列左侧为主梁，右侧为副梁。",3.2,DIM,"r")
     p.line(13,252,407,252)
     p.t(13,260,"读图要点",3.6,INK,b=True)
-    p.t(43,260,"暂估板底按资料层高减 %d。板下余量取本层交叉点中，扣去上层管线安装包络和该构件顶上预留后所剩的最小值。"%mc.SLAB_T,3.18,DIM)
+    p.t(43,260,"E11、E19 低至 2700，仅在老化房明顶区。蓝线只表示局部吊顶。板下余量按层高减 %d，再扣上段管顶和安装预留。"%mc.SLAB_T,3.18,DIM)
     p.t(43,269,"原喷淋保留，本次不做二次喷淋。既有管底、喷头和梁位缺实测，未计入净距。封板前复测并核验覆盖，严禁穿梁。",3.18,DIM)
     return p
 
@@ -856,43 +862,44 @@ def bathrooms(d,h):
     p=Page("GD-13","卫生间与 28 栋三层   /   吊顶及排风净距",mc.DATE,
            "楼层完成地面 H0    /    高度 mm    /    风量 m³/h","高度协调")
     p.label(13,38,"01","五处卫生间   /   排风管安装标高")
-    p.t(406,38,"含保温、横担及吊架预留。风机另置梁间，下方检修。",3.16,DIM,"r")
-    rows=[["楼层","排风口","面高","风量","风管净截面","管底","管顶","低梁底","梁下净距","扣预留后","构造顶至管底"]]
+    p.t(406,38,"E16 上界取暂估板底，其余取低梁底。上界下再留 50。",3.16,DIM,"r")
+    rows=[["楼层","排风口","面高","风量","风管净截面","管底","管顶","计算上界","至上界","扣预留后","构造顶至管底"]]
     wet={e["key"]:e for e in h["exh"] if e.get("ach")=="wc"}
     for k,e in wet.items():
         s=d["space"][k]
         z=s["ceil"]["卫生间"][0]
         a,=[a for a in d["items"][k] if a.get("wc_exhaust")]
-        gap=s["b_low"]-a["top"]
+        bound=s["slab" if a.get("bay_only") else "b_low"]
+        gap=bound-a["top"]
         rows.append([k,"E%d"%e["no"],z,e["q"],"%d × %d"%tuple(e["size"][-2:]),
-                     a["under"],a["top"],s["b_low"],gap,gap-a["ct"],a["under"]-z-GRID_DEPTH])
+                     a["under"],a["top"],bound,gap,gap-a["ct"],a["under"]-z-GRID_DEPTH])
     table(p,13,45,[39,25,29,26,46,31,31,36,40,40,51],rows,10.8,3.37)
-    p.t(13,116,"地面至顶面 2800，防潮板与龙骨向上留 100。排风按清单面积 × 2.8 m × 10 次/h 估算，向上取整至 50。梁下净距另扣 50 后列余量。",3.22,DIM)
+    p.t(13,116,"地面至顶面 2800，防潮板与龙骨向上留 100。排风按清单面积 × 2.8 m × 10 次/h 估算，向上取整至 50。窗端另计，详 GD-14。",3.22,DIM)
     p.line(13,123,407,123)
-    p.label(13,132,"02","28 栋二层卫生间   /   最紧处竖向放大")
+    p.label(13,132,"02","28 栋二层卫生间   /   梁间段剖面")
     p.label(223,132,"03","28 栋三层   /   办公及各吊顶房间")
     k="28栋2F"
     a,=[it for it in d["items"][k] if it.get("wc_exhaust")]
-    beam=d["space"][k]["b_low"]
+    beam=d["space"][k]["slab"]
     gap=beam-a["top"]
     p.layer="吊顶"
     p.box(13,141,200,98,BG)
-    Y=lambda z:230-(z-WC_MM)*.19
+    Y=lambda z:230-(z-WC_MM)*.078
     def band(u,v,fill,edge,txt):
         p.box(23,Y(v),78,Y(u)-Y(v),fill,edge,.3)
         p.t(62,(Y(v)+Y(u))/2,txt,3.13,INK,"c",True)
-    band(beam,beam+78,"C9D3DB",DIM,"低梁")
+    band(beam,beam+78,"C9D3DB",DIM,"楼板示意")
     band(a["under"],a["top"],"C7E8E3",TEAL,"排风管安装包络")
     band(WC_MM,WC_MM+GRID_DEPTH,"C9E3F6",BLUE,"防潮板与龙骨")
-    for z,txt,dy in [(beam,"低梁底",0),(a["top"],"排风管顶",1),
-                     (a["under"],"排风管底",-4),(WC_MM+GRID_DEPTH,"构造顶",5),(WC_MM,"吊顶下表面",0)]:
+    for z,txt,dy in [(beam,"暂估板底",0),(a["top"],"排风管顶",1),
+                     (a["under"],"排风管底",0),(WC_MM+GRID_DEPTH,"构造顶",0),(WC_MM,"吊顶下表面",0)]:
         p.line(101,Y(z),110,Y(z)+dy,INK,.20)
         p.t(113,Y(z)+dy,"%d    %s"%(z,txt),3.26,INK)
     p.box(158,171,50,25,TAN)
-    p.t(183,178,"梁下净距 %d"%gap,3.34,TRAY,"c",True)
+    p.t(183,178,"板下净距 %d"%gap,3.34,TRAY,"c",True)
     p.t(183,189,"另留 %d，余 %d"%(a["ct"],gap-a["ct"]),3.39,RED,"c",True)
-    p.t(13,247,"此处采用扁管，接缝、横担和龙骨错开。放线前实测并试装。",3.2,INK,b=True)
-    p.t(13,256,"任何一侧空间不足时，支管改走梁间，复核接头及穿墙标高。",3.2,INK)
+    p.t(13,247,"主管置于梁间，排水北侧接风机。主管底距龙骨顶 250。",3.2,INK,b=True)
+    p.t(13,256,"窗端短接在边梁前收低，外包 2940～3080，详 GD-14。",3.2,INK)
     p.t(13,265,"保持 2800 下表面。禁止削梁、压扁风管或把荷载落在吊顶上。",3.2,RED)
     s=d["space"]["28栋3F"]
     z=OFFICE_MM
@@ -916,9 +923,130 @@ def bathrooms(d,h):
     return p
 
 
+def bay_detail(d,h):
+    import make_power_system as ps
+    k="28栋2F"
+    p=Page("GD-14","28 栋二层卫生间   /   E16 梁间排风与北窗短接",mc.DATE,
+           "平面坐标 m    /    完成地面 H0    /    包络 mm","高度协调")
+    e,=[e for e in h["exh"] if e.get("neck") and e["key"]==k]
+    items=d["items"][k]
+    a,=[a for a in items if a.get("bay_only")]
+    n,=[a for a in items if a.get("window_link")]
+    sp=d["space"][k]
+    z,rs=sp["ceil"]["卫生间"]
+    p.label(13,37,"01","顶内平面    /    北向上，灯面与排风口齐平")
+    p.label(222,37,"02","沿风管中心剖切    /    北向右")
+    X=lambda x:19+(x-12.43)*33.5
+    Y=lambda y:52+(49.07-y)*33.5
+    def fill(q,col,edge=None):
+        x,y,u,v=q
+        p.box(X(x),Y(v),X(u)-X(x),Y(y)-Y(v),col,edge,.32)
+    for r in rs: fill(r,BG,RULE)
+    l,r=e["louver"]["span"]
+    fill((12.43,48.87,17.73,49.07),"C9D3DB")
+    fill((l,48.87,r,49.07),"E3F6FC",BLUE)
+    p.t(X(l),47,"北窗  %.2f ～ %.2f"%(l,r),3.16,BLUE)
+    for it in items:
+        if it["grp"]!="水管":
+            continue
+        for (x,y),(u,v) in zip(it["pts"],it["pts"][1:]):
+            if min(x,u)<12.42 or max(x,u)>17.74 or min(y,v)<45.14 or max(y,v)>48.87:
+                continue
+            p.line(X(x),Y(y),X(u),Y(v),WASTE if cnum(it)==3 else WATER,it["w"]*33.5)
+    for b in ps.get_design()["lights"][k]["lamps"]:
+        if 12.43<b["x"]<17.73 and 45.14<b["y"]<48.87:
+            x,y=b["x"],b["y"]
+            fill((x-.3,y-.3,x+.3,y+.3),TAN,TRAY)
+            p.t(X(x),Y(y),"灯",3.0,TRAY,"c")
+    x,y=e["pos"]
+    fill((x-.37,48.32,x+.37,49.07),"B4DFEE",BLUE)
+    fill(e["turn_box"],"ACDAD4",TEAL)
+    fill(e["fan_box"],TEAL)
+    p.t(X(x),Y(y),"E16",3.3,WHITE,"c",True)
+    for y,txt in [(48.77,"窗端 740 × 140"),(48.32,"变径转接箱"),(47.90,"风机及下检修口")]:
+        p.line(X(x+.37),Y(y),X(14.95),Y(y),TEAL,.22)
+        p.t(X(15),Y(y),txt,3.12,TEAL,b=True)
+    p.t(X(14.86),Y(47.19),"上层 DN100   /   Y47.40",3.2,WASTE,b=True)
+    p.t(X(13.37),Y(46.55),"给水",3.22,WATER)
+    p.t(X(13.58),Y(45.8),"男卫",3.34,DIM,"c")
+    p.t(X(16.95),Y(46.6),"女卫",3.34,DIM,"c")
+    p.t(19,192,"X14.050 固定，Y47.90 吸入口 → 48.32 转接 → 49.07 外口",3.18,TEAL,b=True)
+    p.t(19,201,"风机南边至排水外边约 190，平面错开。风机从下方拆装。",3.12,INK)
+    p.t(19,210,"紫线为上层排水，玫红为给水，浅橙为灯具。只画本区管段。",3.03,DIM)
+    U=lambda y:224+(y-47.20)*90
+    Z=lambda z:178-(z-2800)*.111
+    def part(y,v,lo,hi,color,edge):
+        p.box(U(y),Z(hi),U(v)-U(y),Z(lo)-Z(hi),color,edge,.3)
+    part(47.2,49.10,sp["slab"],sp["H"],"C9D3DB",DIM)
+    p.t(226,59,"暂估板底  %d"%sp["slab"],3.05,INK)
+    part(47.2,47.65,z,z+GRID_DEPTH,"C9E3F6",BLUE)
+    part(48.15,48.87,z,z+GRID_DEPTH,"C9E3F6",BLUE)
+    part(47.65,48.15,z,a["under"],"DBF3EB",TEAL)
+    part(47.65,48.15,a["under"],a["top"],"B4E5DA",TEAL)
+    part(48.15,48.47,n["under"],a["top"],"ACDAD4",TEAL)
+    part(48.47,49.07,n["under"],n["top"],"C5E3F6",BLUE)
+    p.t(U(47.90),Z(3270),"320 × 160",3.18,INK,"c",True)
+    p.t(U(47.90),Z(2980),"下检修",3.11,TEAL,"c")
+    p.t(U(48.31),Z(3190),"转接",3.08,TEAL,"c",True)
+    p.t(U(48.77),Z(3010),"700 × 100",3.18,INK,"c",True)
+    p.t(U(47.65),Z(3410)-5,"顶 3410    底 3150",3.18,TEAL,b=True)
+    p.line(U(48.52),Z(3165),U(49.15),Z(3165),RED,.32,1.4)
+    p.t(U(48.53),Z(3165)-5,"低梁底参照 3165",3.13,RED,b=True)
+    p.t(U(48.54),Z(3080)-4,"3080",2.79,BLUE)
+    p.t(U(49.08),Z(2940)+2,"2940",2.84,BLUE)
+    p.t(225,Z(2850),"构造厚 100",3.0,BLUE)
+    p.t(224,185,"吊顶下表面 2800    /    不上人",3.4,BLUE,b=True)
+    p.t(224,195,"框顶到 3165 有 85，另扣 50 余 35。框底到龙骨顶 40。",3.13,INK)
+    p.t(224,204,"转接箱占 Y48.15～48.47，高 2940～3410。边梁内缘须在箱外。",3.11,INK)
+    p.line(13,218,407,218)
+    p.label(13,226,"03","放线及下单条件")
+    p.t(13,237,"主管走梁间，机身及检修按 500 × 500 预留。设计排风量 %d m³/h，窗端百叶按 50%% 有效面积估算。风机实物、止回件、阻力及检修空间须按样本核实。"%e["q"],3.29,INK)
+    p.t(13,248,"先测梁内缘、窗楣和开启扇，确认北窗可用范围覆盖外包 X13.680～14.420、标高 2940～3080，并核对外立面排风条件。窗宽不代表窗高。",3.29,INK)
+    p.t(13,259,"梁底数值仅供比对，未假定边梁位置。转接与支架独立固定，避开原喷淋和检修面。实测不足时调整出口再复核，禁止穿梁或降低吊顶。",3.29,RED,b=True)
+    return p
+
+
+def review(d,h):
+    import make_power_system as ps
+    p=Page("GD-15","六层管线   /   交叉净距与三维定位",mc.DATE,
+           "设计安装包络    /    标高和净距 mm","高度协调")
+    p.label(13,37,"01","管段交叉点    /    排水按交叠区域的最不利坡降计算")
+    rows=[["楼层","管段","交叉点","需走梁间","避低梁","需改线","最小余量","上段 / 下段","实算 / 控制","灯具","灯压桥架"]]
+    for k in KEYS:
+        r=d["res"][k]
+        c=r["cnt"]
+        gap=lambda q:q["clear_gap"]-mc._gap(q["a"],q["b"])
+        q=min(r["cross"],key=gap)
+        from shapely.geometry import LineString,box
+        trays=[LineString(t["pts"]).buffer(t["w"]/2,cap_style=2,join_style=2) for t in d["items"][k] if t["grp"]=="桥架"]
+        ls=ps.get_design()["lights"][k]["lamps"]
+        hits=sum(any(g.intersects(box(l['x']-l['w']/2,l['y']-l['h']/2,l['x']+l['w']/2,l['y']+l['h']/2)) for g in trays) for l in ls)
+        rows.append([k,len(d["items"][k]),len(r["cross"]),c["B"],c["C"],c["A"]+c["P"],gap(q),
+                     q["a"]["id"].split("-")[-1]+" / "+q["b"]["id"].split("-")[-1],
+                     "%d / %d"%(q["clear_gap"],mc._gap(q["a"],q["b"])),len(ls),hits])
+    table(p,13,45,[37,29,32,37,32,33,37,47,47,26,37],rows,10.8,3.28)
+    p.t(13,128,"最小余量只指上下管段净距超过项目控制值的部分。需走梁间和避低梁均为路由条件，缺少实测梁边时不能判定通过。",3.21,DIM)
+    p.label(13,143,"02","在配套三维图中定位")
+    for j,(a,b,c) in enumerate([
+        ("28 栋二层 · 卫生间","E16 及窗端短接","排风移至上层 DN100 排水北侧。梁间设风机，窗前转低。详 GD-14。"),
+        ("28 栋二层 · 回风柱","R05 与 008","柱心 Y27.060，柱顶与送风支管平面净距 100。接回风支管，检修面留空。"),
+        ("28 栋二层 · 西侧","064 与 009","上层排水斜过净化送风，净距 108，控制 100。先复测排水接驳、坡降及板底。"),
+        ("26 栋首层 · 行车跨","照明与桥架","按灯体全宽校核，灯具移出桥架投影。设备接线、支架落位须再对照实物。"),
+        ("两层十万级车间外","老化房 E11、E19","排热风管底 2700 均在明顶房间，与洁净吊顶没有平面交叠。")]):
+        y=156+15*j
+        p.line(13,y+7,407,y+7)
+        p.t(13,y,a,3.38,INK,b=True)
+        p.t(94,y,b,3.36,TEAL,b=True)
+        p.t(169,y,c,3.25,INK,maxw=235)
+    p.label(13,239,"03","复测后才能放线")
+    p.t(13,251,"对照梁边、板底、既有喷淋和洞口实测图，按段核对支吊架、法兰、阀件、机身及拆装面。复核前不封板，不按示意图加工异形件。",3.29,RED,b=True)
+    p.t(13,263,"灯体及接线向上暂占 150，另留 50。图中架上检修距离按项目预留。未引入现场既有管网及厂家设备实体，模型结果仅限列明的安装包络。",3.2,DIM)
+    return p
+
+
 def pages(d,h):
     return ([summary(d)]+[floor(d,h,k) for k in KEYS]+[returns(d,h,k) for k in CLEAN]+
-            [rail_section(d)]+[clean_plan(d,h,k) for k in CLEAN]+[service(d,h),bathrooms(d,h)])
+            [rail_section(d)]+[clean_plan(d,h,k) for k in CLEAN]+[service(d,h),bathrooms(d,h),bay_detail(d,h),review(d,h)])
 
 
 def write(out):
