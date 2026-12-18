@@ -248,7 +248,7 @@ def _floor(key):
         evac = "疏散" in nm or "楼梯" in nm
         out.append(dict(key=key, seg=list(s), mid=((s[0] + s[2]) / 2, (s[1] + s[3]) / 2), kind="单扇平开门" if w < 1500 else "双扇平开门", w=w,   # 同 make_cad_dxf.draw_floor：外墙新开门 < 1.5 m 画一扇
                         h=int(round(src.get("h", DOOR_H / 1000.0) * 1000)), fire="", room=nm, ext=True, evac=evac, link=False, name=nm, away=None, lab_out=False,
-                        note="外墙开洞，做过梁，结构复核；向室外开启" + ("（疏散门）" if evac else "")))
+                        note="原窗南端改门，余窗2280，外开，门高及结构消防待核，不计疏散" if nm == "原材料仓进料门" else "外墙开洞，做过梁，结构复核；向室外开启" + ("（疏散门）" if evac else "")))
     # 连廊门洞（外墙开洞，输送线穿过）
     bid = key[:3]
     b = next((x for x in W["buildings"] if x["id"] == bid), None)

@@ -134,6 +134,9 @@ def _wms():
                 a, b = g["doorN"]
                 y = g["stair"][3]
                 r.update(doors=[[a, y, b, y]], note="西南楼梯北墙原洞，安装前复测净高及防火分隔")
+    if not os.environ.get("RT_WMS_DATA"):
+        import material_doors
+        material_doors.upgrade_snapshot(wms)
     return wms
 
 
@@ -446,7 +449,7 @@ def floor_26_1f():
     fire_wins = []                                                      # 12-16 供料间西墙观察窗（FIRE26.win，甲级防火），并进下面的窗清单
     if fr:                                                              # 12-03 原料暂存间：三道防火墙（实心框）、墙和门的文字、开间 / 进深（墙中线）
         for wl in fr["walls"]:
-            if wl.get("win"):                                           # 12-16 窗台下 / 窗顶上两截：平面图画窗，不画墙
+            if wl.get("win") or wl.get("z0", 0) > 0:                                           # 12-16 窗台下 / 窗顶上两截：平面图画窗，不画墙
                 continue
             plines.append(("稔田-防火墙", RP(L(wl["rect"])), True))
         win_rooms = fr.get("winRooms") or []                            # 12-17 原材料仓西墙也开了窗：每樘在哪道墙（和 win 一一对应）
@@ -785,7 +788,7 @@ def floor_26_1f():
         # 12-04「行车方案」会话指出这段写死 ly 11.02–25.02（12-03 上午的位置），连门位、窗距、「南边供料区不砌墙」都过时 → 按 FIRE26 现状改写、读数据
         # 12-17 品质室并进原材料仓、东外墙进料门取消：说明按现状改（「L 形」「西南角门」「东外墙另开进料门」都过时）
         notes.append("原料暂存间（原材料仓，东南角 ly %.2f–%.2f，约 %.0f ㎡）放原料托盘 %d 托和色母 / 嵌件架，按丙类中间仓库（GB 55037-2022 第 4.2.3 条、GB 50016 第 3.3.6 条）："
-                     "防火墙 200 厚砌块、耐火极限 ≥ 3.00 h，地面做基础、砌到主梁底 / 二层楼板底（6.1.1）；北墙 %d 宽双扇甲级防火门通中央供料间，原料经东北出口、东侧通道、供料间进仓，不另开外门；常开的防火门火灾时自动关闭（6.1.5）；"
+                     "防火墙 200 厚砌块、耐火极限 ≥ 3.00 h，地面做基础、砌到主梁底 / 二层楼板底（6.1.1）；北墙 %d 宽双扇甲级防火门通中央供料间，东外墙原窗南端改2000×2500双扇外开进料门，余窗2280，门高及结构待核；常开的防火门火灾时自动关闭（6.1.5）；"
                      "物流门不直接计作疏散门，另核无须穿过供料间的疏散路径。北边是中央供料间，北墙 %d 宽双扇甲级防火门，朝通道开，核门把与邻窗间距。"
                      "喷淋、报警按消防设计；做法以消防设计单位为准"
                      % (fr["rect"][1] - oy, fr["rect"][3] - oy, fr["area"], len((W.get("RAW26") or {}).get("pallets", [])), round(fr["doorW"] * 1000), round((fr.get("feedDoorW") or 2.0) * 1000)))
@@ -1983,9 +1986,15 @@ def clean_toilet_base(sh, key, base, doors=()):
             sh.msp.delete_entity(e)
 
 
-def draw_floor(doc, msp, key, src_ents, *, wc_detail=False):
+def draw_floor(doc, msp, key, src_ents, *, wc_detail=False, logistics=False):
     sh = Sheet(doc, msp, key, SHEET_BOX[key], src_ents)
     fd = floor_data(key)
+    if (key == "26栋1F" and os.environ.get("RT_PW_KIND") != "demo"
+            and os.environ.get("RT_FS_KIND") != "orig"):
+        import material_doors
+        for xd in fd.get("xdoors", []):
+            if xd["name"] == material_doors.DELIVERY:
+                material_doors.trim_window(msp, sh, to_local, xd["box"])
     # 核对坐标换算：本方案的柱子落在原图柱子上
     rooms = fd["rooms"]
     walls = fd["walls"] or walls_from_rooms(fd)
@@ -2012,7 +2021,9 @@ def draw_floor(doc, msp, key, src_ents, *, wc_detail=False):
         sh.poly([sh.P(q[0], q[3]), sh.P(q[2], q[1])], "稔田-新开门洞", closed=False)
         cx, cy = sh.P(*nd["at"]) if nd.get("at") else sh.P((x0 + x1) / 2, y0 + (1.6 if y0 < 1 else -1.6))
         sh.text(nd["name"], cx, cy, 220, "稔田-新开门洞", rot=90)
-    for xd in (fd.get("xdoors", []) if DRAW_XDOORS else []):          # 12-03 晚 外墙新开的平开门（_xdoors）：门洞叉线框 + 往外开的门扇 + 门名、宽度
+    for xd in fd.get("xdoors", []):          # 12-03 晚 外墙新开的平开门（_xdoors）：门洞叉线框 + 往外开的门扇 + 门名、宽度
+        if not DRAW_XDOORS and not (logistics and xd["name"] == "原材料仓进料门"):
+            continue
         q = xd["box"]
         sh.poly(sh.rect_pts(q), "稔田-新开门洞")
         sh.poly([sh.P(q[0], q[1]), sh.P(q[2], q[3])], "稔田-新开门洞", closed=False)

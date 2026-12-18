@@ -240,7 +240,11 @@ def xdoor_h(key, d):
 def xdoor_tag(sh, key, d, mid, u, n, L):
     """外墙新开门：编号（新开）、洞口宽×高，写在楼外、门扇弧线外面。门窗表里找不到这樘（不该发生）就照旧写门型和宽度。"""
     it = xdoor_item(key, d)
-    if it:
+    if it and d["name"] == "原材料仓进料门":
+        # 室外是开扇与柱网尺寸，三行门号及改窗定位写在室内。
+        door_tag(sh, it, mid, u, (-1, 0), base=.1, sfx="（双扇外开）")
+        sh.text("原窗南端改门，北余窗2280", *sh.P(mid[0]-1.5, mid[1]), 155, "报建-门标注")
+    elif it:
         door_tag(sh, it, mid, u, n, base=L + 0.1, sfx="（新开）")
     else:
         cx, cy = sh.P(mid[0] + n[0] * (L + 0.5), mid[1] + n[1] * (L + 0.5))
@@ -541,6 +545,10 @@ def process_floor(doc, msp, key, picked, base):
     wins = windows(key, sh, ents, by_layer) if KIND == "new" else []
     # 删掉这张不要的东西（产线、设备、货架、家具、划线、尺寸、AMR 路线、行车、管廊…）
     drop = [e for e in ents if e.dxf.layer.startswith("稔田-") and e.dxf.layer not in KEEP]
+    if key == "26栋1F" and KIND == "new":
+        # 门号旁已有三行尺寸，防火门联动说明见门窗表。
+        drop.extend(e for e in ents if e.dxftype() == "TEXT" and e.dxf.layer == "稔田-防火墙"
+                    and "甲级防火门" in e.dxf.text and e not in drop)
     for e in drop:
         msp.delete_entity(e)
     if KIND == "new" and key in ("28栋2F", "28栋3F", "26栋3F"):
@@ -636,6 +644,8 @@ def process_floor(doc, msp, key, picked, base):
                     c = unary_union([sbox(*q) for q in r["rects"]]).centroid
                     if (c.x - mx) * nx + (c.y - my) * ny < 0:
                         swing = -1
+                if it.get("out"):
+                    swing = -swing
                 nx, ny = -nx * swing, -ny * swing
             leaf = 0.0 if it["kind"] == "门洞" else w if it["kind"] == "单扇平开门" else w / 2 if it["kind"] == "双扇平开门" else 0.0
             sc, ci = door_tag(sh, it, (mx, my), (ux, uy), (nx, ny), obst=obst, alt=leaf + 0.05)
@@ -766,6 +776,8 @@ def process_floor(doc, msp, key, picked, base):
             else:
                 cx, cy = sh.P(1.4 if d["wall"] == "W" else Wd - 1.4, (q[1] + q[3]) / 2)
                 sh.text("外墙开门洞 宽%d%s" % (round((q[3] - q[1]) * 1000), xdoor_h(key, d)), cx, cy, 160, "报建-开洞")
+                if d["name"] == "原材料仓进料门":
+                    sh.text("原窗南端改门，北余窗2280，结构待核", cx, cy-360, 145, "报建-开洞")
         stat["外墙开洞"] = sum(1 for d in xdoors if d["kind"] == "door") + len(fd.get("newdoors", []))
         stat["楼板开洞"] = len(fd.get("slabholes", []))   # 12-04 垂直输送机井道（make_cad_dxf._vlift_shaft 画）
     if KIND == "new":
@@ -974,6 +986,12 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
                     if best is None or sc < best[0]:
                         best = (sc, side, off)
             _sc, side, off = best
+            if key == "26栋1F" and ax_ == "lx" and a0 > 19:
+                # 两道门分居中央供料区两端，沿开扇一侧将尺寸链移出转弧。
+                if abs(c - 24.66) < .15:
+                    side, off = 1, 1.42
+                elif abs(c - 11.38) < .15:
+                    side, off = -1, 1.42
             if key in FU.UPPER_CLEAN_ROOMS:
                 if ax_ == "ly" and 13 < c < 14:
                     side, off = 1, .95   # 更衣室外，避开返工区与不合格品区名称

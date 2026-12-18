@@ -128,7 +128,8 @@ class ShowerReviewTest(unittest.TestCase):
         key = "26栋1F"
         ff = fire.floor_fire(key, M.floor_data(key))
         self.assertEqual(len(ff["ok"]), 1)
-        self.assertFalse(PW.wms_doors(key))
+        self.assertEqual([d["name"] for d in PW.wms_doors(key)], ["原材料仓进料门"])
+        self.assertFalse(any("进料门" in d["name"] for d in ff["targets"]))
         self.assertIn("维持原洞口", "".join(PW.FLOOR_NOTES["new"][key]))
         for count in (1, 2):
             data = {key: dict(ff, ok=ff["ok"] * count)}

@@ -135,6 +135,8 @@ def exits_1f(key):
                 kind, nm = "door", nm or "外门"
             ex.append(dict(name=nm, seg=seg, w=w, h=h, kind=kind, wall=wl))
     for d in W.get("XDOOR26" if bid == "26栋" else "XDOOR28") or []:    # 外墙新开的门（12-03 晚 28栋 加了两樘）
+        if d["name"] == "原材料仓进料门":
+            continue  # 仅画物流门，疏散数量和宽度不计此门
         q = d["rect"]
         wl = d.get("wall")
         if wl in "WE":
@@ -1030,7 +1032,7 @@ def build(kind, src, picked, summary):
     base = M.base_by_sheet(msp, ORDER)
     for i, key in enumerate(ORDER):
         start = len(msp)
-        sh, fd = M.draw_floor(doc, msp, key, picked[key])
+        sh, fd = M.draw_floor(doc, msp, key, picked[key], logistics=True)
         if key in ("26栋1F", "28栋2F"):
             M.strip_demolished(sh, key, fd, base[key], M.plan_walls(sh, list(msp)[start:])[1])
         ff = summary.get(key) or floor_fire(key, fd)
