@@ -103,6 +103,13 @@ def measurements(key, fd, wc, segments):
                 "男卫屏端": Span(male, screen[0], (screen[1]+screen[3])/2),
                 "台前至洞内边": Span(near, sink[1], (sink[0]+sink[2])/2, True)})
     gap = next(d["seg"] for d in fd["doors"] if d["room"] == "女卫门")
+    if key == "26栋3F":
+        # PM-04 上的 2080 量到折墙内皮，500 量洗手台进深，二者之间还有 100 厚背墙。
+        wall, = [w for w in fd["walls"] if w["kind"] == "隔墙" and
+                 all(abs(y - sink[3] - w["t"]/2) < .001 for x, y in w["seg"])
+                 and min(x for x, y in w["seg"]) < sink[0]+.1]
+        out["男卫至台背墙"] = Span(sink[3]+wall["t"], far, male+.65, True)
+        out["盥洗台深"] = Span(sink[1], sink[3], male+.65, True)
     out["分隔墙长"] = Span(max(gap[1], gap[3]), far, mid-half, True)
     return out
 
@@ -229,11 +236,18 @@ def draw(sh, key, fd, wc, segments, *, wall_plan=False):
     put("墙内总距", outer+col2, 179)
     aisle = spans["女卫过道"]
     put("女卫过道", height=152, label=(aisle.lo+.418, aisle.at+.108))
-    put("男卫斗前", height=151)
-    put("男卫屏端", height=151)
+    for name in ("男卫斗前", "男卫屏端"):
+        section = spans[name]
+        label = ((section.lo+.997, section.at+.11)
+                 if wall_plan and "男卫至台背墙" in spans else None)
+        put(name, height=151, label=label)
     put("台前至洞内边", height=148)
     if wall_plan:
         put("分隔墙长", split.lo-.295, 143)
+        if "男卫至台背墙" in spans:
+            wall_gap = spans["男卫至台背墙"]
+            put("男卫至台背墙", height=139, label=(wall_gap.at-.103, wall_gap.lo+.43))
+            put("盥洗台深", height=139)
     note("男卫", spans["男卫斗前"].lo+.217,
          spans["男卫屏端"].at-.308, 141)
     note("女卫", split.lo-.745, spans["女卫过道"].at-1.09, 156)

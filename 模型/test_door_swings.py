@@ -132,31 +132,48 @@ class DoorSwingTest(unittest.TestCase):
             self.assertTrue(strip.disjoint(leaf.buffer(0.15, join_style="mitre")))
 
     def test_toilet_entrances(self):
-        for key in ("28栋2F", "28栋3F"):
+        for key in ("26栋3F", "28栋2F", "28栋3F"):
             fd = M.floor_data(key)
-            for name, side in [("女卫门", "西"), ("男卫门", "北")]:
+            for name in ("女卫门", "男卫门"):
                 d, = [d for d in fd["doors"] if d["room"] == name]
                 item = DC.find(key, d["seg"])
                 x, y, u, v = d["seg"]
                 self.assertAlmostEqual(abs(x-u) + abs(y-v), 0.8)
-                swept = sweep(d, fd["rooms"])
-                if key == "28栋3F":
-                    self.assertEqual((item["kind"], item["code"], item["h"]), ("门洞", "DK0821", 2100))
-                    model, = [r for r in FU.cad_doors(FU.FLOORS[key]) if r["seg"] == d["seg"]]
-                    self.assertEqual(model["opening_h"] * 1000, item["h"])
-                    self.assertTrue(swept.is_empty)
-                    self.assertIn("无门扇", d["type"])
-                    mid = LineString([(x, y), (u, v)]).interpolate(.5, normalized=True)
-                    self.assertTrue(all(mid.distance(LineString(w["seg"])) > .35
-                                        for w in fd["walls"]))
-                    continue
-                self.assertEqual(item["code"], "M0821a")
-                if side == "西":
-                    self.assertAlmostEqual(swept.bounds[0], x-0.8)
-                    self.assertAlmostEqual(swept.bounds[2], x)
-                else:
-                    self.assertAlmostEqual(swept.bounds[1], y)
-                    self.assertAlmostEqual(swept.bounds[3], y+0.8)
+                self.assertEqual((item["kind"], item["code"], item["h"]), ("门洞", "DK0821", 2100))
+                self.assertIn("不装门扇", item["note"])
+                model, = [r for r in FU.cad_doors(FU.FLOORS[key]) if r["seg"] == d["seg"]]
+                self.assertEqual(model["opening_h"] * 1000, item["h"])
+                self.assertFalse({"swing", "hinge_end"} & model.keys())
+                self.assertTrue(sweep(d, fd["rooms"]).is_empty)
+                self.assertIn("无门扇", d["type"])
+                line = LineString([(x, y), (u, v)])
+                # 两端净开口内都是空的，复核墙厚和门垛，不能只检验中点。
+                for wall in fd["walls"]:
+                    poly = LineString(wall["seg"]).buffer(wall["t"]/2, cap_style="flat")
+                    self.assertLess(line.intersection(poly).length, .00001, (key, name, wall))
+            if key.startswith("28"):
+                tool, = [it for it in DC.floor_items(key) if it["room"] == "工具间"]
+                self.assertEqual(tool["kind"], "单扇平开门")
+        row, = [r for r in DC.schedule_rows() if r[0] == "DK0821"]
+        self.assertEqual(row[5], "6")
+        self.assertEqual(set(row[6].split("、")), {"26栋3F×2", "28栋2F×2", "28栋3F×2"})
+
+    def test_wc_26_3f_wash_recess(self):
+        fd = M.floor_data("26栋3F")
+        walls = unary_union([LineString(w["seg"]).buffer(w["t"]/2, cap_style="flat")
+                             for w in fd["walls"]])
+        # 匠芯 PM-04 的台盆、背墙和两侧折墙，单位 m。
+        for q in ((14.92, 47.71, 16.16, 47.81), (16.06, 47.21, 16.16, 47.81),
+                  (17.16, 47.21, 17.26, 47.81), (17.26, 47.71, 17.88, 47.81),
+                  (14.82, 46.13, 14.92, 46.23)):
+            self.assertTrue(walls.buffer(1e-7).covers(box(*q)))
+        key = "26栋3F"
+        spans = M.wc_dimensions.measurements(key, fd, M.toilets()[key], M.toilet_segments(key))
+        self.assertEqual([spans[k].mm for k in ("男卫至台背墙", "盥洗台深", "分隔墙长")],
+                         [2080, 500, 2860])
+        sink = box(14.92, 47.21, 16.06, 47.71)
+        self.assertAlmostEqual(walls.intersection(sink).area, 0)
+        self.assertAlmostEqual(walls.intersection(box(14.92, 46.13, 16.16, 47.21)).area, 0)
 
     def test_toilet_panel_height(self):
         import height_table as ht
@@ -204,10 +221,10 @@ class DoorSwingTest(unittest.TestCase):
             labels = [e.dxf.text for e in sh.msp.query("TEXT")]
             self.assertEqual(labels.count("宽1240×高2100"), 1)
             self.assertEqual(labels.count("DK1221 电梯厅"), 1)
-            self.assertEqual(sum("DK0821" in t for t in labels), int(key == "28栋3F"))
+            self.assertEqual(sum("DK0821" in t for t in labels), 1)
             self.assertEqual(sum("宽800×高2100" in t for t in labels), 1)
-            self.assertEqual(sum("无门扇" in t for t in labels), int(key == "28栋3F"))
-            self.assertEqual(sum("宽780×高2100" in t for t in labels), int(key == "26栋3F"))
+            self.assertEqual(sum("无门扇" in t for t in labels), 1)
+            self.assertEqual(sum("宽780×高2100" in t for t in labels), 0)
             self.assertEqual(sum("工具间" in t for t in labels), int(key.startswith("28")))
             for it in tagged:
                 self.assertAlmostEqual(LineString([it["seg"][:2], it["seg"][2:]]).length*1000, it["w"])
@@ -252,21 +269,20 @@ class DoorSwingTest(unittest.TestCase):
                 self.assertEqual((note.dxftype(), note.dxf.text), ("TEXT", str(round(d.get_measurement()))))
 
     def test_wc_door_leaves_and_aisles(self):
-        for key, male_gap, female_tip in (("28栋2F", 850, 250), ("26栋3F", 950, 270)):
+        for key in ("28栋2F", "26栋3F", "28栋3F"):
             fd = M.floor_data(key)
             spans = M.wc_dimensions.measurements(key, fd, M.toilets()[key], M.toilet_segments(key))
             doors = {d["room"]: sweep(d, fd["rooms"]) for d in fd["doors"]
                      if d["room"] in ("男卫门", "女卫门")}
-            # 门扇全开时的局部余量单独记录，不用作过道尺寸。
-            self.assertAlmostEqual((doors["男卫门"].bounds[2]-spans["男卫屏端"].lo)*1000, male_gap)
-            self.assertAlmostEqual((doors["女卫门"].bounds[0]-spans["女卫过道"].lo)*1000, female_tip)
+            self.assertEqual(len(doors), 2)
+            self.assertTrue(all(d.is_empty for d in doors.values()))
             for name in ("男卫斗前", "男卫屏端", "女卫过道", "台前至洞内边"):
                 s = spans[name]
                 section = LineString([s.point(a, s.at) for a in (s.lo, s.hi)])
                 self.assertTrue(section.disjoint(unary_union(list(doors.values()))), (key, name))
 
     def test_wc_open_leaf_spans_from_lines(self):
-        expected = {"28栋2F": [250, 850], "26栋3F": [270, 950], "28栋3F": [],
+        expected = {"28栋2F": [], "26栋3F": [], "28栋3F": [],
                     "26栋2F": [2370], "28栋1F": [2330]}
         for key, values in expected.items():
             sh = M.Sheet.__new__(M.Sheet)

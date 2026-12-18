@@ -540,6 +540,12 @@ def process_floor(doc, msp, key, picked, base):
             for w in wins:
                 draw_window(sh, w, key)
             stat["窗"] = len(wins)
+        if key == "26栋3F":
+            # 实测底图把茶水间旧洞矩形画在墙层，布尔差集会误认为原本已封实。
+            # 与前室间继续按实墙处理，仍然向电梯厅敞开。
+            infill = sbox(17.88, 46.53, 18.08, 47.41).intersection(final)
+            newp = newp.union(infill)
+            sh.text("原洞封实 880", *sh.P(18.39, 46.97), 147, "报建-门标注")
         draw_open_edits(sh, msp, key, fd)
         stat["原有洞口改动"] = len([e for e in open_edits(key) if e[1] in OPEN_NEW])
         for lay, polys in by_layer.items():
@@ -860,6 +866,12 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
         if battery and ax_ == "lx" and abs(c - battery[1]) < 0.08:
             c = battery[1]
         raw = sorted(q for _c, ps in per for q in ps)
+        if key == "26栋3F":
+            # 男卫折墙单独标完成面实距。不能和对侧车间隔墙、茶水间墙合成一条轴线。
+            if ax_ == "ly" and min(abs(c-16.11), abs(c-17.21)) < .075:
+                raw = [(a, b) for a, b in raw if b < 46.10]
+            if ax_ == "lx" and 47.16 < c < 47.85:
+                raw = [(a, b) for a, b in raw if b < 14.75 or a > 17.90]
         pcs = []
         for a, b in raw:                                   # 几条中心线上的段并起来
             if pcs and a <= pcs[-1][1] + 0.02:

@@ -191,7 +191,10 @@ def floor_upper(name):
     for c in FU.corridors(fl):
         if c["name"] not in names:
             rooms.append(dict(name=c["name"], rects=c["rects"], doors=[], walled=False, aisle=True, open_=True))
-    walls = [dict(seg=((a, at), (b, at)) if h else ((at, a), (at, b)), t=t, kind=k) for h, at, a, b, t, k in FU.cad_walls(fl)]
+    face_walls = fl.get("face_walls", ())
+    walls = [dict(seg=((a, at), (b, at)) if h else ((at, a), (at, b)), t=t, kind=k,
+                  end="flat" if (h, at, a, b, t, k) in face_walls else "square")
+             for h, at, a, b, t, k in FU.cad_walls(fl)]
     for h, at, a, b in FU.fence_lines(fl):
         walls.append(dict(seg=((a, at), (b, at)) if h else ((at, a), (at, b)), t=0.05, kind="围网"))
     doors = []
@@ -958,7 +961,8 @@ def draw_walls(sh, walls, doors):
         (ax, ay), (bx, by_) = w["seg"]
         if math.dist((ax, ay), (bx, by_)) < 0.02:
             continue
-        by[w["kind"]].append(LineString([(ax, ay), (bx, by_)]).buffer(w["t"] / 2, cap_style="square", join_style="mitre"))
+        by[w["kind"]].append(LineString([(ax, ay), (bx, by_)]).buffer(
+            w["t"] / 2, cap_style=w.get("end", "square"), join_style="mitre"))
     holes = unary_union([LineString([(d["seg"][0], d["seg"][1]), (d["seg"][2], d["seg"][3])]).buffer(0.13, cap_style="flat") for d in doors] or [Polygon()])
     n = 0
     for kind, polys in by.items():
@@ -1227,6 +1231,12 @@ def elev_base(doc, ents):
                 if not m or "贴砖" in m.group(1) or "墙面" in m.group(1):
                     continue
                 h = int(m.group(2))
+                # 26 栋三层茶水间与卫生间之间为实墙。实测图上原洞口的字不能移借给男卫洞口。
+                if (key == "26栋3F" and not KEEP_ORIG and h == 2200
+                        and 18.08 < p[0] < 18.60 and 46.45 < p[1] < 47.55):
+                    e.destroy()
+                    n["茶水间原洞封堵"] += 1
+                    continue
                 pre = re.sub(r"\\P", "", m.group(1)).strip()
                 dd, dn = nearest(p, doors)
                 fo = sorted((math.dist(p, o["mid"]), i, o) for i, o in enumerate(ops) if o["kind"] != "窗")

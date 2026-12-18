@@ -2555,12 +2555,44 @@ def upper_clean_area(key):
                for x0, y0, x1, y1 in rooms[name])
 
 
-def _toilet_swings(key, fl):
-    """按匠芯 11-28 平面区分前室敞口与内门。28 栋两层男卫原来只有隔墙缺口。"""
+def _toilet_26_3f(fl):
+    """按匠芯 PM-04 补齐盥洗台背墙及折墙。女卫留 800 洞，保留 2860 隔墙与 100 端垛。"""
+    cores = {c["name"]: c for c in fl_cores(fl) if c["kind"] == "wc"}
+    female, male, lobby = (cores[n] for n in ("女卫", "男卫", "卫生间前室"))
+    door, = [d for d in cad_doors(fl) if d["id"] == "女卫门"]
+    opening = [14.87, 46.23, 14.87, 47.03]
+    door.update(seg=opening, w=.8)
+    female["doors"] = [opening]
+    # 去掉前室原小间遗留的洞口参照，保留通电梯厅、男卫和女卫的实际三个开口。
+    lobby["doors"] = [d["seg"] for d in cad_doors(fl) if d["id"] in ("卫生间入口", "男卫门", "女卫门")]
+    # 两段折墙距外墙内皮 2080。洗手台深 500，前方留 1080。按墙轴分区，台盆不计入男卫。
+    male["rects"] = [[14.87, 47.76, 17.98, 49.89], [16.11, 47.26, 17.21, 47.76]]
+    lobby["rects"] = [[14.87, 46.04, 17.98, 47.26], [14.87, 47.26, 16.11, 47.76],
+                      [17.21, 47.26, 17.98, 47.76]]
+    walls = fl["walls"]
+    for old in [(True, 47.21, 14.92, 16.16, .02, "其它"),
+                (True, 47.26, 16.16, 16.31, .10, "隔墙"),
+                (True, 47.26, 17.11, 17.98, .10, "隔墙")]:
+        walls.remove(old)
+    # 这里的短墙按完成边给出。绘制时不得再沿长边伸出半个墙厚。
+    fl["face_walls"] = [
+        (False, 14.87, 46.13, 46.23, .1, "隔墙"),
+        (True, 47.76, 14.92, 16.06, .1, "隔墙"),
+        (False, 16.11, 47.31, 47.81, .1, "隔墙"),
+        (True, 47.26, 16.06, 16.31, .1, "隔墙"),
+        (True, 47.26, 17.11, 17.26, .1, "隔墙"),
+        (False, 17.21, 47.31, 47.81, .1, "隔墙"),
+        (True, 47.76, 17.26, 17.88, .1, "隔墙"),
+    ]
+    walls.extend(fl["face_walls"])
+
+
+def _toilet_openings(key, fl):
+    """分设男女卫的三层各留两处净洞。保留厕位隔间门、工具间门和独立卫生间外门。"""
     doors = cad_doors(fl)
     if key.startswith("28"):
         offset = 0.06 if key == "28栋3F" else 0
-        # 女卫自前室侧入，南墙连续。三楼两个入口均留洞，不装门扇。
+        # 女卫自前室侧入，南墙连续。
         women = next(c for c in fl_cores(fl) if c["name"] == "女卫")
         old, = women["doors"]
         x = women["rects"][0][2]
@@ -2568,8 +2600,6 @@ def _toilet_swings(key, fl):
         for d in doors:
             if d["seg"] == old:
                 d.update(id="女卫门", seg=opening, w=0.8)
-                if key == "28栋2F":
-                    d["swing"] = "西"
         women["doors"] = [opening]
         for room in fl["rooms"]:
             if room["name"] == "电梯厅":
@@ -2582,16 +2612,18 @@ def _toilet_swings(key, fl):
                 fl["walls"].append((h, at, lo, opening[1], t, kind))
         a = round(16.16 + offset, 3)
         b = round(a + 0.80, 3)
-        doors.append(dict(seg=[a, 46.74, b, 46.74], type="单开", id="男卫门", w=0.8))
+        doors.append(dict(seg=[a, 46.74, b, 46.74], type="门洞（无门扇）", id="男卫门", w=0.8))
         # 余隙是门垛，两端分别与台盆和工具间一侧隔墙相接。
         fl["walls"].extend([(True, 46.74, round(a - 0.15, 3), a, 0.1, "隔墙"),
                             (True, 46.74, b, round(b + 0.15, 3), 0.1, "隔墙")])
+    elif key == "26栋3F":
+        _toilet_26_3f(fl)
     for d in doors:
-        if key == "28栋3F" and d.get("id") in ("女卫门", "男卫门"):
+        if d.get("id") in ("女卫门", "男卫门"):
             d.update(type="门洞（无门扇）", opening_h=2.10)
             d.pop("swing", None)
             d.pop("hinge_end", None)
-        elif d.get("id") in ("卫生间门", "男卫门") and d["seg"][1] == d["seg"][3]:
+        elif d.get("id") == "卫生间门" and d["seg"][1] == d["seg"][3]:
             d.update(swing="北", hinge_end=True)
 
 
@@ -2614,7 +2646,7 @@ FLOORS = _mirror26_3f(_exit28_1204(_fire_fix_1203(_apply_cad({"26栋2F": floor_2
 for _k, _fl in FLOORS.items():                       # 垂直输送机井道：楼上按实测布置图的位置（1F 和厂区三维页的井道还是原位置）
     clean_partitions.classify(_k, _fl, UPPER_CLEAN_ROOMS)
     _packaging_swings(_fl)
-    _toilet_swings(_k, _fl)
+    _toilet_openings(_k, _fl)
     for _nm, _q in _fl.get("equip", []):
         if _nm == "垂直输送机" and _fl.get("source") == "cad":
             VLIFT[_k[:2]] = _q
