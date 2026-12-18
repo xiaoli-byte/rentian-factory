@@ -565,7 +565,7 @@ def clean_ducts(fds, clean, win, model, V):
                     continue
                 # 面向室内，避让工位、门扇及检修面，接管折向同跨支管。
                 x0, x1 = 0.41, 17.74
-                ys = [(16.45, 14.35), (22.25, 20.75), (26.8, 27.21), (36.9, 36.29)]
+                ys = [(16.45, 14.35), (22.25, 21.00), (26.8, 27.95), (36.9, 36.29)]
                 yw, ye = ys[len(rlat)]
                 ret += [(x0, yw), (x1, ye)]
                 rlat.append(dict(a=v, lo=at, hi=x1))
@@ -573,7 +573,7 @@ def clean_ducts(fds, clean, win, model, V):
         else:
             ret, rlat = [], []
             for x, ys in [(0.41, [13.50, 16.90, 22.90, 27.1, 34.55, 40.7]),
-                          (17.96, [9.50, 14.4, 20.25, 27.75, 34.55, 40.7])]:
+                          (17.96, [9.50, 14.4, 19.80, 28.45, 34.55, 40.7])]:
                 ret += [(x, y) for y in ys]
                 rlat.append(dict(a=x, lo=min(ys), hi=max(max(ys), at)))
             extra = []

@@ -54,11 +54,21 @@ class CleanPartitionTest(unittest.TestCase):
             for w in fd["wins"]:
                 x, y, u, v = w["seg"]
                 self.assertEqual((w["sill"], w["top"], w["fire"]), (1., 2.2, "乙级"))
-                self.assertAlmostEqual(abs(x-u)+abs(y-v), 1.5)
+                self.assertAlmostEqual(abs(x-u)+abs(y-v), 2.0)
                 self.assertGreater(LineString([(x, y), (u, v)]).distance(obstacles), .15)
                 axis, lo, hi = (y, x, u) if y == v else (x, y, v)
                 chain = cp.dimension_chain(fl, y == v, axis+.0005)
                 self.assertIn((lo, hi), list(zip(chain, chain[1:])))
+            gaps = []
+            for i, win in enumerate(fd["wins"]):
+                x, y, u, v = win["seg"]
+                for other in fd["wins"][:i]:
+                    a, b, c, d = other["seg"]
+                    if x == u == a == c or y == v == b == d:
+                        gaps.append(round(1000 * LineString([(x,y),(u,v)]).distance(
+                            LineString([(a,b),(c,d)]))))
+            self.assertEqual(min(gaps), 1500)
+            self.assertGreater(min(gaps), cp.MIN_PIER_MM)
             for name, q, *_ in fl["entries"]:
                 if name == "风淋":
                     at = next(w[1] for w in fl["walls"] if w[0] and abs(w[1]-q[3]) < .1)
@@ -71,8 +81,8 @@ class CleanPartitionTest(unittest.TestCase):
         import door_codes as dc
         import make_hvac_system as hv
         air = hv.get_design()
-        row, = [r for r in dc.schedule_rows() if r[0] == "FC乙1512"]
-        self.assertEqual((row[2], row[5]), ("1500×1200", "22"))
+        row, = [r for r in dc.schedule_rows() if r[0] == "FC乙2012"]
+        self.assertEqual((row[2], row[5]), ("2000×1200", "22"))
         for key in fu.UPPER_CLEAN_ROOMS:
             columns = unary_union([box(*q) for _, q in cl.returns(air, key)])
             for w in dc.all_wins()[key]:

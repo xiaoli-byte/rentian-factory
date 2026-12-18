@@ -1096,7 +1096,7 @@ def legend(sh, msp, fr, sc):
                 return layer, (pat, scl, 136 if layer == "稔田-洁净隔墙" else col, text)
             rows = [
                 row("稔田-洁净隔墙", "JQ  十万级组装车间及更衣区新隔墙  /  A级岩棉芯洁净彩钢板"),
-                row("稔田-玻璃隔断", f"J01～J{len(windows):02d}  {code} 固定防火观察窗  1500×1200  共{len(windows)}樘"),
+                row("稔田-玻璃隔断", f"J01～J{len(windows):02d}  {code} 固定防火观察窗  2000×1200  共{len(windows)}樘"),
                 row("稔田-玻璃隔断", "窗台 H+1.000  窗顶 H+2.200  双面齐平密封  更衣区不透视"),
                 row("稔田-新建隔墙", "非洁净区新砌墙及封堵  /  不适用于 JQ 墙段"),
                 row("稔田-井道隔墙", "输送井道防火隔墙  /  核心筒、楼梯及设备房防火分隔保留"),
@@ -1141,10 +1141,10 @@ def legend(sh, msp, fr, sc):
         def rect(x, y, u, v, lay):
             sh.poly([pt(x,y),pt(u,y),pt(u,v),pt(x,v)], lay)
         rect(0, 0, 24, 18, "稔田-洁净隔墙")
-        rect(7.5, 4.8, 16.5, 12, "报建-窗")
-        sh.poly([pt(8.4, 11), pt(12, 6.2)], "报建-窗", closed=False)
-        sh.poly([pt(12, 11), pt(15.6, 6.2)], "报建-窗", closed=False)
-        for y, label in [(1.2, "洁净隔墙与观察窗立面  /  示意"),
+        rect(6, 4.8, 18, 12, "报建-窗")
+        sh.poly([pt(8, 11), pt(11, 6.2)], "报建-窗", closed=False)
+        sh.poly([pt(13, 11), pt(16, 6.2)], "报建-窗", closed=False)
+        for y, label in [(1.2, "固定窗宽 2000  /  同墙窗间净距最小 1500"),
                          (6, "JQ 后数字为墙体总厚度 mm，窗下及窗上均为彩钢板"),
                          (10.8, "窗下 1000  +  固定窗 1200  +  窗上 800  =  3000"),
                          (15.6, "防火构造按整套检测报告复核，禁止在原墙上擅自开窗")]:

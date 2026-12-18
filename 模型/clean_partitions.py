@@ -8,12 +8,13 @@ from shapely.ops import unary_union
 
 PANEL = "洁净隔墙"
 LINED = "原墙洁净覆板"
-SILL, HEAD, WIDTH = 1.0, 2.2, 1.5
+SILL, HEAD, WIDTH = 1.0, 2.2, 2.0
+MIN_PIER_MM = 800
 # 自西向东、自南向北量至洞口起边。两层柱距和回风柱不同，不缩放窗宽。
 # 长边按所在跨选位，避开柱、R 立柱、门边、老化架及点胶机。
 EAST_STARTS = {
-    "26栋3F": (11750, 21250, 25450, 29400, 36150),
-    "28栋2F": (11600, 18350, 24920, 29000, 32800),
+    "26栋3F": (11500, 20750, 25550, 29250, 36000),
+    "28栋2F": (11350, 18100, 25050, 28900, 32650),
 }
 
 
@@ -58,6 +59,11 @@ def classify(key, fl, rooms):
             seg = [a, axis, b, axis] if h else [axis, a, axis, b]
             if LineString([seg[:2], seg[2:]]).distance(columns) < .15:
                 raise ValueError(f"{key} {where} 观察窗压柱")
+            for other in glazings:
+                x, y, u, v = other["seg"]
+                if (h == (y == v) and (y if h else x) == axis and
+                        round(1000 * max(a - (u if h else v), (x if h else y) - b)) <= MIN_PIER_MM):
+                    raise ValueError(f"{key} 相邻观察窗洞边净距须大于 {MIN_PIER_MM} mm")
             glazings.append(dict(seg=seg, kind="防火观察窗", fire="乙级", sill=SILL,
                                  top=HEAD, where=where, t=thickness,
                                  ref="J%02d" % (len(glazings)+1),
@@ -65,13 +71,13 @@ def classify(key, fl, rooms):
 
     rs = {r["name"]: r["rects"] for r in fl["rooms"]}
     main = max(rs[workshop], key=lambda q: (q[2]-q[0])*(q[3]-q[1]))
-    group(True, main[3], (7350, 12100, 15150), "电梯厅侧")
+    group(True, main[3], (7150 if key == "26栋3F" else 7100, 11900, 15400), "电梯厅侧")
     group(False, main[2], EAST_STARTS[key], "包装车间侧")
     if key == "26栋3F":
-        group(False, min(q[0] for q in rs["老化房"]), (1850,), "老化房侧")
+        group(False, min(q[0] for q in rs["老化房"]), (1550,), "老化房侧")
     else:
-        group(False, main[2], (39350,), "包装车间侧")
-    group(True, main[1], (1350, 6450), "刷胶房侧")
+        group(False, main[2], (39400,), "包装车间侧")
+    group(True, main[1], (950, 6350), "刷胶房侧")
     fl["clean_windows"] = glazings
 
 
