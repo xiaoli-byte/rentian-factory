@@ -6,6 +6,7 @@
     砌墙前每层看到 93–97%；不加房间里的（R）、楼梯间和电房的（S）。
   · 每层一台带 PoE 口的小录像机，本层摄像机各一根网线接过去，供电和录像都走这根线。
   · 不买：64 路录像机、24 口交换机、UPS、机柜、16 TB 硬盘（留给以后的正式监控）。
+12-18 用户：摄像机换成 25 帧的海康 DS-2CD3T87G3-LISUY（原来的 DS-2CD3T86FWDA4-LS 只有 20 帧）。规格按海康官方规格书（2026-07）。
 数量写在下面，点位变了要跟着改。输出目录：RT_CCTV_OUT，默认 布局规划/施工前先装摄像机点位图_<日期>。
 """
 import datetime
@@ -40,18 +41,22 @@ def rows():
     ok, part, no = ("已核实", "Verified"), ("部分核实", "Partly verified"), ("未核实", "Not verified")
     spec = ("按规格买，不指定型号", "Buy to the specification; no model named")
     na = ("不涉及型号", "No model involved")
-    cam = ("800 万，最高 3840×2160 @20 帧/秒，PoE 802.3at（最大 15 W），IP66，带存储卡槽",
-           "8 MP, up to 3840×2160 @20 fps, PoE 802.3at (max 15 W), IP66, memory-card slot")
+    cam = ("800 万，1/1.8 英寸，3840×2160 @25 帧/秒（50 Hz），F1.0，双麦克风阵列（48 kHz 采样），存储卡最大 512 GB，PoE 802.3af（最大 12.5 W），IP67",
+           "8 MP, 1/1.8\", 3840×2160 @25 fps (50 Hz), F1.0, dual-microphone array (48 kHz sampling), memory card up to 512 GB, PoE 802.3af (max 12.5 W), IP67")
+    chk = ("部分核实：规格按海康官方规格书（2026-07）；订货型号标「海外标配」，国内有没有货要问经销商",
+           "Partly verified: specs from the official Hikvision data sheet (Jul 2026); the ordering model is marked as the overseas standard version, so ask the dealer whether it is sold in China")
     return [
-        (("固定摄像机", "Fixed cameras"), ("室内摄像机（2.8 mm）", "Indoor camera (2.8 mm)"), ("海康威视 DS-2CD3T86FWDA4-LS(2.8mm)", "Hikvision DS-2CD3T86FWDA4-LS(2.8mm)"), cam,
-         N_IN, ("台", "pcs"), (ok[0] + "：海康官方规格书", ok[1] + ": official Hikvision data sheet"),
-         ("每层 5 台，位置按《施工前先装摄像机点位图》的 E1–E5", "Five per floor, at positions E1–E5 of the Early-Install Camera Plan")),
-        (("固定摄像机", "Fixed cameras"), ("室外摄像机（4 mm）", "Outdoor camera (4 mm)"), ("海康威视 DS-2CD3T86FWDA4-LS(4mm)", "Hikvision DS-2CD3T86FWDA4-LS(4mm)"),
-         ("同上，镜头 4 mm", "As above, 4 mm lens"), N_OUT, ("台", "pcs"), (ok[0] + "：海康官方规格书", ok[1] + ": official Hikvision data sheet"),
+        (("固定摄像机", "Fixed cameras"), ("室内摄像机（2.8 mm）", "Indoor camera (2.8 mm)"), ("海康威视 DS-2CD3T87G3-LISUY(2.8mm)", "Hikvision DS-2CD3T87G3-LISUY(2.8mm)"),
+         (cam[0] + "；水平视场角 108.8°", cam[1] + "; horizontal field of view 108.8°"), N_IN, ("台", "pcs"), chk,
+         ("每层 5 台，位置按《施工前先装摄像机点位图》的 E1–E5。国内没有这款，就按「800 万、3840×2160@25 帧、带麦克风的筒机」让经销商推荐同档的国内型号",
+          "Five per floor, at positions E1–E5 of the Early-Install Camera Plan. If this model is not sold in China, ask the dealer for an equivalent domestic 8 MP bullet with 3840×2160 @25 fps and a microphone")),
+        (("固定摄像机", "Fixed cameras"), ("室外摄像机（4 mm）", "Outdoor camera (4 mm)"), ("海康威视 DS-2CD3T87G3-LISUY(4mm)", "Hikvision DS-2CD3T87G3-LISUY(4mm)"),
+         ("同上，镜头 4 mm，水平视场角 93.3°", "As above, 4 mm lens, horizontal field of view 93.3°"), N_OUT, ("台", "pcs"), chk,
          ("两栋西外墙各 2 台（W1、W2）", "Two on each building's west wall (W1, W2)")),
         (("固定摄像机", "Fixed cameras"), ("带 PoE 的小录像机", "Small recorder with PoE ports"),
          ("8 路、8 个 PoE 口、2 个盘位的 4K 录像机；参考海康威视 DS-7808N-K2/8P", "8-channel 4K recorder with 8 PoE ports and 2 disk bays; reference: Hikvision DS-7808N-K2/8P"),
-         ("支持 800 万摄像机；PoE 总功率够带 %d 台（每台最大 15 W）" % MAX_PER_FLOOR, "Must take 8 MP cameras; PoE budget enough for %d cameras (15 W max each)" % MAX_PER_FLOOR),
+         ("支持 800 万、25 帧的摄像机；PoE 总功率够带 %d 台（每台最大 12.5 W，802.3af），合计约 %.0f W" % (MAX_PER_FLOOR, MAX_PER_FLOOR * 12.5),
+          "Must take 8 MP 25 fps cameras; PoE budget enough for %d cameras (12.5 W max each, 802.3af), about %.0f W in total" % (MAX_PER_FLOOR, MAX_PER_FLOOR * 12.5)),
          FLOORS, ("台", "pcs"),
          (no[0] + "：参考型号的 PoE 总功率、支不支持 800 万没有查到（同系列机型 PoE 总功率 ≤120 W）。下单前让经销商确认",
           no[1] + ": the reference model's PoE budget and 8 MP support were not found (a model of the same series has ≤120 W). Have the dealer confirm before ordering"),
@@ -97,12 +102,16 @@ NOTES = [
      "2. Coverage: 93–97% of each floor before the partitions are built. What is missed is odd corners behind columns and stair cores, which the twice-daily 360 walks pick up. Reaching 99% would take 68 cameras or more, not worth it for a temporary set-up."),
     ("3. 隔墙砌起来以后：哪台被新墙挡住，就挪到挡住的那间房里。临时安装可以挪，每台录像机也还空着 1–3 个口。",
      "3. Once partitions go up: any camera a new wall blocks is moved into the room behind it. A temporary installation can be moved, and each recorder still has one to three spare ports."),
-    ("4. 设置：录像机按 07:00–19:00 录，每台摄像机 4K、8 Mbps、H.265（不用 H.265+）、关补光灯、开 50 Hz 防闪烁、固定曝光和白平衡。",
-     "4. Settings: record 07:00–19:00; each camera at 4K, 8 Mbps, H.265 (not H.265+), supplementary lights off, 50 Hz anti-flicker on, fixed exposure and white balance."),
+    ("4. 设置：录像机按 07:00–19:00 录，每台摄像机 4K 25 帧、8 Mbps、H.265（不用 H.265+）、关补光灯、开 50 Hz 防闪烁、固定曝光和白平衡；音频用 AAC、48 kHz。",
+     "4. Settings: record 07:00–19:00; each camera at 4K 25 fps, 8 Mbps, H.265 (not H.265+), supplementary lights off, 50 Hz anti-flicker on, fixed exposure and white balance; audio AAC at 48 kHz."),
     ("5. 这一套里不买的：64 路录像机、24 口交换机、UPS、机柜、16 TB 硬盘、存储卡、房间里和楼梯间的摄像机。这些留给以后的正式监控。",
      "5. Not bought for this kit: the 64-channel recorders, 24-port switches, UPS units, cabinets, 16 TB disks, memory cards, and the cameras inside rooms and stairwells. Those belong to the permanent system later."),
-    ("6. 摄像机最高 20 帧/秒（官方规格书）。价格都没有核实，表里不写单价。",
-     "6. The cameras top out at 20 fps (official data sheet). No prices were verified, so the list carries no unit prices."),
+    ("6. 摄像机 12-18 换成 DS-2CD3T87G3-LISUY：4K 25 帧（原来那款只有 20 帧），F1.0，双麦克风。点位图是按原来那款的视场角（2.8 mm 102°）算的；新款 2.8 mm 是 108.8°，画面更宽，"
+     "但同一标准下看清人在做什么的距离从约 25 m 缩到约 22 m，各层覆盖率会有一点出入，点位不用改。",
+     "6. On 18 Dec the cameras were changed to DS-2CD3T87G3-LISUY: 4K 25 fps (the previous model managed 20 fps), F1.0, dual microphones. The camera plan was worked out with the previous model's "
+     "field of view (102° at 2.8 mm); the new one is 108.8°, so the picture is wider, but on the same standard the distance at which a person's actions can be made out drops from about 25 m to about 22 m. "
+     "Coverage per floor may shift slightly; the positions stay."),
+    ("7. 价格都没有核实，表里不写单价。", "7. No prices were verified, so the list carries no unit prices."),
 ]
 
 
