@@ -77,20 +77,51 @@ CLIPS = [(13.0, 3.5),    # 楼外：26栋 西立面和大门
 TONEMAP = 'zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p'
 
 
+FPS = 30
+
+
+def check_video(path, seconds):
+    """把视频整段解码一遍：有报错，或帧数和预期差得多，就算坏的。返回 (是否完好, 说明)。"""
+    r = subprocess.run(['ffmpeg', '-v', 'error', '-nostats', '-progress', 'pipe:1', '-i', path, '-map', '0:v:0', '-f', 'null', '-'],
+                       capture_output=True, text=True, encoding='utf-8', errors='replace')
+    if r.returncode != 0 or r.stderr.strip():
+        return False, (r.stderr.strip().splitlines() or [f'ffmpeg 退出码 {r.returncode}'])[0]
+    counts = re.findall(r'^frame=\s*(\d+)', r.stdout, re.M)
+    got, want = (int(counts[-1]) if counts else 0), round(seconds * FPS)
+    if abs(got - want) > len(CLIPS):
+        return False, f'只解出 {got} 帧，应有约 {want} 帧'
+    return True, f'{got} 帧'
+
+
 def make_video():
     src = os.path.join(ROOT, VIDEO)
     if not shutil.which('ffmpeg') or not os.path.exists(src):
         print('  没有 ffmpeg 或没有', VIDEO, '，跳过 site.mp4')
         return
+    seconds = sum(d for _, d in CLIPS)
     args = ['ffmpeg', '-v', 'error', '-y']
     for t0, d in CLIPS:
         args += ['-ss', str(t0), '-t', str(d), '-i', src]
-    parts = ''.join(f'[{i}:v]fps=30,scale=1920:1080,{TONEMAP}[v{i}];' for i in range(len(CLIPS)))
+    parts = ''.join(f'[{i}:v]fps={FPS},scale=1920:1080,{TONEMAP}[v{i}];' for i in range(len(CLIPS)))
     fc = parts + ''.join(f'[v{i}]' for i in range(len(CLIPS))) + f'concat=n={len(CLIPS)}:v=1[v]'
     out = os.path.join(IMG, 'site.mp4')
-    args += ['-filter_complex', fc, '-map', '[v]', '-an', '-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-movflags', '+faststart', out]
+    tmp = os.path.join(IMG, 'site.tmp.mp4')
+    if os.path.exists(tmp):
+        os.remove(tmp)
+    # 索引（moov）要放在文件开头，网页才能边下边播。用 -moov_size 在开头预留位置，不用 -movflags +faststart：
+    # faststart 要回头重读并改写自己刚写的文件，在装了透明加密（DLP）的电脑上覆盖已有的 site.mp4 时会把文件写坏
+    # （2026-12-19 复现：覆盖 3 次坏 3 次，文件被截断、没有索引；-moov_size 覆盖 3 次都完好）。
+    # 预留量按每帧 64 字节估，不够时 ffmpeg 会直接报错。
+    # 先写到临时文件，整段解码检查过再换上去：剪坏了会报错，也不会动原来那份。
+    moov_room = 8192 + 64 * round(seconds * FPS)
+    args += ['-filter_complex', fc, '-map', '[v]', '-an', '-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-moov_size', str(moov_room), tmp]
     subprocess.run(args, check=True)
-    print(f'  site.mp4           {os.path.getsize(out) / 1e6:.1f} MB，{sum(d for _, d in CLIPS):.1f} s')
+    ok, why = check_video(tmp, seconds)
+    if not ok:
+        os.remove(tmp)
+        raise RuntimeError(f'site.mp4 剪出来是坏的（{why}），原来的 site.mp4 没有动')
+    os.replace(tmp, out)
+    print(f'  site.mp4           {os.path.getsize(out) / 1e6:.1f} MB，{seconds:.1f} s，{why}')
 
 
 # ---------------------------------------------------------------- 三维漫游
