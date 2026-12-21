@@ -43,17 +43,17 @@ OUTDIR = os.environ.get("RT_PW_OUT") or os.path.join(ROOT, "模型", "_出图", 
 OUT = os.path.join(OUTDIR, "稔田厂区%s_%s.dxf" % (NAME, TAG))
 STAGE = "报建底图（待设计盖章）"
 WALL_LAYERS = M.PLAN_WALL_LAYERS   # 12-04 加垂直输送机井道防火隔墙；12-04 晚 挪到 make_cad_dxf（底图拆除区清理共用）
-KEEP = {"new": set(WALL_LAYERS) | {"稔田-门", "稔田-快速门卷帘", "稔田-新开门洞", "稔田-房间名称", "稔田-说明", "稔田-图框", "稔田-图框细线"},
+KEEP = {"new": set(WALL_LAYERS) | {"稔田-卫生间", M.SHOWER_FILL, M.SHOWER_MARK, "稔田-门", "稔田-快速门卷帘", "稔田-新开门洞", "稔田-房间名称", "稔田-说明", "稔田-图框", "稔田-图框细线"},
         "demo": {"稔田-说明", "稔田-图框", "稔田-图框细线", "稔田-新开门洞", "稔田-楼板开洞"}}[KIND]   # 12-04 拆除图带楼上楼板开洞
 # 新建墙按材料填充：图层 → (图案, 比例, 颜色, 图例说明)
 FILL = {
     "稔田-防火墙": ("SOLID", 1, 8, "防火墙（200 厚砌块，耐火 ≥ 3.00 h，砌到梁底 / 楼板底）"),
-    "稔田-新建隔墙": ("ANSI31", 12, 5, "新砌隔墙（轻质砖 / 砌块，厚度按图）"),
+    "稔田-新建隔墙": ("ANSI31", 12, M.BRICK_COLOR, "新砌隔墙（轻质砖 / 砌块，厚度按图）"),
     "稔田-装配式隔墙": ("ANSI37", 10, 150, "装配式隔墙（岩棉夹芯板，可拆装）"),
-    "稔田-洁净隔墙": ("ANSI33", 12, 4, "洁净隔墙（彩钢板，做到吊顶）"),
+    "稔田-洁净隔墙": ("SOLID", 1, M.PANEL_FILL, "洁净隔墙（岩棉芯彩钢板，封顶做法见对应楼层）"),
     "稔田-其它隔断": ("ANSI31", 8, 8, "其它隔断 / 隔板"),
-    "稔田-井道隔墙": ("ANSI35", 10, 6, "垂直输送机井道防火隔墙（100 厚，耐火 ≥ 1.00 h；进出箱口防火卷帘）"),   # 12-04
-    "稔田-玻璃隔断": (None, 0, 4, "观察窗 / 防火窗 / 玻璃隔断（三线窗，旁注窗型、宽度 mm）"),
+    "稔田-井道隔墙": ("ANSI37", 16, M.SHAFT_COLOR, "垂直输送机井道防火隔墙（100 厚，耐火 ≥ 1.00 h；进出箱口防火卷帘）"),   # 12-04
+    "稔田-玻璃隔断": (None, 0, M.GLASS_COLOR, "观察窗 / 防火窗 / 玻璃隔断（青绿实色，双斜杠，见窗号及尺寸）"),
 }
 # 自动比较抓不到的（原有墙上的门、窗把墙断成小段；核心筒墙上新开的门），按定版手工补；replace = 这一块里自动算出的碎段不再单独标
 MANUAL_DEMO = M.MANUAL_DEMO   # 12-04 晚 挪到 make_cad_dxf（新建墙体图、平面布置图的底图也按它去掉整段拆的墙）
@@ -72,10 +72,13 @@ FLOOR_NOTES = {
     "new": {"28栋1F": ["西北楼梯首层外门（新开 1.5 m）是 28栋1F 第二个安全出口；西南出货门洞整樘卷帘门，不计入疏散。"],
             "28栋2F": ["西南楼梯间补砌 200 隔墙到楼板底，1.5 m 乙级防火门往楼梯间开（封闭楼梯间）。"],
             "28栋3F": ["西南楼梯口补墙，1.5 m 乙级防火门往楼梯间开，取消原四扇推拉门（封闭楼梯间）。"],
-            "26栋1F": ["西北卷帘门洞收成 2.4 m，北端补墙 260，再往北新开 1.2 m 平开疏散门（卷帘门不计入疏散）。"]},
+            "26栋1F": ["西北卷帘门维持原洞口，门旁不补墙、不开新门。卷帘门不计入疏散，车间第二出口须由消防设计核定。",
+                     "西南风淋按设备门净高2100控制，原洞不扩。西南外门门槛抬高150，须从槛顶复测净高，不足2100报设计处理。"]},
 }
-PW_LAYERS = [("报建-新建墙填充", 5, "Continuous", 13), ("报建-拆除墙", 1, "DASHED", 35), ("报建-拆除填充", 1, "Continuous", 13),
-             ("报建-开洞", 1, "Continuous", 35), ("报建-门标注", 7, "Continuous", 13), ("报建-图例", 7, "Continuous", 18), ("报建-窗", 4, "Continuous", 25),
+GLASS_FILL = "报建-观察窗底色"
+PW_LAYERS = [(GLASS_FILL, M.GLASS_COLOR, "Continuous", 13),
+             ("报建-新建墙填充", 5, "Continuous", 13), ("报建-拆除墙", 1, "DASHED", 35), ("报建-拆除填充", 1, "Continuous", 13),
+             ("报建-开洞", 1, "Continuous", 35), ("报建-门标注", 7, "Continuous", 13), ("报建-图例", 7, "Continuous", 18), ("报建-窗", M.GLASS_COLOR, "Continuous", 30),
              ("报建-墙体尺寸", 94, "Continuous", 13)]
 
 
@@ -131,7 +134,7 @@ def door_label(d, notes):
     if w < 0.3 or typ == "电梯门" or "敞开" in typ or "洞" in typ:
         return None
     mm = int(round(w * 1000 / 50.0) * 50)
-    fire = any("防火" in n for n in notes) or "防火" in typ   # 12-07 晚 1F 门类型里写了防火（更衣风淋室门 = 单开乙级防火门）
+    fire = any("防火" in n for n in notes) or "防火" in typ
     if "卷" in typ or "帘" in typ:
         s = "卷帘门 %d" % mm
     elif "快速" in typ:
@@ -237,7 +240,11 @@ def xdoor_h(key, d):
 def xdoor_tag(sh, key, d, mid, u, n, L):
     """外墙新开门：编号（新开）、洞口宽×高，写在楼外、门扇弧线外面。门窗表里找不到这樘（不该发生）就照旧写门型和宽度。"""
     it = xdoor_item(key, d)
-    if it:
+    if it and d["name"] == "原材料仓进料门":
+        # 室外是开扇与柱网尺寸，三行门号及改窗定位写在室内。
+        door_tag(sh, it, mid, u, (-1, 0), base=.1, sfx="（双扇外开）")
+        sh.text("原窗南端改门，北余窗2280", *sh.P(mid[0]-1.5, mid[1]), 155, "报建-门标注")
+    elif it:
         door_tag(sh, it, mid, u, n, base=L + 0.1, sfx="（新开）")
     else:
         cx, cy = sh.P(mid[0] + n[0] * (L + 0.5), mid[1] + n[1] * (L + 0.5))
@@ -288,7 +295,12 @@ def windows(key, sh, ents, by_layer):
         mid = ls.interpolate(0.5, normalized=True)
         if any(LineString(o["seg"]).interpolate(0.5, normalized=True).distance(mid) < 0.05 and abs(o["L"] - L) < 0.05 for o in out):
             continue                                       # 平面布置图里同一段窗线有重复画的
-        if any(f.distance(mid) < 0.3 for f in fire1f_a):
+        if key in FU.UPPER_CLEAN_ROOMS:
+            pane = next(p for p in FU.FLOORS[key]["clean_windows"]
+                        if LineString([p["seg"][:2], p["seg"][2:]]).distance(mid) < .002)
+            th = pane["t"]
+            kind = "固定防火观察窗 %d" % round(L*1000)
+        elif any(f.distance(mid) < 0.3 for f in fire1f_a):
             kind = "甲级防火观察窗 %d（固定）" % round(L * 1000)   # 12-16 用户「是观察窗，不是普通窗户」。此前「甲级防火窗」
         elif any(f.distance(mid) < 0.3 for f in fire1f):
             kind = "乙级防火窗 %d（固定）" % round(L * 1000)
@@ -358,6 +370,8 @@ def draw_open_edits(sh, msp, key, fd):
         lab = {"封堵": "封堵 %d", "门洞改窗": "门洞改窗 %d", "原窗洞改防火窗": "改窗 %d", "换防火窗": "原洞换防火窗 %d",
                "新开窗洞": "开窗洞 %d", "新开门洞": "开门洞 %d", "窗洞改门洞": "窗改门 %d"}[kind] % mm
         off = 1.05 + 0.4 * (i % 2)                     # 写在车间一侧（ly 大的一侧），让开窗型字（0.55）、原图门扇和窗台高字，相邻两段错开
+        if kind == "换防火窗":
+            continue  # 原洞尺寸按实列入窗标，不和窗台、窗顶重叠
         cx, cy = sh.P((a + b) / 2, y1 + off)
         sh.text(lab, cx, cy, 120, "报建-门标注" if KIND == "new" else "报建-拆除墙", rot=90)
     if not eds:
@@ -394,6 +408,31 @@ def draw_open_edits(sh, msp, key, fd):
         fd.setdefault("pw_notes", []).append("%s（原有 120 墙）：%s。" % (nm, "；".join(parts)))
 
 
+def glass_symbol(msp, corners):
+    """图例、窗身和窗立面共用实色及反光斜杠。关闭底色图层还原窗线。"""
+    a, b, _, d = corners
+    span, depth = math.dist(a, b), math.dist(a, d)
+    if min(span, depth) <= 0:
+        raise ValueError("窗符号必须有长度和宽度")
+
+    def patch(pts, highlight=False):
+        entity = msp.add_hatch(color=M.GLASS_COLOR, dxfattribs=dict(layer=GLASS_FILL))
+        entity.set_solid_fill(color=M.GLASS_COLOR)
+        if highlight:
+            entity.rgb = (248, 254, 255)
+        entity.paths.add_polyline_path(pts, is_closed=True)
+
+    def at(u, v):
+        return tuple(a[i] + (b[i]-a[i])*u + (d[i]-a[i])*v for i in range(2))
+
+    patch(corners)
+    # 实际墙宽在 A3 上只有约 0.75 mm，两道反光标记按纸上最小宽度控制。
+    dx = min(.13, .22*depth/span)
+    r = min(.032, max(.008, .06*depth/span))
+    for x in (.5-dx-r*2, .5+dx+r*2):
+        patch([at(x-dx-r,.87), at(x-dx+r,.87), at(x+dx+r,.13), at(x+dx-r,.13)], True)
+
+
 def draw_window(sh, w, key=None):
     (x0, y0), (x1, y1) = w["seg"]
     if abs(x1 - x0) < abs(y1 - y0) and y1 < y0:            # 12-16 竖向窗段统一从南往北，标注都落在同一侧（28栋3F 留样室那段线是反着画的，标注跑到走廊那边、四行倒排）
@@ -403,11 +442,22 @@ def draw_window(sh, w, key=None):
     nx, ny = -uy, ux
     h = th / 2
     corners = [(x0 + nx * h, y0 + ny * h), (x1 + nx * h, y1 + ny * h), (x1 - nx * h, y1 - ny * h), (x0 - nx * h, y0 - ny * h)]
-    sh.poly([sh.P(*p) for p in corners], "报建-窗")
+    frame = [sh.P(*p) for p in corners]
+    sh.poly(frame, "报建-窗")
     for o in (-h / 3, h / 3):
         sh.poly([sh.P(x0 + nx * o, y0 + ny * o), sh.P(x1 + nx * o, y1 + ny * o)], "报建-窗", closed=False)
+    glass_symbol(sh.msp, frame)
     rot = 90 if abs(uy) < abs(ux) else 0
     it = DC.find_win(key, [x0, y0, x1, y1], tol=0.4) if key else None
+    if key in FU.UPPER_CLEAN_ROOMS:
+        # 统一规格只标一次，短索引避开墙体连续尺寸线和读图区。
+        pane = next(p for p in FU.FLOORS[key]["clean_windows"] if it and p["seg"] == it["seg"])
+        side = -1 if pane["where"] == "电梯厅侧" else 1
+        # 包装车间角窗让开电梯厅长尺寸线，只移索引，不动洞口。
+        shift = -.49 if key == "28栋2F" and pane["ref"] == "J09" else 0
+        cx, cy = sh.P((x0+x1)/2+nx*.37*side, (y0+y1)/2+ny*.37*side+shift)
+        sh.text(pane["ref"], cx, cy, 200, "报建-门标注", rot=rot)
+        return
     if it:                                                 # 12-16 编号、宽×高同门窗表，第二行窗台 / 窗顶标高
         wh = M.wh_s(it["w"], it["h"] or M.ELEV_TBD)
         l1 = "%s %s %s" % (it["code"], it["kind"], wh)
@@ -427,6 +477,59 @@ def draw_window(sh, w, key=None):
     sh.text(w["kind"], cx, cy, 140, "报建-门标注", rot=rot)
 
 
+def wc_opening_tags(sh, items, key):
+    """三间共用前室的门标注排在厅内。相同规格共用两支引线，前室外口单列。"""
+    if key not in ("28栋2F", "28栋3F", "26栋3F"):
+        return set()
+    targets = {it["room"]: it for it in items if it["room"] in ("男卫门", "女卫门", "工具间")}
+    hall = next((it for it in items if it["room"] in ("卫生间入口", "电梯厅")
+                 and it["kind"] == "门洞" and it["code"] == "DK1221"), None)
+    if hall is None or not {"男卫门", "女卫门"}.issubset(targets):
+        return set()
+    male, female = targets["男卫门"], targets["女卫门"]
+    same = all(male.get(k) == female.get(k) for k in ("kind", "code", "w", "h", "sill", "fire"))
+    layer = "报建-门标注"
+
+    def leader(*points):
+        sh.poly([sh.P(*pt) for pt in points], layer, closed=False)
+
+    def tag(it, title, x, y, note=""):
+        for txt, dx, h in ((it["code"] + " " + title, .30, 169),
+                           (M.wh_s(it["w"], it["h"]) + note, 0, 157),
+                           (M.door_elev(it["h"], it.get("sill")), -.27, 140)):
+            sh.text(txt, *sh.P(x+dx, y), h, layer)
+
+    cx, cy = hall["mid"]
+    # 台前尺寸取台盆正中横断面，引线从上下侧绕开。
+    x, y = male["mid"]
+    a, b = female["mid"]
+    t = x-.18
+    # 分两路引出，引线与台前 950 / 1080 净距和外侧前室洞口均错开。
+    lead_y = cy-.24
+    lead_x = cx+.32
+    leader((t, y), (t, cy+.35), (lead_x, cy+.35), (lead_x, lead_y))
+    leader((t-.05, y-.12), (t, y), (t+.05, y-.12))
+    leader((a+.12, b-.05), (a, b), (a+.12, b+.05))
+    if same:
+        leader((a, b), (a+.33, b), (a+.33, lead_y), (lead_x, lead_y))
+        leader((a+.33, lead_y), (a+.33, cy-.42))
+        tag(male, "男女卫各一处", a+.33, cy-1.54, "  无门扇" if male["kind"] == "门洞" else "")
+    else:
+        leader((lead_x, lead_y), (lead_x, cy-.45))
+        leader((a, b), (a+.19, b), (a+.19, cy-.45))
+        tag(male, "男卫", lead_x, cy-1.54)
+        tag(female, "女卫", a+.19, cy-1.54)
+    tx = cx+(.96 if same else 1.40)
+    leader((cx+.50, cy), (cx+.50, cy-.11), (tx, cy-.32), (tx, cy-.40))
+    tag(hall, "电梯厅", tx, cy-1.645)
+    tool = targets.get("工具间")
+    if tool:
+        px, py = tool["mid"]
+        leader((px+.04, py+.23), (px+1.02, py+.23))
+        tag(tool, "工具间", px+1.62, py+.37)
+    return {tuple(it["seg"]) for it in (male, female, hall, tool) if it}
+
+
 def process_floor(doc, msp, key, picked, base):
     n0 = len(msp)
     sh, fd = M.draw_floor(doc, msp, key, picked)
@@ -442,8 +545,17 @@ def process_floor(doc, msp, key, picked, base):
     wins = windows(key, sh, ents, by_layer) if KIND == "new" else []
     # 删掉这张不要的东西（产线、设备、货架、家具、划线、尺寸、AMR 路线、行车、管廊…）
     drop = [e for e in ents if e.dxf.layer.startswith("稔田-") and e.dxf.layer not in KEEP]
+    if key == "26栋1F" and KIND == "new":
+        # 门号旁已有三行尺寸，防火门联动说明见门窗表。
+        drop.extend(e for e in ents if e.dxftype() == "TEXT" and e.dxf.layer == "稔田-防火墙"
+                    and "甲级防火门" in e.dxf.text and e not in drop)
     for e in drop:
         msp.delete_entity(e)
+    if KIND == "new" and key in ("28栋2F", "28栋3F", "26栋3F"):
+        # 墙体尺寸图只写房名，保留隔间门、工具间门和洁具图形。数量及隔板高度见平面图。
+        for e in ents:
+            if e.is_alive and e.dxf.layer == "稔田-卫生间" and e.dxftype() == "TEXT":
+                msp.delete_entity(e)
     stat = {}
     # 12-15 连廊门洞：draw_floor 写的「连廊门洞 4250」只有宽度，换成两行（编号 + 洞口宽×高），写在楼外
     for it in DC.floor_items(key):
@@ -467,9 +579,17 @@ def process_floor(doc, msp, key, picked, base):
             for w in wins:
                 draw_window(sh, w, key)
             stat["窗"] = len(wins)
+        if key == "26栋3F":
+            # 实测底图把茶水间旧洞矩形画在墙层，布尔差集会误认为原本已封实。
+            # 与前室间继续按实墙处理，仍然向电梯厅敞开。
+            infill = sbox(17.88, 46.53, 18.08, 47.41).intersection(final)
+            newp = newp.union(infill)
+            sh.text("原洞封实 880", *sh.P(18.39, 46.97), 147, "报建-门标注")
         draw_open_edits(sh, msp, key, fd)
         stat["原有洞口改动"] = len([e for e in open_edits(key) if e[1] in OPEN_NEW])
         for lay, polys in by_layer.items():
+            if lay == "稔田-原墙洁净覆板":
+                continue
             pat, scl, col, _ = FILL.get(lay, ("ANSI31", 12, 5, ""))
             if not pat:
                 continue
@@ -479,18 +599,40 @@ def process_floor(doc, msp, key, picked, base):
             stat[lay] = round(part.area, 1)
         # 门的编号、洞口宽×高（12-15 施工协调会「将所有门的位置与参数在图纸上明确标出」）：编号同门窗表（door_codes.py）。
         # 此前只写门型和宽度、字高 150（A3 上不到 1 mm），洞口（无门扇）和 1F 楼梯间的门没标。两行字写在门扇的另一边，不压门扇弧线。
-        nl = 0
+        items = DC.floor_items(key)
+        paired = M.aging_pair_tag(sh, fd["rooms"], items, "报建-门标注")
+        corners = M.corner_door_tags(sh, fd["rooms"], items, "报建-门标注")
+        nl = int(bool(paired)) + len(corners)
+        paired.update(corners)
+        wc_pair = wc_opening_tags(sh, items, key)
+        nl += max(0, len(wc_pair)-1)
+        paired.update(wc_pair)
+        paired.update(sh.shower_tags)
         obst = dict(text=text_boxes(sh, list(msp)[n0:]), cores=[sbox(*q) for q in M.core_rects(key, fd)], inside=sbox(0.15, 0.15, Wd - 0.15, Dp - 0.15),
                     solid=unary_union([final, existing.difference(G["demo"].buffer(0.1)), G["cols"]]))
         moved = 0
-        for it in DC.floor_items(key):
+        for it in items:
             if it["ext"]:
                 continue                                   # 外墙新开门、连廊门洞单独标
+            if tuple(it["seg"]) in paired:
+                continue
             x0, y0, x1, y1 = it["seg"]
             w = math.hypot(x1 - x0, y1 - y0)
             ux, uy = (x1 - x0) / w, (y1 - y0) / w
             nx, ny = -uy, ux
             mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+            if key in FU.UPPER_CLEAN_ROOMS and it["room"]=="老化房" and it["w"]==1500:
+                # 门旁位置短，用引线将三行文字移出墙段尺寸界线。
+                px = x1+1.31
+                side = -1 if it["out"] else 1
+                sh.poly([sh.P(mx, my), sh.P(mx, my+side*.16), sh.P(px, my+side*.16),
+                         sh.P(px, my+side*.39)], "报建-门标注", closed=False)
+                title = it["code"] + ("  向包装车间开" if it["out"] else "")
+                for offset, label in [(.34, title), (0, M.wh_s(it["w"],it["h"])),
+                                      (-.33, M.door_elev(it["h"]))]:
+                    sh.text(label, *sh.P(px, my+side*.91+offset), 153, "报建-门标注", rot=90)
+                nl += 1
+                continue
             if it.get("away"):                             # 楼梯间的门：字写在楼梯间外面
                 ax, ay = it["away"]
                 if (ax - mx) * nx + (ay - my) * ny > 0:
@@ -502,6 +644,8 @@ def process_floor(doc, msp, key, picked, base):
                     c = unary_union([sbox(*q) for q in r["rects"]]).centroid
                     if (c.x - mx) * nx + (c.y - my) * ny < 0:
                         swing = -1
+                if it.get("out"):
+                    swing = -swing
                 nx, ny = -nx * swing, -ny * swing
             leaf = 0.0 if it["kind"] == "门洞" else w if it["kind"] == "单扇平开门" else w / 2 if it["kind"] == "双扇平开门" else 0.0
             sc, ci = door_tag(sh, it, (mx, my), (ux, uy), (nx, ny), obst=obst, alt=leaf + 0.05)
@@ -568,7 +712,13 @@ def process_floor(doc, msp, key, picked, base):
             hatch_poly(sh, msp, pp, "报建-拆除填充", "ANSI31", 8, 1)
             c = pp.centroid
             cx, cy = sh.P(c.x, c.y)
-            sh.text(m["label"], cx, cy + 300, 150, "报建-拆除墙")
+            if "at" in m:
+                sh.text(m["label"], *sh.P(*m["at"]), 145, "报建-拆除墙")
+            else:
+                sh.text(m["label"], cx, cy + 300, 150, "报建-拆除墙")
+        if key == "26栋1F":
+            sh.text("先核结构及消防", *sh.P(3.06, 1.18), 130, "报建-拆除墙")
+            sh.text("梯段平台保留", *sh.P(2.76, 1.18), 130, "报建-拆除墙")
         # 12-16 用户「你这图纸还有bug呢」：实测图把一些原有门画在连续墙线上（如 26栋2F 车间门 2.0 m、车缝车间门 1.8 m），
         # 和定版墙一比，门那一段被当成「开门洞」。门的位置在实测图门窗图层上已经有门扇 / 门块的，是原有门，不算拆。
         base_door = []
@@ -626,10 +776,43 @@ def process_floor(doc, msp, key, picked, base):
             else:
                 cx, cy = sh.P(1.4 if d["wall"] == "W" else Wd - 1.4, (q[1] + q[3]) / 2)
                 sh.text("外墙开门洞 宽%d%s" % (round((q[3] - q[1]) * 1000), xdoor_h(key, d)), cx, cy, 160, "报建-开洞")
+                if d["name"] == "原材料仓进料门":
+                    sh.text("原窗南端改门，北余窗2280，结构待核", cx, cy-360, 145, "报建-开洞")
         stat["外墙开洞"] = sum(1 for d in xdoors if d["kind"] == "door") + len(fd.get("newdoors", []))
         stat["楼板开洞"] = len(fd.get("slabholes", []))   # 12-04 垂直输送机井道（make_cad_dxf._vlift_shaft 画）
     if KIND == "new":
+        if key in FU.UPPER_CLEAN_ROOMS:
+            for h, at, a, b, t, kind in FU.cad_walls(FU.FLOORS[key]):
+                if kind == "原墙洁净覆板":
+                    sh.text("原墙200保留", *sh.P(at-.40, (a+b)/2), 180, "报建-门标注")
+                    sh.text("洁净侧覆彩钢板", *sh.P(at-.72, (a+b)/2), 165, "报建-门标注")
+                    continue
+                if kind != "洁净隔墙" or b-a < 1.3:
+                    continue
+                mx, my = ((a+b)/2, at) if h else (at, (a+b)/2)
+                dx, dy = (0, .43 if at > 10 else -.43) if h else (.43, 0)
+                if not h and 17.8 < at < 18.3 and a < 1:
+                    my = 2.73
+                if not h and 17.8 < at < 18.3 and 11 < a < 12:
+                    my += .65
+                if not h and 17.8 < at < 18.3 and a > 38:
+                    my -= 1.07
+                if not h and at > 17 and 4 < a < 4.5:
+                    continue  # 紧靠老化房门，沿用同轴 JQ120 注记。
+                if h and at < 7 and a > 5:
+                    # 右手短墙在门高标注旁，文字朝车间，避免压门标值。
+                    dy = .42
+                if not h and 6 < at < 7:
+                    dx, my = -.88, a+.60
+                if not h and 13 < at < 14:
+                    dx = -.34
+                if not h and 9 < at < 10:
+                    dx, my = .34, b-.34
+                sh.text("JQ%d" % round(t*1000), *sh.P(mx+dx, my+dy), 185, "报建-门标注", rot=90 if h else 0)
         stat["墙体尺寸"] = wall_dims(sh, msp, key, fd, ents, final.difference(existing.buffer(0.02)), final, col_polys(sh, ents), text_boxes(sh, list(msp)[n0:]), wins)
+        if key in M.toilets():
+            stat["墙间与过道净距"] = M.wc_dimensions.draw(
+                sh, key, fd, M.toilets()[key], M.toilet_segments(key), wall_plan=True)
     stat["房间名让开门窗标注"] = _nudge_names(msp, n0)
     say("  %s %s：%s" % (key, NAME, stat))
     return sh, fd
@@ -645,6 +828,8 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
     洗手间 / 楼梯 / 电梯这些核心筒里的隔板不标。尺寸放在墙两侧压字、压墙、压别的尺寸少的地方（离墙 0.45 m，挤就挪到 1.25 / 1.95 m）。"""
     s_ = fd["shell"]
     Wd, Dp, ts = s_["W"], s_["D"], s_.get("t", 0.2)
+    bay = next((r["rects"] for r in fd["rooms"] if key == "28栋1F" and r["name"] == "电池仓"), [])
+    battery = bay[0] if len(bay) == 2 else None
     cores = unary_union([sbox(*q).buffer(-0.03) for q in M.core_rects(key, fd)] or [Polygon()])
     lines = {}                                             # (方向, 坐标 / 5 cm) → 坐标；方向 "ly" = 墙沿 ly 走（lx 不变，图上水平）
     for g in getattr(newp, "geoms", [newp]):
@@ -698,6 +883,7 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
             out.append((min(cs), max(cs)))
         return out
 
+    paired = M.aging_openings(fd["rooms"])
     groups = []                                            # 相距 15 cm 以内的平行中心线 = 同一道墙
     for ax_ in ("ly", "lx"):
         cs = sorted(c for (a_, _k), c in lines.items() if a_ == ax_)
@@ -713,7 +899,20 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
     for ax_, cl in groups:
         per = [(c, pieces(ax_, c)) for c in cl]
         c = max(per, key=lambda t: sum(b - a for a, b in t[1]))[0]       # 尺寸线量在最长的那条中心线上
+        # 板墙轴以模型为准，轮廓经布尔运算与简化会出现亚毫米偏移。
+        if key in FU.UPPER_CLEAN_ROOMS:
+            c = next((axis for hor, axis, *_r, typ in FU.cad_walls(FU.FLOORS[key])
+                      if hor == (ax_=="lx") and typ == "洁净隔墙" and abs(axis-c)<.002), c)
+        # 新门凹的短墙会与两侧墙头搭接，自动识别可能落在墙皮。按设计轴线定位。
+        if battery and ax_ == "lx" and abs(c - battery[1]) < 0.08:
+            c = battery[1]
         raw = sorted(q for _c, ps in per for q in ps)
+        if key == "26栋3F":
+            # 男卫折墙单独标完成面实距。不能和对侧车间隔墙、茶水间墙合成一条轴线。
+            if ax_ == "ly" and min(abs(c-16.11), abs(c-17.21)) < .075:
+                raw = [(a, b) for a, b in raw if b < 46.10]
+            if ax_ == "lx" and 47.16 < c < 47.85:
+                raw = [(a, b) for a, b in raw if b < 14.75 or a > 17.90]
         pcs = []
         for a, b in raw:                                   # 几条中心线上的段并起来
             if pcs and a <= pcs[-1][1] + 0.02:
@@ -732,13 +931,44 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
             a0, a1 = ch[0][0], ch[-1][1]
             if a1 - a0 < 0.6:
                 continue
+            # 卫生间分隔墙和厅对墙是独立的墙，不能跨过盥洗区、过道合并成同一条尺寸链。
+            # 改为从墙皮量连续净距，保留与该区域无关的同轴墙段。
+            if key in ("28栋2F", "28栋3F", "26栋3F"):
+                if ax_ == "ly" and 14.79 < c < 14.91 and a1 > 46:
+                    continue
+                if ax_ == "lx" and key == "26栋3F" and abs(c-47.26) < .02 and 14 < a0 < 15:
+                    continue
             vs = [v for p0, p1 in ch for v in (p0, p1)]
+            # 沿防静电房西墙，转折处拆为门垛和内退两段，直接量至墙轴。
+            if battery and ax_ == "ly" and abs(c - bay[1][0]) < 0.01 and abs(a1 - battery[1]) < 0.08:
+                a1 = battery[1]
+                vs = [min(v, a1) for v in vs] + [bay[1][1], a1]
+            # 变压房门东侧的短墙垛扣掉原墙后可能不足 80 mm，pieces 会漏掉
+            # 最后一樘门。用门段补齐两端，短墙垛有剩余时仍量到外墙内面。
+            south = [seg for seg in paired if ax_ == "lx" and abs(seg[1] - c) < 0.05
+                     and a0 - 0.03 <= seg[0] <= a1 + 0.03]
+            if south:
+                # 这面墙以半成品间西侧墙皮为起点，不能跨到 JQ 的垂直交线。
+                a0 = min(r["rects"][0][0] for r in paired.values()) - .1
+                vs = [a0] + [v for v in vs if v > a0+.03]
+                vs.extend(x for seg in south for x in (seg[0], seg[2]))
+                a1 = min(Wd - ts, max(a1, max(vs)))
+                if 0 <= Wd - ts - a1 < 0.4:
+                    a1 = Wd - ts
+                vs = [min(v, a1) for v in vs] + [a1]
             for w in wins:                                 # 这道墙上的窗：两头进连续尺寸
                 (wx0, wy0), (wx1, wy1) = w["seg"]
                 if ax_ == "ly" and abs(wx0 - wx1) < 0.05 and abs((wx0 + wx1) / 2 - c) < 0.2:
                     vs += [v for v in (wy0, wy1) if a0 - 0.05 <= v <= a1 + 0.05]
                 elif ax_ == "lx" and abs(wy0 - wy1) < 0.05 and abs((wy0 + wy1) / 2 - c) < 0.2:
                     vs += [v for v in (wx0, wx1) if a0 - 0.05 <= v <= a1 + 0.05]
+            panel_chain = (FU.clean_partitions.dimension_chain(FU.FLOORS[key], ax_=="lx", c)
+                           if key in FU.UPPER_CLEAN_ROOMS else None)
+            if panel_chain and panel_chain[0] < a1 and panel_chain[-1] > a0:
+                if ax_ == "lx" and c > 40 and a1 > panel_chain[-1]+.2:
+                    panel_chain.append(a1)  # 电梯厅同轴墙在 JQ 端部分段
+                vs = panel_chain
+                a0, a1 = vs[0], vs[-1]
             pts = []
             for v in sorted(vs):
                 if not pts or abs(v - pts[-1]) > 0.03:
@@ -747,23 +977,87 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
             best = None
             for off, pen in ((0.45, 0.0), (1.25, 0.5), (1.95, 1.0)):     # 离墙 0.45 m；那边有门窗标注（四行到 1.4 m）就挪到 1.25 / 1.95 m
                 for side in (1, -1):
+                    if key in ("26栋3F", "28栋2F") and ax_ == "ly" and 8.45 < c < 9.4 and a0 < 4 and side > 0:
+                        continue  # 更衣区南楼梯旁的小段隔墙尺寸标在设备与门扇以外
+                    if south and (side > 0 or off < 1.2):
+                        continue                          # 两道门扇外连续标注，避开门弧及室内文字
                     st = strip(ax_, c + side * off, a0, a1)
                     sc = pen + st.intersection(walls_all).area * 20 + st.intersection(occ).area * 30 + st.difference(inside).area * 50
                     if best is None or sc < best[0]:
                         best = (sc, side, off)
             _sc, side, off = best
+            if key == "26栋1F" and ax_ == "lx" and a0 > 19:
+                # 两道门分居中央供料区两端，沿开扇一侧将尺寸链移出转弧。
+                if abs(c - 24.66) < .15:
+                    side, off = 1, 1.42
+                elif abs(c - 11.38) < .15:
+                    side, off = -1, 1.42
+            if key in FU.UPPER_CLEAN_ROOMS:
+                if ax_ == "ly" and 13 < c < 14:
+                    side, off = 1, .95   # 更衣室外，避开返工区与不合格品区名称
+                if ax_ == "ly" and 17.4 < c < 18.4 and a0 < 4:
+                    side, off = 1, 1.25
+                if ax_ == "lx" and 10.8 < c < 11.3:
+                    side, off = 1, 2.23  # 老化房东侧门标注
+            if key in FU.UPPER_CLEAN_ROOMS and ax_ == "ly" and 17.9 < c < 18.4 and a0 > 4:
+                side, off = -1, 1.27
+            if key == "28栋3F" and ax_ == "lx" and abs(c - 45.14) < 0.02 and 16 < a0 < 17:
+                side, off = -1, 0.45  # 工具间门旁短墙量在前室外侧
+            # 电池仓西墙的短尺寸链在门洞以东标，避让南门宽度和引线。
+            west = battery and ax_ == "ly" and abs(c - battery[0]) < 0.01 and abs(a0 - battery[1]) < 0.10
+            if panel_chain and ax_=="lx" and c > 40:
+                side, off = -1, 1.24
+            if panel_chain and ax_=="lx" and c < 6:
+                side, off = 1, 1.24
+            if west:
+                side, off = 1, 3.28
+            if battery and ax_ == "lx":
+                if abs(c - battery[1]) < 0.01:
+                    side, off = 1, 1.37  # 门洞和总长越过短墙定位线，标在仓内
+                elif abs(c - bay[1][1]) < 0.01:
+                    side, off = -1, 2.70  # 共墙尺寸让开人员门和转角
             ang = 0 if ax_ == "ly" else 90
             P = [sh.P(*L(ax_, c, v)) for v in pts]
-            msp.add_multi_point_linear_dim(base=sh.P(*L(ax_, c + side * off, (a0 + a1) / 2)), points=P, angle=ang, dimstyle="RT_WDIM",
-                                           dxfattribs=dict(layer="报建-墙体尺寸"))
+            # 末端窄墙垛的数字放到外墙外侧，避免压在窗线上。
+            jamb = battery and ax_ == "lx" and abs(c - battery[1]) < 0.01
+            short_end = (south or jamb) and pts[-1] - pts[-2] < 0.4
+            if short_end:
+                base_y = c + side * off
+                label = sh.P(a1 + 0.27, base_y + 0.15) if jamb else sh.P(Wd + 0.55, base_y + 0.22)
+                msp.add_linear_dim(base=sh.P(a1, base_y), p1=P[-2], p2=P[-1], angle=ang, dimstyle="RT_WDIM",
+                                   location=label, override={"dimrnd": 0},
+                                   dxfattribs=dict(layer="报建-墙体尺寸")).render()
+            if west:
+                # 两条垂直尺寸线经过这段墙中部，长段数字和总长靠柱侧对齐。
+                label_y = (a0 + pts[1]) / 2
+                for j, (u, v) in enumerate(zip(P, P[1:])):
+                    pos = sh.P(c + off + 0.18, label_y if j == 0 else (pts[j] + pts[j + 1]) / 2)
+                    if pts[j + 1] - pts[j] < 0.25:
+                        pos = sh.P(c + off + 0.18, pts[j + 1] + 0.32)
+                    msp.add_linear_dim(base=sh.P(c + off, a0), p1=u, p2=v, angle=ang, location=pos,
+                                       dimstyle="RT_WDIM", dxfattribs=dict(layer="报建-墙体尺寸")).render()
+            else:
+                msp.add_multi_point_linear_dim(base=sh.P(*L(ax_, c + side * off, (a0 + a1) / 2)), points=P[:-1] if short_end else P,
+                                               angle=ang, dimstyle="RT_WDIM", override={"dimrnd": 0} if south or panel_chain else None,
+                                               dxfattribs=dict(layer="报建-墙体尺寸"))
             placed.append(strip(ax_, c + side * off, a0, a1))
             n += len(P) - 1
-            if len(ch) >= 2:                               # 总长，在连续尺寸外侧
-                d = msp.add_linear_dim(base=sh.P(*L(ax_, c + side * (off + 0.4), (a0 + a1) / 2)), p1=P[0], p2=P[-1], angle=ang, dimstyle="RT_WDIM",
+            if (len(pts)>2 if panel_chain else len(ch)>=2):  # 总长，在连续尺寸外侧
+                spacing = 0.75 if key in ("26栋3F", "28栋2F") and a0 < 14 and c < 15 else 0.4
+                if panel_chain:
+                    spacing = .69
+                if west:
+                    spacing = 0.64
+                total_label = sh.P(c + off + spacing - 0.15, label_y) if west else None
+                d = msp.add_linear_dim(base=sh.P(*L(ax_, c + side * (off + spacing), (a0 + a1) / 2)), p1=P[0], p2=P[-1], angle=ang, dimstyle="RT_WDIM",
+                                       location=total_label, override={"dimrnd": 0} if panel_chain else None,
                                        dxfattribs=dict(layer="报建-墙体尺寸"))
                 d.render()
-                placed.append(strip(ax_, c + side * (off + 0.4), a0, a1))
+                placed.append(strip(ax_, c + side * (off + spacing), a0, a1))
                 n += 1
+            # 前室已在卫生间专项尺寸量到两侧墙面。避免在其上再穿一条到墙轴的定位线。
+            if key in ("28栋2F", "28栋3F") and ax_ == "lx" and abs(c-45.14) < .02 and 16 < a0 < 17:
+                continue
             # 定位：墙中心线 → 最近的柱边（墙两头 3 m 以内的柱子）/ 外墙内面
             refs = [(ts, None), (Wd - ts if ax_ == "ly" else Dp - ts, None)]
             for q in cols:
@@ -778,8 +1072,24 @@ def wall_dims(sh, msp, key, fd, ents, newp, final, cols, tboxes, wins=()):
             if abs(rf - c) > 8:
                 continue
             at = min(max(at if at is not None else a0 + 0.3, a0 + 0.15), a1 - 0.15)
-            d = msp.add_linear_dim(base=sh.P(*L(ax_, (rf + c) / 2, at)), p1=sh.P(*L(ax_, rf, at)), p2=sh.P(*L(ax_, c, at)),
-                                   angle=90 if ax_ == "ly" else 0, dimstyle="RT_WDIM", dxfattribs=dict(layer="报建-墙体尺寸"))
+            if battery and ax_ == "lx":
+                if abs(c - battery[1]) < 0.01:
+                    at = battery[2] - 1.85
+                elif abs(c - bay[1][1]) < 0.01:
+                    at = battery[2] - 2.87  # 两道进深定位尺寸排到房名以东
+            # 两道隔墙的定位尺寸分层移至北侧，不穿过门洞共用引线。
+            location = None
+            if south:
+                at = a0 + .42  # 半成品间与变压房共用墙定位线，避开门标注和 JQ
+            for room in paired.values():
+                x0, y0, _, y1 = room["rects"][0]
+                if ax_ == "ly" and abs(c - x0) < 0.01 and abs(a0 - y0) < 0.2:
+                    at = y1 + (1.25 if room["name"] == "带电池半成品间" else 0.72)
+                    if room["name"] == "老化房变压房":
+                        location = sh.P(c + (rf - c) / 3, at - 0.15)  # 避柱边定位线
+            d = msp.add_linear_dim(base=sh.P(*L(ax_, (rf + c) / 2, at)), p1=sh.P(*L(ax_, rf, at)),
+                                   p2=sh.P(*L(ax_, c, bay[1][0] if jamb else at)),
+                                   angle=90 if ax_ == "ly" else 0, location=location, dimstyle="RT_WDIM", dxfattribs=dict(layer="报建-墙体尺寸"))
             d.render()
             n += 1
     return n
@@ -838,20 +1148,38 @@ def legend(sh, msp, fr, sc):
     sh.text("图例", x0, y1, 3.2 * sc, "报建-图例", align=TA.TOP_LEFT)
     rows = []
     if KIND == "new":
-        rows = [(k, v) for k, v in FILL.items()]
+        rows = list(FILL.items())
+        if sh.key in FU.UPPER_CLEAN_ROOMS:
+            windows = FU.FLOORS[sh.key]["clean_windows"]
+            code = DC.find_win(sh.key, windows[0]["seg"])["code"]
+            # 每种材料只画一次。颜色、图案、层名与墙身共用，黑白打印仍可辨读。
+            entries = [
+                ("稔田-洁净隔墙", "JQ  A级岩棉芯洁净彩钢板",
+                 "十万级组装车间及更衣区新隔墙，接 H+2.800 不上人密封吊顶"),
+                ("稔田-玻璃隔断", f"J01～J{len(windows):02d}  {code}  固定防火观察窗  2000×1200  共{len(windows)}樘",
+                 "窗台 H+1.000  窗顶 H+2.200  双面齐平密封，更衣区不透视"),
+                ("稔田-新建隔墙", "非洁净区新砌墙及封堵",
+                 "轻质砖或砌块，厚度按图，JQ 墙段禁用"),
+                ("稔田-井道隔墙", "输送井道防火隔墙",
+                 "保留核心筒、楼梯及设备房防火分隔，延至梁或板底封严"),
+            ]
+            rows = [(lay, (*FILL[lay][:3], (title, note))) for lay, title, note in entries]
     else:
         rows = [("报建-拆除墙", (None, 0, 1, "拆除的原有墙（红色虚框 + 斜线），在原有墙上断开处 = 开门洞")),
                 ("报建-开洞", (None, 0, 1, "外墙新开门洞（叉线框）")),
                 ("稔田-楼板开洞", (None, 0, 1, "楼板开洞（叉线框，垂直输送机井道，新开，须结构复核）"))]   # 12-04
-    ncol = 2 if M.CD and len(rows) > 3 else 1                # 施工图模式：图上方留白有限（28栋 的尺寸线高），图例排两列、行距收紧
+    ncol = 2 if len(rows) > 3 and (M.CD or sh.key in FU.UPPER_CLEAN_ROOMS) else 1                # 施工图模式：图上方留白有限（28栋 的尺寸线高），图例排两列、行距收紧
     per = int(math.ceil(len(rows) / ncol))
     x00 = x0
     for i, (lay, (pat, scl, col, txt)) in enumerate(rows):
         x0 = x00 + (i // per) * 125 * sc
-        y = y1 - (6 + (4.4 if M.CD else 5.2) * (i % per)) * sc
-        q = sbox(0, 0, 1, 1)
-        pts = [(x0, y - 1.6 * sc), (x0 + 9 * sc, y - 1.6 * sc), (x0 + 9 * sc, y + 1.6 * sc), (x0, y + 1.6 * sc)]
-        msp.add_lwpolyline(pts, close=True, dxfattribs=dict(layer=lay if lay.startswith("稔田") or lay.startswith("报建") else "报建-图例"))
+        paired = isinstance(txt, tuple)
+        spacing = 8.1 if paired else (4.4 if M.CD else 5.2)
+        y = y1 - ((7.6 if paired else 6) + spacing * (i % per)) * sc
+        h, w = (2.5, 10) if paired else (1.6, 9)
+        pts = [(x0+dx*sc, y+dy*sc) for dx,dy in ((0,-h),(w,-h),(w,h),(0,h))]
+        sample_layer = "报建-窗" if lay == "稔田-玻璃隔断" else lay
+        msp.add_lwpolyline(pts, close=True, dxfattribs=dict(layer=sample_layer))
         if KIND == "new" and pat:
             h = msp.add_hatch(color=col, dxfattribs=dict(layer="报建-新建墙填充"))
             if pat == "SOLID":
@@ -859,6 +1187,10 @@ def legend(sh, msp, fr, sc):
             else:
                 h.set_pattern_fill(pat, scale=scl * 2, color=col)
             h.paths.add_polyline_path(pts, is_closed=True)
+        if KIND == "new" and lay == "稔田-玻璃隔断":
+            for d in (-h/3, 0, h/3):
+                msp.add_line((x0, y+d*sc), (x0+w*sc, y+d*sc), dxfattribs=dict(layer="报建-窗"))
+            glass_symbol(msp, [pts[3],pts[2],pts[1],pts[0]])
         if KIND == "demo" and lay == "报建-拆除墙":
             h = msp.add_hatch(color=1, dxfattribs=dict(layer="报建-拆除填充"))
             h.set_pattern_fill("ANSI31", scale=16, color=1)
@@ -866,7 +1198,31 @@ def legend(sh, msp, fr, sc):
         if KIND == "demo" and lay in ("报建-开洞", "稔田-楼板开洞"):
             msp.add_line(pts[0], pts[2], dxfattribs=dict(layer="报建-开洞"))
             msp.add_line(pts[1], pts[3], dxfattribs=dict(layer="报建-开洞"))
-        sh.text(txt, x0 + 11 * sc, y, 2.4 * sc, "报建-图例", align=TA.MIDDLE_LEFT)
+        if paired:
+            sh.text(txt[0], x0+12*sc, y+1.75*sc, 2.65*sc, "报建-图例", align=TA.MIDDLE_LEFT)
+            sh.text(txt[1], x0+12*sc, y-1.8*sc, 2.1*sc, "报建-图例", align=TA.MIDDLE_LEFT)
+        else:
+            sh.text(txt, x0 + 11 * sc, y, 2.4 * sc, "报建-图例", align=TA.MIDDLE_LEFT)
+    if KIND == "new" and sh.key in FU.UPPER_CLEAN_ROOMS:
+        # 图例右栏画标准观察窗立面，不与图中门窗串尺寸挤占位置。
+        layer = "报建-图例"
+        def pt(x, y):
+            return (fx0+(269+x)*sc, y1-y*sc)
+        def rect(x, y, u, v, lay):
+            sh.poly([pt(x,y),pt(u,y),pt(u,v),pt(x,v)], lay)
+        # 四个实板拼出窗洞，兼容不处理实填内环的打印驱动。
+        for x,y,u,v in [(0,0,24,3.6), (0,10.8,24,16.8), (0,3.6,6,10.8), (18,3.6,24,10.8)]:
+            gold = msp.add_hatch(color=M.PANEL_FILL, dxfattribs=dict(layer="报建-新建墙填充"))
+            gold.set_solid_fill(color=M.PANEL_FILL)
+            gold.paths.add_polyline_path([pt(x,y),pt(u,y),pt(u,v),pt(x,v)], is_closed=True)
+        rect(0, 0, 24, 16.8, "稔田-洁净隔墙")
+        rect(6, 3.6, 18, 10.8, "报建-窗")
+        glass_symbol(msp, [pt(6,3.6),pt(18,3.6),pt(18,10.8),pt(6,10.8)])
+        for y, label in [(1.2, ("固定窗宽 2000  /  同墙窗间净距最小 %d" % (850 if sh.key=="28栋2F" else 1500))),
+                         (6, "JQ 后数字为墙体总厚度 mm，窗下及窗上均为彩钢板"),
+                         (10.8, "窗下 1000  +  固定窗 1200  +  窗上 600  =  2800"),
+                         (15.6, "防火构造按整套检测报告复核，禁止在原墙上擅自开窗")]:
+            sh.text(label, *pt(28, y), (2.8 if y<2 else 2.25)*sc, layer, align=TA.MIDDLE_LEFT)
 
 
 def retitle(ents, key):
@@ -885,7 +1241,7 @@ NOTES = {
     "new": ["本图只画墙、门、洞口：实测原始平面图上没有的墙段为新建，按材料填图案（见左上图例）；没填的是保留的原有墙。门旁注三行：编号、宽×高（mm）、底 / 顶标高；窗旁注编号、宽×高和窗台 / 窗顶标高；编号同门窗表（建施-03）；标高从本层楼地面完成面 H 起算（m）；不改的原有门窗不标（28栋1F 仓库卷帘门洞按 4 m 高另注）；门洞预留高 2100、完成面净高 2050（2026-12-15 施工协调会），疏散门完成后净高不小于 2100、洞口高由消防设计核定。",
             "依据：2026-12-03 甲方报建差异确认定版及 12-04 茶水间调整、12-16 调整（26栋2F 新开门、26栋3F 茶水间不做门和墙）（同套《稔田厂区平面布置图_%s》）；与装修公司 11-30 施工图不同之处见《施工图更新清单（发匠芯）_%s》。" % (M.DATE.replace("-", ""), M.DATE.replace("-", "")),
             "防火墙、防火门、封闭楼梯间等消防做法以消防报建底图和消防设计为准。",
-            "墙体尺寸（墨绿色，mm）：沿墙一串尺寸 = 各段墙长和门洞宽，量在墙中心线上，两头量到墙外皮或与原有墙、柱的交接处；两段以上的墙外侧另注总长；墙端垂直尺寸 = 墙中心线到最近柱边或外墙内面的定位距离。放样以墙中心线为准，现场与柱、原有墙核对后再砌。"],
+            "墙体尺寸（墨绿色，mm）：沿墙一串尺寸 = 各段墙长和门洞宽，量在墙中心线上，两头量到墙外皮或与原有墙、柱的交接处；两段以上的墙外侧另注总长；墙端垂直尺寸 = 墙中心线到最近柱边或外墙内面的定位距离。放样以墙中心线为准，现场与柱、原有墙核对后按图示材料施工。"],
     "demo": ["本图只画要拆的原有墙和外墙新开洞：实测原始平面图上有、定版里没有的墙段（红色虚框 + 斜线）；外墙、柱子、楼梯 / 货梯 / 洗手间 / 电房不动。",
              "依据：2026-12-03 甲方报建差异确认定版及 12-04 茶水间调整、12-16 调整（26栋2F 新开门、26栋3F 茶水间不做门和墙）（同套《稔田厂区平面布置图_%s》）；拆墙前请结构、现场核实是否承重 / 有管线。" % M.DATE.replace("-", ""),
              "外墙开洞（连廊门洞、新开外门）要结构复核，按原设计单位意见做过梁 / 加固。",

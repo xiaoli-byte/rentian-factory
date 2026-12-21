@@ -68,7 +68,8 @@ for(const file of files){
   content.set(file,stream.subarray(i+1,i+1+size));
   offset=i+size+2;
 }
-for(const file of ['网页/campus-src/industrialDetails.tsx','网页/campus-src/exteriorDetails.tsx',
+// 门开向在本地生成的楼层数据中，随当前模型读取。
+for(const file of ['网页/campus-src/campus_data.json','网页/campus-src/industrialDetails.tsx','网页/campus-src/exteriorDetails.tsx',
   '网页/campus-src/documentary.tsx','无人仓储系统/web/src/twin/warehouseDetails.tsx']) {
   content.set(file,readFileSync(fromRoot(file)));
 }
@@ -132,7 +133,10 @@ for(const file of new Set([...source.matchAll(/'((?:img|layout2)\/[\w-]+\.jpg)'/
 }
 for(const name of ['asis','eco','s1','s2','s3','26-2F','26-3F','28-2F','28-3F']) {
   const key=(name.includes('-')?'floors/':'model/')+name+'.json';
-  const raw=draft?get('网页/'+key):readFileSync(fromRoot('模型/纪录片版/GLB/'+name+'.glb'));
+  // 允许本地会审预览使用新导出的四层模型，图形文件不必提交到 Git。
+  const localFloors = draft && name.includes('-') && process.env.CAMPUS_DRAFT_FLOORS;
+  const raw = localFloors ? readFileSync(path.join(localFloors, name+'.json'))
+    : draft ? get('网页/'+key) : readFileSync(fromRoot('模型/纪录片版/GLB/'+name+'.glb'));
   if(!draft && (raw.toString('ascii',0,4)!=='glTF'||raw.readUInt32LE(8)!==raw.length))throw new Error('Bad GLB '+name);
   embed+=bin(key,gzipSync(raw,{level:6}).toString('base64'));
 }

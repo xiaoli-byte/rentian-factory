@@ -4,6 +4,9 @@
 // 冷媒管画在 3.1 m。只显示，不参与漫游碰撞（名字带「装修」，见 campus.ts buildCollide）。
 import * as THREE from 'three';
 import DATA from './campus_data.json';
+import type {Release} from './fitoutModel';
+
+export const fitoutRelease=(DATA as unknown as {fitoutRelease?: Release}).fitoutRelease;
 
 type FitFloor = { ceiling: boolean; h: number; lamps: number[][]; ac: number[][]; pipes: number[][][] };
 export const FIT = ((DATA as unknown as { fitout?: Record<string, FitFloor> }).fitout ?? {}) as Record<string, FitFloor>;
@@ -23,6 +26,7 @@ export function createFitout(adjust?: (k: string, x: number, y: number) => numbe
   let on = true;
 
   function attach(k: string, g: THREE.Object3D) {
+    if(fitoutRelease)return; // 新 GLB 内已按房间裁切吊顶，包含设备与灯具。
     const f = FIT[k];
     if (!f) return;
     const grp = new THREE.Group(); grp.name = '装修'; grp.visible = on;

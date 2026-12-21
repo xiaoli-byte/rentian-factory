@@ -5,12 +5,13 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { layoutJson } from '../../无人仓储系统/server/src/layout/layout';
-import { buildStatic, materials, stairParts, type Layout } from '../../无人仓储系统/web/src/twin/scene';
+import { buildStatic, materials, stairParts, stairShowerPort, type Layout } from '../../无人仓储系统/web/src/twin/scene';
 import { walkBoxes } from '../../无人仓储系统/web/src/twin/walk';
 import { createLive, type Live } from '../demo-src/live';
 import { createVLift, setVLiftH1, VLIFT, PAD_KEYS } from './vlift';
 import { createOverhead, OH_ROUTES, OH_COLOR } from './overhead';
-import { createFitout, FIT_COLOR } from './fitout';
+import { createFitout, fitoutRelease, FIT_COLOR } from './fitout';
+import { fitoutParts } from './fitoutModel';
 import FIT_ADJ from './fit_adjust.json';
 import { createCleanCeiling } from './clean';
 import { createStory, type StoryName } from './story';
@@ -135,7 +136,8 @@ const parse = (buf: ArrayBuffer) => new Promise<THREE.Group>((ok, bad) => loader
 //     build_floors_upper.DOOR_SWING_FIXED：28栋2F、26栋3F 老化房角上两间小房的门，开向老化房）只试那一边（两头门轴都试），不换边；记 doorLog.fix。
 const DOOR_Y0 = 0.05, DOOR_Y1 = 2.1, DOOR_CELL = 0.05, DOOR_STEP = 3;
 type DoorLog = { lx: number; ly: number; w: number; pair: boolean; deg: number; moved: boolean; tries: string[]; fix?: string };
-function openDoorLeaves(root: THREE.Object3D) {
+type FixedSwing = { x: number; y: number; swing: string };
+function openDoorLeaves(root: THREE.Object3D, fixed: FixedSwing[] = []) {
   const groups: THREE.Object3D[] = [];
   root.traverse((o) => { if (/门扇/.test(o.name) && !o.userData.doorsOpen && !/门扇/.test(o.parent?.name || '')) groups.push(o); });
   if (!groups.length) return;
@@ -282,7 +284,11 @@ function openDoorLeaves(root: THREE.Object3D) {
         ? [{ side: defSide, ends: [0, 1] }, { side: -defSide, ends: [0, 1] }]
         : [{ side: defSide, ends: [0] }, { side: defSide, ends: [1] }, { side: -defSide, ends: [0] }, { side: -defSide, ends: [1] }];
       // 模型里定了开向（局部 +x = 东、+z = 南，ly = −z）：只留那一边
-      const fix = un.map((l) => /开向([东南西北])/.exec(matName(l.m))?.[1]).find(Boolean);
+      // 楼层布置图指定的开向也用于已有模型，避免旧模型自动把相邻两门都转进包装车间。
+      const l0 = un[0], l1 = un[un.length - 1], mid = (l0.a0 + l1.a1) / 2;
+      const x = ax ? mid : l0.at, y = -(ax ? l0.at : mid);
+      const fix = fixed.find((d) => Math.hypot(d.x - x, d.y - y) < 0.06)?.swing
+        ?? un.map((l) => /开向([东南西北])/.exec(matName(l.m))?.[1]).find(Boolean);
       const fixSide = fix && (ax ? '南北' : '东西').includes(fix) ? ({ 南: 1, 北: -1, 东: 1, 西: -1 } as Record<string, number>)[fix] : 0;
       if (fixSide) cands = cands.filter((c) => c.side === fixSide);
       let best = cands[0], bestDeg = -1, bestEach: number[] = [];
@@ -304,8 +310,7 @@ function openDoorLeaves(root: THREE.Object3D) {
           }
         }
       });
-      const l0 = un[0], l1 = un[un.length - 1], mid = (l0.a0 + l1.a1) / 2;
-      log.push({ lx: +(ax ? mid : l0.at).toFixed(2), ly: +(-(ax ? l0.at : mid)).toFixed(2), w: +(l1.a1 - l0.a0).toFixed(2), pair: un.length === 2, deg: bestDeg, moved: best !== cands[0], tries, ...(fix ? { fix } : {}) });
+      log.push({ lx: +x.toFixed(2), ly: +y.toFixed(2), w: +(l1.a1 - l0.a0).toFixed(2), pair: un.length === 2, deg: bestDeg, moved: best !== cands[0], tries, ...(fix ? { fix } : {}) });
     }
     for (const m of meshes.filter((q) => /卷帘/.test(matName(q)))) {   // 卷帘门：帘子卷到门头，只留最上面 0.3 m
       const pos = m.geometry.attributes.position as THREE.BufferAttribute;
@@ -316,7 +321,7 @@ function openDoorLeaves(root: THREE.Object3D) {
   }
 }
 function prep(root: THREE.Object3D, texts?: THREE.Object3D[]) {
-  openDoorLeaves(root);   // 12-03 门扇转开
+  if(!fitoutRelease) openDoorLeaves(root, root.userData.fixedSwings);   // 12-03 门扇转开
   root.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
@@ -384,15 +389,79 @@ function loadExt(k: string) {
 }
 
 // 1F：仓储系统的场景（两栋首层 + AGV 连廊），地面和院墙用厂区模型的
-const L = layoutJson() as unknown as Layout;
+const L = Object.assign(layoutJson(),fitoutRelease?.layout) as unknown as Layout;
+// 首层墙体和门用实时仓储布局，电池仓门凹的面积、选区与通道标注也须取同一版。
+{
+  const [ox, oy] = ORG('28');
+  const rooms = D.floors['28-1F'].rooms;
+  const personnel = L.ROOMS28.find(r => r.name === '电子仓防静电房')?.doors?.find(d => d[0] === d[2]);
+  for (const source of L.ROOMS28) {
+    if (source.name !== '电池仓' && source.name !== '电池仓通道') continue;
+    const room = rooms.find(r => r.name === source.name);
+    if (!room) continue;
+    room.rects = source.rects.map(([x0, y0, x1, y1]) => [x0 + ox, y0 + oy, x1 + ox, y1 + oy]);
+    room.area = source.area ?? room.area;
+    if (room.name === '电池仓') {
+      room.note = source.note ?? room.note;
+      room.note_en = 'Recessed double-leaf Class A fire door opening into the aisle. Keep 2 m clear with both doors fully open, including hardware. Fire separation requires design review.';
+    } else if (personnel) {
+      const [, y0, x1, y1] = room.rects[0];
+      const low = oy + personnel[1] + 0.25; // 与建施图一致，从人员门轴退 250 mm 留出门板、五金和安装余量
+      room.width = +(y1 - y0).toFixed(3);
+      room.clear = 2;
+      room.wd = { ns: false, a: [y0, y1], c: [low, low + 2], p: x1 - 0.6, w: room.width, cw: room.clear };
+      room.note = '两门全开后保留 2 m 净通道，门框及五金安装后复测。';
+      room.note_en = 'Keep a 2 m clear aisle with both doors fully open. Verify after installing the frames and hardware.';
+    }
+  }
+}
 const f1 = new THREE.Group();
 const mats1 = materials();
-const { cells: cells1, fgStatic, cranes: cranes1 } = buildStatic(f1 as unknown as THREE.Scene, L, mats1, { site: false, shell: false });   // 12-02 cranes1：26栋 行车桥架（换模演示会动）
+const { cells: cells1, fgStatic, cranes: cranes1 } = buildStatic(f1 as unknown as THREE.Scene, L, mats1, { site: false, shell: false, fitted: !!fitoutRelease });   // 12-02 cranes1：26栋 行车桥架（换模演示会动）
 f1.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
 f1.visible = false;
 scene.add(f1);
 
 // 2F / 3F：楼上各层模型（局部坐标），放到世界里；28栋 3F 的连廊和 26栋 3F 的是同一座，藏一份
+const floorParts = new Map<string,ReturnType<typeof fitoutParts>>();
+const firstFloors = new Map<Bld,Promise<THREE.Group>>();
+function loadFirst(b:Bld){
+  const k=b+'-1F';
+  if(!firstFloors.has(b)) firstFloors.set(b,fetchGlb('floors/'+k+'.json').then(parse).then(root=>{
+    const [ox,oy]=ORG(b);
+    floorParts.set(k,fitoutParts(root,true));
+    prep(root);
+    root.position.set(ox,0,-oy);
+    f1.add(root);
+    return root;
+  }).catch(err=>{firstFloors.delete(b);throw err;}));
+  return firstFloors.get(b)!;
+}
+// 漫游时按实际层高显示顶面。剖切保留门窗和回风柱，机电与吊顶可单独开启。
+let lastLayers='';
+const optionalTracks:THREE.Object3D[]=[];
+function fittedView(c:THREE.Camera) {
+  if(!fitoutRelease)return;
+  const doc=document.body.classList.contains('doc'), shot=document.body.dataset.shot;
+  const conceptual=story.active||doc&&['rail26','rail28','oht'].includes(shot||'');
+  const mask=[...floorParts.keys()].map(k=>{
+    const b=k.slice(0,2) as Bld,lv=k.slice(3) as Lv;
+    const eye=c.position.y-lift(lv,b);
+    return (mode==='walk'||doc)&&eye>0&&eye<fitoutRelease.floors[k].slab;
+  });
+  const signature=[floorParts.size,show.ceil,show.fit,mode,conceptual,doc,...mask].join('/');
+  if(signature===lastLayers)return;
+  lastLayers=signature;
+  for(const item of optionalTracks)item.visible=conceptual;
+  let i=0;
+  for(const group of floorParts.values()){
+    const interior=mask[i++];
+    group.set({top:interior&&!conceptual,ceiling:!conceptual&&(show.ceil||interior),
+      fixtures:show.fit||show.ceil||interior,mep:!conceptual&&(show.fit||interior),
+      equipment:true,angle:mode==='walk'||story.active?90:0});
+  }
+  markShadow();
+}
 const upTexts: THREE.Object3D[] = [];
 const ups: Record<string, Promise<THREE.Group>> = {};
 // 11-30 装修图层（灯、空调），挂在楼上各层模型上；空调照原图（凯颜自行定做）
@@ -402,6 +471,10 @@ function loadUp(b: Bld, lv: Lv) {
   const k = `${b}-${lv}`;
   ups[k] ??= fetchGlb(`floors/${k}.json`).then(parse).then((root) => {
     const texts: THREE.Object3D[] = [];
+    const [ox, oy] = ORG(b);
+    root.userData.fixedSwings = (D.vis?.[k]?.doors ?? []).flatMap(({ s, swing }) => swing
+      ? [{ x: (s[0] + s[2]) / 2 - ox, y: (s[1] + s[3]) / 2 - oy, swing }] : []);
+    if(fitoutRelease)floorParts.set(k,fitoutParts(root,true));
     prep(root, texts);
     // 模型地面上的楼层标题（字_题）、房间名（字_房）不显示，房间名改用浮动标签；产线名、风淋、传递窗这类小字保留，中英按语言显示一份
     for (const t of texts) {
@@ -414,13 +487,16 @@ function loadUp(b: Bld, lv: Lv) {
     root.traverse((o) => { if (/设备占位/.test(o.name)) { phObjs.push(o); o.visible = show.ph; } });   // 12-01 占位框：顶栏「占位框」开关
     const g = new THREE.Group();
     g.add(root);
-    const [ox, oy] = ORG(b);
     g.position.set(ox, LVB(lv, b), -oy);
     g.userData = { b, lv };
     g.visible = false;
     scene.add(g);
     vl.attach(k, g);                                    // 演示：出箱口的箱子
     oh.attach(k, g);                                    // 天车：轨道、线头接料位、小车（11-10，代替楼上接箱机器人）
+    if(fitoutRelease){
+      const track=g.children.find(o=>o.name==='天车');
+      if(track){track.visible=false;optionalTracks.push(track);}
+    }
     fit.attach(k, g);                                   // 11-30 装修公司的灯、空调天花机、冷媒管
     return g;
   });
@@ -558,8 +634,8 @@ for (const cs of L.CARGO26 ?? []) {
   const ports = (cs as { ports?: Array<[string, number, number, number]> }).ports ?? [], SZ: Record<string, string> = { W: '西', E: '东', S: '南', N: '北' };
   // 标签小字有宽度上限（clipSub）：同宽的门并成一组、宽的在前，如「南 2.5 · 西东 2.0 m」
   const grp = (tr: (w: string) => string, sep: string) => { const m = new Map<number, string[]>(); for (const q of ports) { const w = +(q[2] - q[1]).toFixed(2); m.set(w, [...(m.get(w) ?? []), tr(q[0])]); } return [...m].sort((p, q) => q[0] - p[0]).map(([w, ss]) => `${ss.join(sep)} ${wfmt(w)}`).join(' · ') + ' m'; };
-  const many = ports.length > 1 && cs.kind !== 'person';   // 12-07 晚 转角式人员风淋室（东进北出，门一样大）照旧只标「门 0.8 × 1.95 m」
-  const zh = many ? grp((w) => SZ[w] ?? w, '') : `门 ${dim}`, en = many ? grp((w) => w, '/') : `door ${dim}`;
+  const many = ports.length > 1 && cs.kind !== 'person';   // 12-07 晚 转角式人员风淋室（东进北出，门一样大）合并标注门净尺寸
+  const zh = many ? grp((w) => SZ[w] ?? w, '') : cs.kind === 'person' ? `门净 ${dim}` : `门 ${dim}`, en = many ? grp((w) => w, '/') : `door ${dim}`;
   addLab([cs.name, zh], [cs.name_en, en], /* 12-03 晚 位置说明（cs.at）不写进标签 */ (x0 + x1) / 2, (y0 + y1) / 2, ((cs as { z0?: number }).z0 ?? 0) + cs.H + 0.5 /* 12-04 下午 架高的输送线货淋门 */, '1F', '26', 450, 'room', 'room sub');
 }
 // 12-02 夜 供料管廊（照别家车间实拍画，layout.ts FEED_STRIP26 / RAW26.util）
@@ -568,7 +644,10 @@ if (L.GOWN26) {   // 12-02 西南楼梯间首层更衣（人员入口：外门 �
   const g = L.GOWN26, [x0, y0, x1, y1] = g.rect;
   // 12-07 晚 楼梯间北半截隔成一间更衣风淋室（g.part）：标在屋子东半边（西头是风淋室，有自己的标签），小字带上衣柜
   if (g.part) addLab([g.name, `约 ${g.area.toFixed(0)}㎡ · 衣柜`], [g.name_en, `about ${g.area.toFixed(0)} m² · lockers`], 4.2, (y0 + y1) / 2, 2.4, '1F', '26', 455, 'room', 'room sub');
-  else addLab(['更衣', `约 ${g.area.toFixed(0)}㎡`], ['Gowning', `about ${g.area.toFixed(0)} m²`], (x0 + 2.7) / 2, (y0 + y1) / 2, 2.4, '1F', '26', 455, 'room', 'room sub');
+  else if (g.merged && g.lockers.length) {
+    const [a, b, c, d] = g.lockers[0];
+    addLab(['拟设更衣柜', '梯下净高及消防待核'], ['Proposed lockers', 'Headroom and fire review pending'], (a + c) / 2, (b + d) / 2, 2.1, '1F', '26', 455, 'room', 'room sub');
+  } else if (g.area > 0) addLab(['更衣', `约 ${g.area.toFixed(0)}㎡`], ['Gowning', `about ${g.area.toFixed(0)} m²`], (x0 + 2.7) / 2, (y0 + y1) / 2, 2.4, '1F', '26', 455, 'room', 'room sub');
   const ol = (g as { outLockers?: number[][] }).outLockers?.[0];   // 12-03 晚「衣柜可以搬到门外，然后更衣在楼梯间，做风淋门」
   if (ol) addLab(['衣柜', '带雨棚'], ['Lockers', 'under a canopy'], (ol[0] + ol[2]) / 2, ol[1] - 0.6, 2.4, null, '26', 454, 'room', 'room sub');
 }
@@ -583,17 +662,17 @@ if (L.GOWN26) {   // 12-02 西南楼梯间首层更衣（人员入口：外门 �
       const sgn = Math.abs(d[1] - q[1]) < 0.05 ? 1 : Math.abs(d[1] - q[3]) < 0.05 ? -1 : 0;   // 门在楼梯间南面 → 车间在南边（标签往车间那边挪）
       if (!sgn || (r.name.includes('货梯') && (d[0] + d[2]) / 2 > q[0] + 6)) continue;          // 货梯门不算
       // 12-04「这里还是做进里面吧」：西南楼梯这樘门洞里现在是风淋室出口（风淋室缩进楼梯间），不再标「楼梯门」，风淋室自己有标签
-      if ((L.CARGO26 ?? []).some((c) => c.kind === 'person' && c.rect[1] < d[1] && c.rect[3] > d[1] - 0.07 && c.rect[0] >= Math.min(d[0], d[2]) - 0.01 && c.rect[2] <= Math.max(d[0], d[2]) + 0.01)) continue;
+      if (stairShowerPort(L, d)) continue;
       const w = Math.abs(d[2] - d[0]);
       // 优先级 456：压过旁边的货淋门 / 风淋室 / 更衣（450–455），总览里也看得到这几樘门；标签挂在楼梯间实心块顶上（5.2 m，块高 4.8），少挡旁边那几个
       addLab(['楼梯门', `${wfmt(w)} m`], ['Stair door', `${wfmt(w)} m`], (d[0] + d[2]) / 2, d[1] + sgn * 0.6, 5.2, '1F', bk, 456, 'room', 'room sub');
     }
   }
 }
-if (L.CEIL26) addLab([`百万级无尘车间`, L.CEIL26.none ? `约 ${L.CEIL26.area}㎡ · 不吊顶` : `约 ${L.CEIL26.area}㎡ · 吊顶 ${wfmt(L.CEIL26.h ?? 0)} m`], [`Class 1M cleanroom`, L.CEIL26.none ? `${L.CEIL26.area} m² · no suspended ceiling` : `${L.CEIL26.area} m² · ceiling ${wfmt(L.CEIL26.h ?? 0)} m`], 5.0, 1.0, 4.6, '1F', '26', 470, 'room', 'room sub');   // 12-02 洁净区（机台区 + 北端通道）
+if (L.CEIL26) addLab([fitoutRelease?'注塑防尘区':'百万级无尘车间', L.CEIL26.none ? `约 ${L.CEIL26.area}㎡ · 不吊顶` : `约 ${L.CEIL26.area}㎡ · 吊顶 ${wfmt(L.CEIL26.h ?? 0)} m`], [fitoutRelease?'Dust-controlled injection area':'Class 1M cleanroom', L.CEIL26.none ? `${L.CEIL26.area} m² · no suspended ceiling` : `${L.CEIL26.area} m² · ceiling ${wfmt(L.CEIL26.h ?? 0)} m`], 5.0, 1.0, 4.6, '1F', '26', 470, 'room', 'room sub');   // 12-02 洁净区（机台区 + 北端通道）
 { // 12-02 夜 东边长隔墙（带观察窗）拆掉，只剩货淋室南边过道上那一段（带疏散门）：标签跟着这段走。此前固定在 (20.33, −6.0)「彩钢板到吊顶 · 观察窗」
   const pw = (L.PART26 ?? []).filter((p) => p.name.includes('东') && p.h > 0 && p.rect[3] - p.rect[1] > 5);   // 12-02 夜 洁净区缩回机台区：标签放东侧隔墙中段（此前在东北过道那一段）
-  if (pw.length) { const q = pw.reduce((a, b) => (b.rect[3] - b.rect[1] > a.rect[3] - a.rect[1] ? b : a)); addLab(['洁净隔墙', L.CEIL26?.none ? '到梁底 / 楼板底' : '到吊顶'], ['Cleanroom wall', L.CEIL26?.none ? 'to beam / slab soffit' : 'to ceiling'], q.rect[2] + 0.5, (q.rect[1] + q.rect[3]) / 2 + 3.0, 3.2, '1F', '26', 430, 'room', 'room sub'); }
+  if (pw.length) { const q = pw.reduce((a, b) => (b.rect[3] - b.rect[1] > a.rect[3] - a.rect[1] ? b : a)); addLab([fitoutRelease?'注塑复合隔墙':'洁净隔墙', L.CEIL26?.none ? '到梁底 / 楼板底' : '到吊顶'], [fitoutRelease?'Lined masonry wall':'Cleanroom wall', L.CEIL26?.none ? 'to beam / slab soffit' : 'to ceiling'], q.rect[2] + 0.5, (q.rect[1] + q.rect[3]) / 2 + 3.0, 3.2, '1F', '26', 430, 'room', 'room sub'); }
 }
 // 12-04 用户「补 A 门」：洁净区的平开疏散门（北隔墙西头、东隔墙中段）标名字 + 净宽；东西向墙上的门标在门东边（东侧通道上方），南北向墙上的标在门北边
 for (const e of L.EXIT26 ?? []) {
@@ -699,11 +778,11 @@ for (const b of BLDS) {                               // 垂直输送机（11-05
     addLab(['垂直输送机', ''], ['Vertical conveyor', ''], (q[0] + q[2]) / 2 + ox, (q[1] + q[3]) / 2 + oy, 3.6, lv, b, 380, 'room', 'room sub');
   }
 }
-for (const k of PAD_KEYS) {                           // 12-02 晚 没有垂直输送机的楼层：天车取箱点下面的人工接料台（齐套箱推车从货梯送上来）
+if(!fitoutRelease) for (const k of PAD_KEYS) {                           // 12-02 晚 没有垂直输送机的楼层：天车取箱点下面的人工接料台（齐套箱推车从货梯送上来）
   const b = k.slice(0, 2) as Bld, lv = k.slice(3) as Lv, [ox, oy] = ORG(b), p = OH_ROUTES[k].pick;
   addLab(['天车接料台', '推车从货梯送上来'], ['Overhead-cart pickup table', 'carts bring totes up by the freight lift'], p[0] + ox, p[1] + oy, 1.6, lv, b, 382, 'room', 'room sub');
 }
-for (const k of Object.keys(OH_ROUTES)) {             // 天车（空中输送小车，11-10）：每层在干线上标一个
+if(!fitoutRelease) for (const k of Object.keys(OH_ROUTES)) {             // 天车（空中输送小车，11-10）：每层在干线上标一个
   const b = k.slice(0, 2) as Bld, lv = k.slice(3) as Lv, [ox, oy] = ORG(b), p = OH_ROUTES[k].label;
   addLab(['天车轨道', '示意'], ['Overhead cart rail', 'concept'], p[0] + ox, p[1] + oy, 3.6, lv, b, 385, 'room', 'room sub');
 }
@@ -774,7 +853,8 @@ async function apply() {
   const e = await withLoading(loadExt(scheme));
   for (const k of Object.keys(ext)) (await ext[k]).root.visible = k === scheme;
   const has1F = lvs.includes('1F');
-  for (const s of e.shells) s.visible = exterior || (has1F && isBody(s));
+  if(has1F&&fitoutRelease)await withLoading(Promise.all(BLDS.map(loadFirst)));
+  for (const s of e.shells) s.visible = exterior || (!fitoutRelease && has1F && isBody(s));
   for (const o of (e.root.userData.oldPark ?? []) as THREE.Object3D[]) o.visible = !show.vis;   // 12-04 室外目视化（./site_vm.ts）：开着时场地按新画法
   if (show.vis && !siteVis) { siteVis = buildSiteVis(); scene.add(siteVis.root); }
   if (siteVis) { siteVis.root.visible = show.vis; siteVis.air.visible = mode !== 'plan'; }
@@ -1356,14 +1436,14 @@ function ui() {
 function renderLegend() {
   $('#legend').innerHTML = Object.entries(DEPT).map(([k, c]) => `<span><i style="background:${c}"></i>${LANG === 'en' ? DEPT_EN[k] : k}</span>`).join('')
     + `<span><i style="background:#c8e4d5"></i>${tr('无尘车间', 'Cleanroom')}</span>`
-    + `<span><i style="background:${OH_COLOR}"></i>${tr('天车轨道（示意）', 'Overhead cart rail (concept)')}</span>`
+    + (fitoutRelease ? `<span><i style="background:#a2b8b7"></i>${tr('岩棉芯洁净彩钢板','Cleanroom panels')}</span>` : `<span><i style="background:${OH_COLOR}"></i>${tr('天车轨道（示意）', 'Overhead cart rail (concept)')}</span>`)
     + `<span><i style="background:#b3cfed"></i>${tr('装配式可拆装隔墙', 'Demountable modular partition')}</span>`   // 11-19 26栋2F 冲磁房、排废房
     + (show.ph ? `<span><i style="background:transparent;border:2px solid #2e8cff"></i>${tr('设备占位框（设备尺寸表 长×宽×高）', 'Equipment size box (L × W × H from the size list)')}</span>` : '')
-    + (show.fit ? `<span class="br"></span><b class="vmh">${tr('装修（匠芯图）', 'Fit-out (contractor)')}</b>`
+    + (show.fit ? `<span class="br"></span><b class="vmh">${fitoutRelease?tr('装修及机电','Finishes and MEP'):tr('装修（匠芯图）', 'Fit-out (contractor)')}</b>`
       + `<span><i style="background:${FIT_COLOR.lamp};border:1px solid #c9b96a"></i>${tr('灯具', 'Lights')}</span>`
       + `<span><i style="background:${FIT_COLOR.ac};border:1px solid #8a96a2"></i>${tr('空调天花机', 'AC cassette')}</span>`
-      + `<span><i style="background:${FIT_COLOR.pipe}"></i>${tr('冷媒管（示意）', 'Refrigerant pipe (indicative)')}</span>` : '')
-    + (show.ceil && L.CEIL26 ? `<span class="br"></span><b class="vmh">${(L.CEIL26.none ? tr(`26栋1F 洁净区送回风（${L.CEIL26.cls}，不吊顶，示意）`, `Bldg 26 1F cleanroom air terminals (${L.CEIL26.cls_en}, no suspended ceiling, concept)`) : tr(`26栋1F 洁净吊顶（${L.CEIL26.cls}，示意）`, `Bldg 26 1F clean ceiling (${L.CEIL26.cls_en}, concept)`))}</b>`
+      + `<span><i style="background:${FIT_COLOR.pipe}"></i>${fitoutRelease?tr('风管与桥架','Ducts and cable trays'):tr('冷媒管（示意）', 'Refrigerant pipe (indicative)')}</span>` : '')
+    + (show.ceil && !fitoutRelease && L.CEIL26 ? `<span class="br"></span><b class="vmh">${(L.CEIL26.none ? tr(`26栋1F 洁净区送回风（${L.CEIL26.cls}，不吊顶，示意）`, `Bldg 26 1F cleanroom air terminals (${L.CEIL26.cls_en}, no suspended ceiling, concept)`) : tr(`26栋1F 洁净吊顶（${L.CEIL26.cls}，示意）`, `Bldg 26 1F clean ceiling (${L.CEIL26.cls_en}, concept)`))}</b>`
       + `<span><i style="background:#ffffff;border:1px solid #9fb4c2"></i>${tr('高效送风口', 'HEPA supply diffuser')}</span>`
       + `<span><i style="background:#4a555c"></i>${tr('低位回风口 / 回风柱', 'Low-level return grille / return-air column')}</span>` : '')
     + (show.vis ? `<span class="br"></span><b class="vmh">${tr('目视化', 'Visual mgmt')}</b>` + [...VM_STD, ...SITE_STD].map(([sw, zh, en]) => `<span><i style="background:${sw}"></i>${tr(zh, en)}</span>`).join('') : '');
@@ -1401,6 +1481,14 @@ bind('modes', (v) => void setMode(v as Mode));
 bind('floors', (v) => void setFloor(v as 'all' | Lv));
 bind('blds', (v) => void setBld(v as 'both' | Bld));
 bind('schemes', (v) => { scheme = v; void apply(); });
+if(fitoutRelease) {
+  for(const [v,zh,en] of [['ceil','吊顶','Ceilings'],['fit','灯 / 机电','Lights / MEP']]){
+    const button=document.querySelector<HTMLElement>('#shows [data-v="'+v+'"]')!;
+    button.title=zh+' / '+en;
+    button.querySelector('[lang=zh]')!.textContent=zh;
+    button.querySelector('[lang=en]')!.textContent=en;
+  }
+}
 bind('shows', (v) => { const k = v as keyof typeof show; show[k] = !show[k]; if (k === 'vis' || k === 'fit' || k === 'ph' || k === 'ceil') renderLegend(); if (k === 'fit') fit.setVisible(show.fit); if (k === 'ceil') ceil1.visible = show.ceil; if (k === 'ph') phObjs.forEach((o) => { o.visible = show.ph; }); void apply(); });
 
 // ---------------- 演示模式（11-04）：1F 跑仓储系统同一套调度仿真，AMR、仓储机器人按路线搬运、上架、出库，一直播放
@@ -1414,7 +1502,7 @@ f1.add(dyn);
 setVLiftH1({ 26: LVB('2F', '26'), 28: LVB('2F', '28') });   // 11-17：1F 层高按栋（实测）
 const vl = createVLift(f1, ORG, { bots: false });
 const oh = createOverhead(vl);
-const ceil1 = createCleanCeiling(L.CEIL26);           // 12-02 26栋1F 百万级无尘车间的洁净吊顶（顶栏「洁净吊顶」开关）
+const ceil1 = createCleanCeiling(fitoutRelease?null:L.CEIL26);           // 12-02 26栋1F 百万级无尘车间的洁净吊顶（顶栏「洁净吊顶」开关）
 ceil1.visible = show.ceil; f1.add(ceil1);
 for (const b of BLDS) {                                // 11-30 1F 也挂装修图层（灯、空调）：1F 的场景在 f1 里，用世界坐标，按楼的原点平移
   const [ox, oy] = ORG(b), g1 = new THREE.Group();
@@ -1626,6 +1714,7 @@ renderer.setAnimationLoop(() => {
   }
   shadowT += dt;
   if (shadowDirty > 0 || (demo && shadowT >= 0.25)) { renderer.shadowMap.needsUpdate = true; shadowT = 0; if (shadowDirty > 0) shadowDirty--; }
+  fittedView(c);
   renderer.render(scene, c);
   placeLabels(c, W, H);
 });

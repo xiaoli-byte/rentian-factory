@@ -267,7 +267,7 @@ def font(key="cnb"):
     paths = {"cn": r"C:\Windows\Fonts\msyh.ttc", "cnb": r"C:\Windows\Fonts\msyhbd.ttc"}
     if key not in FONTS:
         try:
-            FONTS[key] = bpy.data.fonts.load(paths[key], check_existing=True)
+            FONTS[key] = bpy.data.fonts.load(os.environ.get("FU_FONT") or paths[key], check_existing=True)
         except Exception:
             FONTS[key] = None
     return FONTS[key]
@@ -543,56 +543,130 @@ def stairs(mb, r, door):
     mb.pbox(xl - 0.03, down[0] + 0.05, xl + 0.03, down[1] - 0.05, 0, 1.05, "rail")   # 平台边栏杆
 
 
-def toilet_fixtures(mb, c, r):
-    """洗手间示意：北墙一排隔间（4 格）、西墙洗手台。
-    12-03 晚：按实测图还原的层，洗手间分成男卫 / 女卫 / 前室，还有工具间、小间的小门；通用摆法不看这些，隔板、洗手台摆进了门洞、
-    穿过图上的墙（门转开后看得很明显）→ 每件先查：不出这间、不压图上的墙（这间四边上的墙除外）、不占门扇开启范围（门两侧各一个门宽）；
-    前室、进深不到 2.4 m、图上已画了隔间板的不摆隔间；洗手台西墙放不下就试东墙，都不行就不放。"""
-    fl = CUR["fl"]
-    edge = 0.15
+# 仅在漫游中示意 100 mm 离地间隙，板材实高从底边算起。
+WC_BOTTOM = 0.10
+WC_TOP = WC_BOTTOM + WC_PANEL_MM / 1000
 
-    def on_edge(h, at):
-        return (h and (abs(at - r[1]) < edge or abs(at - r[3]) < edge)) or (not h and (abs(at - r[0]) < edge or abs(at - r[2]) < edge))
 
-    blocks, thin_inside = [], False
-    for h, at, a, b, t, typ in cad_walls(fl) or []:
-        if on_edge(h, at):
+def cubicle_leaf(mb, x, y, angle):
+    """与匠芯平面一致，600 宽的隔间门向内微启 15°。"""
+    c, s = math.cos(angle), math.sin(angle)
+    xy = [(x + u*c - v*s, y + u*s + v*c) for u, v in
+          ((0, -0.01), (0.60, -0.01), (0.60, 0.01), (0, 0.01))]
+    low = [(a, b, WC_BOTTOM) for a, b in xy]
+    high = [(a, b, WC_TOP) for a, b in xy]
+    mb.poly(low[::-1], "door")
+    mb.poly(high, "door")
+    for j in range(4):
+        mb.poly([low[j-1], low[j], high[j], high[j-1]], "door")
+
+
+def seated_wc(mb, bounds):
+    """落地式短款水箱和座圈，外缘与平面占位共用。"""
+    x0, y0, x1, y1 = bounds
+    y = (y0+y1)/2
+    mb.pbox(x0, y0, x0+.125, y1, .04, .74, "toilet")
+    mb.pbox(x0+.125, y-.125, x0+.24, y+.125, .15, .36, "toilet")
+    mb.cyl("z", x0+.0625, y, .74, .746, .023, "m_dark")
+    def ring(cx, rx, ry, h):
+        return [(cx+rx*math.cos(i*math.pi/16), y+ry*math.sin(i*math.pi/16), h) for i in range(32)]
+    rings = [ring(x1-.25, .145, .116, .005), ring(x1-.25, .14, .109, .16),
+             ring(x1-.216, .216, .171, .34), ring(x1-.216, .216, .171, .40),
+             ring(x1-.216, .164, .124, .40), ring(x1-.216, .115, .079, .24)]
+    for low, high in zip(rings, rings[1:]):
+        for i in range(len(low)):
+            mb.poly([low[i-1], low[i], high[i], high[i-1]], "toilet", smooth=True)
+    mb.poly(rings[0][::-1], "toilet")
+    mb.poly(rings[-1], "m_dark")
+
+
+def toilet_fixtures(mb, key):
+    """按匠芯平面的洁具外轮廓建模。洁具安装高度只供漫游示意。"""
+    path = os.environ.get("RT_TOILETS") or os.path.join(ROOT, "模型", "卫生间_匠芯1128.json")
+    if not os.path.isfile(path):
+        path = os.path.join(os.path.dirname(globals().get("__file__", "")), "卫生间_匠芯1128.json")
+    with open(path, encoding="utf-8") as src:
+        wc = toilet_layout(key, json.load(src)[key])
+    for fx in wc["fixtures"]:
+        x0, y0, x1, y1 = fx["box"]
+        if fx["kind"] == "小便斗":
+            mb.pbox(x0, y0, x1, y1, 0.46, 1.04, "toilet")
             continue
-        t = max(0.08, t)
-        q = (a, at - t / 2, b, at + t / 2) if h else (at - t / 2, a, at + t / 2, b)
-        if overlaps(q, r, -0.01):
-            blocks.append(q)
-            thin_inside = thin_inside or typ == "其它"
-    for d in [dr["seg"] for dr in cad_doors(fl)] + list(c["doors"]):
-        h, at, a, b = door_line(d)
-        blocks.append((a - 0.05, at - (b - a), b + 0.05, at + (b - a)) if h else (at - (b - a), a - 0.05, at + (b - a), b + 0.05))
+        x, y = (x0+x1)/2, (y0+y1)/2
+        if key == "28栋1F":
+            north = y > sum(wc["clip"][1::2]) / 2
+            front = wc["clip"][3] - 1.23 if north else wc["clip"][1] + 1.33
+            cubicle_leaf(mb, x-.30, front, math.radians(15 if north else -15))
+        elif key == "26栋2F":
+            north = y > 48
+            cubicle_leaf(mb, x+0.30, 48.69 if north else 47.35, math.radians(165 if north else 195))
+        else:
+            if key == "26栋3F":
+                front = 13.82 if x < 14 else 16.16
+            else:
+                front = 13.77 if x < 14 else (16.11 if key == "28栋2F" else 16.17)
+            cubicle_leaf(mb, front, y-0.30, math.radians(105))
+        if fx["kind"] == "坐便器":
+            seated_wc(mb, fx["box"])
+            continue
+        mb.pbox(x0, y0, x1, y1, 0.012, 0.05, "toilet")
+        mb.pbox(x0+0.13, y0+0.13, x1-0.13, y1-0.13, 0.05, 0.055, "m_dark")
 
-    def put(x0, y0, x1, y1, z0, z1, role):
-        q = (x0, y0, x1, y1)
-        if q[0] < r[0] - 1e-6 or q[2] > r[2] + 1e-6 or q[1] < r[1] - 1e-6 or q[3] > r[3] + 1e-6:
-            return False
-        if any(overlaps(q, z, -0.005) for z in blocks):
-            return False
-        mb.pbox(x0, y0, x1, y1, z0, z1, role)
-        return True
+    def counter(a, b, c, d, basins):
+        mb.pbox(a, b, c, d, 0.78, 0.82, "desk")
+        for x in basins:
+            mb.pbox(x-0.225, b+0.06, x+0.225, b+0.41, 0.82, 0.86, "toilet")
 
-    if "前室" not in c["name"] and not thin_inside and r[3] - r[1] >= 2.4:
-        n = 4
-        w = (r[2] - r[0] - 1.4) / n
-        for k in range(n + 1):
-            x = r[0] + 1.4 + k * w
-            put(x - 0.025, r[3] - 1.5, x + 0.025, r[3], 0.1, 1.9, "part")
-        for k in range(n):
-            x = r[0] + 1.4 + (k + 0.5) * w
-            put(x - 0.2, r[3] - 0.7, x + 0.2, r[3] - 0.1, 0, 0.42, "toilet")
-    if r[3] - r[1] >= 1.6:
-        put(r[0], r[1] + 0.4, r[0] + 0.55, r[3] - 0.4, 0, 0.85, "toilet") or put(r[2] - 0.55, r[1] + 0.4, r[2], r[3] - 0.4, 0, 0.85, "toilet")
+    if key == "28栋1F":
+        x0, y0, _, y1 = wc["clip"]
+        counter(x0+3.31, y1-.55, x0+4.84, y1, [x0+3.70, x0+4.45])
+        for north in (True, False):
+            wall = y1 if north else y0+.10
+            front = wall + (-1.23 if north else 1.23)
+            start = x0+.1
+            for fx in sorted(wc["fixtures"], key=lambda f: f["box"][0]):
+                a,b,c,d = fx["box"]
+                if ((b+d) > y0+y1) != north:
+                    continue
+                x = (a+c)/2
+                mb.pbox(x+.525, min(front,wall), x+.545, max(front,wall), WC_BOTTOM, WC_TOP, "part")
+                mb.pbox(start, front-.01, x-.30, front+.01, WC_BOTTOM, WC_TOP, "part")
+                start = x+.30
+            mb.pbox(start, front-.01, x0+3.31, front+.01, WC_BOTTOM, WC_TOP, "part")
+    elif key == "26栋2F":
+        counter(15.60, 49.29, 17.72, 49.89, [16.241, 17.086])
+        for wall, front in [(46.13, 47.30), (49.89, 48.74)]:
+            end = 12.58
+            for x, edge in [(13.033, 13.537), (14.04, 14.543), (15.047, 15.55)]:
+                mb.pbox(edge-0.05, min(wall, front), edge+0.05, max(wall, front), WC_BOTTOM, WC_TOP, "part")
+                mb.pbox(end, front-0.05, x-0.30, front+0.05, WC_BOTTOM, WC_TOP, "part")
+                end = x + 0.30
+            mb.pbox(end, front-0.05, 15.60, front+0.05, WC_BOTTOM, WC_TOP, "part")
+    elif key == "26栋3F":
+        counter(14.92, 47.21, 16.06, 47.71, [15.49])
+        for left, front, lo, hi, centers in [(12.58, 13.81, 46.13, 49.89, [46.85, 48.06, 49.28]),
+                                            (14.92, 16.15, 47.71, 49.89, [48.325, 49.375])]:
+            end = lo
+            for n, y in enumerate(centers):
+                if n:
+                    joint = (y + centers[n-1])/2
+                    mb.pbox(left, joint-0.01, front, joint+0.01, WC_BOTTOM, WC_TOP, "part")
+                mb.pbox(front-0.01, end, front+0.01, y-0.30, WC_BOTTOM, WC_TOP, "part")
+                end = y + 0.30
+            mb.pbox(front-0.01, end, front+0.01, hi, WC_BOTTOM, WC_TOP, "part")
+        mb.pbox(17.43, 48.84, 17.88, 48.86, WC_BOTTOM, WC_TOP, "part")
+    else:
+        # 28 栋两层隔间和小便斗隔板均已有 CAD 线段。
+        dx = 0.06 if key == "28栋3F" else 0
+        counter(14.87+dx, 46.19, 16.01+dx, 46.69, [15.44+dx])
 
 
-def cores(mb, Ct):
+def cores(mb, Ct, fitted=False):
+    toilet_fixtures(mb, CUR["key"])
     for c in fl_cores(CUR["fl"]):
         r = c["rects"][0]
-        mb.pbox(r[0], r[1], r[2], r[3], 0, 0.004, "core_fl")
+        if not fitted:
+            mb.pbox(r[0], r[1], r[2], r[3], 0, 0.004, "core_fl")
         cdoor = c["doors"][0] if c["doors"] else [r[0], r[3], r[2], r[3]]
         if "楼梯" in c["name"]:
             stairs(mb, r, cdoor)
@@ -602,8 +676,6 @@ def cores(mb, Ct):
             mb.pbox(d[0], d[1] + 0.06, d[2], d[1] + 0.14, 0, 2.4, "lift")       # 电梯门（关着）
             mb.pbox(d[0] - 0.15, d[1] + 0.06, d[0], d[1] + 0.2, 0, 2.6, "frame")
             mb.pbox(d[2], d[1] + 0.06, d[2] + 0.15, d[1] + 0.2, 0, 2.6, "frame")
-        else:                                           # 洗手间：北墙一排隔间、西墙洗手台
-            toilet_fixtures(mb, c, r)
         x, y = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2
         text(Ct, c["name"].replace("（现有）", ""), 0.55, x, y + (0.6 if "楼梯" in c["name"] else 0), H_EXT + 0.05, role="txt_grey")
 
@@ -647,7 +719,22 @@ def walls(mb, fl, extra_doors):
     """隔墙 3 m 高、不封顶；无尘车间外墙做到顶（实际还要封吊顶、装高效送风，模型不画吊顶，方便看里面）。"""
     if cad_walls(fl) is not None:                       # 按实测还原的层：图上的隔墙原样（门洞已经断开），3 m 高、不封顶
         for h, at, a, b, t, typ in cad_walls(fl):
+            if typ == "其它" and CUR["key"].startswith("28") and (at if h else a) >= 45.2 and 12.5 <= (a if h else at) <= 17.3:
+                q = (a, at-t/2, b, at+t/2) if h else (at-t/2, a, at+t/2, b)
+                mb.pbox(*q, WC_BOTTOM, WC_TOP, "part")
+                continue
             t = max(0.08, t)
+            if typ == "洁净隔墙":
+                from clean_partitions import panel_parts
+                for lo, hi, win in panel_parts(fl, h, at, a, b):
+                    rect = (lo, at-t/2, hi, at+t/2) if h else (at-t/2, lo, at+t/2, hi)
+                    if win is None:
+                        mb.pbox(*rect, 0, H_PART, "part")
+                    else:
+                        mb.pbox(*rect, 0, win["sill"], "part")
+                        mb.pbox(*rect, win["sill"], win["top"], "glass")
+                        mb.pbox(*rect, win["top"], H_PART, "part")
+                continue
             if typ == "玻璃":
                 for z0, z1, mr in ((0, 0.1, "part"), (0.1, H_PART - 0.05, "glass"), (H_PART - 0.05, H_PART, "wall_top")):
                     mb.pbox(*((a, at - t / 2, b, at + t / 2) if h else (at - t / 2, a, at + t / 2, b)), z0, z1, mr)
@@ -801,8 +888,8 @@ def door_leaves(mb, fl):
                 box(b - 0.05, b, 0, fh, "frame", 0.12)
                 box(a, b, fh, fh + 0.06, "frame", 0.12)
                 box(a, b, fh + 0.06, H_PART, "part")
-            else:                                           # 门洞（洞口 / 门洞）：上面墙从 2.35 m 起
-                box(a, b, OPEN_H, H_PART, "part")
+            else:                                           # 有明确洞高时按门窗表建门头
+                box(a, b, dr.get("opening_h", OPEN_H), H_PART, "part")
             if leafless:
                 continue
             if "推拉" in typ:                               # 推拉门画成开着：两头的扇不动（里轨），中间的扇推到两头、叠在外侧（外轨）
@@ -816,11 +903,11 @@ def door_leaves(mb, fl):
                 continue
             n = 2 if ("双" in typ or b - a >= 1.5) else 1
             w = (b - a - 0.1) / n
-            sw = next((s for (h2, at2, a2, b2), s in swings if h2 == h and max(abs(at2 - at), abs(a2 - a), abs(b2 - b)) < 0.02), "")
+            sw = dr.get("swing") or next((s for (h2, at2, a2, b2), s in swings if h2 == h and max(abs(at2 - at), abs(a2 - a), abs(b2 - b)) < 0.02), "")
             for k in range(n):
                 s0 = a + 0.05 + k * w
                 box(s0 + 0.01, s0 + w - 0.01, 0.02, DOOR_H - 0.01, "door_" + sw if sw else "door", 0.045)
-                hx = (s0 + w - 0.14) if k == 0 else (s0 + 0.14)
+                hx = (s0 + w - 0.14) if k == 0 and not dr.get("hinge_end") else (s0 + 0.14)
                 for off in (-0.05, 0.05):
                     box(hx - 0.015, hx + 0.015, 0.8, 1.5, "handle", 0.03, off)
         return
@@ -2322,7 +2409,8 @@ def label_en(r, a, span, cross, cap):
 
 
 # =============================================================================== 组装、导出
-def build_floor(key):
+def build_floor(key, fitted=False):
+    """fitted 时由 fitout 程序按门窗表和最新机电数据提供围护及装修层。"""
     global H_EXT
     fl = FLOORS[key]
     H_EXT = fl.get("clear_h", 3.9)                      # 11-17：层内净高按实测图（楼板底）
@@ -2331,20 +2419,25 @@ def build_floor(key):
     C = coll(key)
     Ct = coll(key + "_文字")
     mb = MB()
-    shell(mb, key)
-    mb.build(key + "_结构", C)
-    floors(mb, fl)
-    mb.build(key + "_地面", C)
-    cores(mb, Ct)
+    if not fitted:
+        shell(mb, key)
+        mb.build(key + "_结构", C)
+        floors(mb, fl)
+        mb.build(key + "_地面", C)
+    cores(mb, Ct, fitted)
     mb.build(key + "_楼梯电梯", C)
     bridge(mb, Ct, key, C)
     mb.build(key + "_连廊", C)
-    extra = entries_model(mb, fl, Ct)
-    walls(mb, fl, extra)
-    fences(mb, fl)
-    mb.build(key + "_隔墙", C)
-    door_leaves(mb, fl)
-    mb.build(key + "_门扇", C)                          # 没有门扇的楼层不出这个物体（MB.build 没面就不建）
+    if not fitted:
+        extra = entries_model(mb, fl, Ct)
+        walls(mb, fl, extra)
+        fences(mb, fl)
+        mb.build(key + "_隔墙", C)
+        door_leaves(mb, fl)
+        mb.build(key + "_门扇", C)
+    else:
+        fences(mb, fl)
+        mb.build(key + "_围网", C)
     lines_model(mb, fl, Ct)
     mbp = MB()
     equip_model(mb, fl, mbp)
@@ -2368,9 +2461,10 @@ def build():
     print("BUILD_OK")
 
 
-def export_web():
+def export_web(extras=False, keys=None, output=None):
     """每层一个 GLB：文字转扁平网格（不挤出、降低曲线精度）。"""
-    os.makedirs(WEB_DIR, exist_ok=True)
+    output = output or WEB_DIR
+    os.makedirs(output, exist_ok=True)
     dg = bpy.context.evaluated_depsgraph_get()
     for ob in [o for o in bpy.data.objects if o.type == "FONT"]:
         ob.data.extrude = 0.0
@@ -2383,14 +2477,23 @@ def export_web():
         for c in ob.users_collection:
             c.objects.link(nob)
         bpy.data.objects.remove(ob)
-    for key, fk in FILE_KEY.items():
+    for key, fk in (keys or FILE_KEY).items():
         show = (key, key + "_文字")
-        for lc in bpy.context.view_layer.layer_collection.children:
-            lc.exclude = lc.name not in show
-        path = os.path.join(WEB_DIR, fk + ".glb")
-        bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_visible=True, export_apply=True,
+        if extras:
+            # 新版按工种分多级子集合，避免顶层 exclude 影响子集合的可见性。
+            bpy.context.view_layer.update()
+            bpy.ops.object.select_all(action="DESELECT")
+            for name in show:
+                if name in bpy.data.collections:
+                    for ob in bpy.data.collections[name].all_objects:
+                        ob.select_set(True)
+        else:
+            for lc in bpy.context.view_layer.layer_collection.children:
+                lc.exclude = lc.name not in show
+        path = os.path.join(output, fk + ".glb")
+        bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=extras, use_visible=True, export_apply=True,
                                   export_yup=True, export_texcoords=False, export_normals=True,
-                                  export_cameras=False, export_lights=False)
+                                  export_cameras=False, export_lights=False, export_extras=extras)
         print("web saved", path, os.path.getsize(path))
 
 

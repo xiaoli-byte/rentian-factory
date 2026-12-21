@@ -253,7 +253,7 @@ const STYLE=`
 .doc-shots button[aria-pressed=true] small{color:#387c77}
 @media(max-width:700px){#cinema .doc-head{left:15px;top:17px;gap:9px}.doc-head span{display:none}.doc-head strong{font-size:16px}.doc-tools{top:12px;right:12px}.doc-tools select,.doc-tools button{padding:7px 10px;font-size:12px}.doc-shots{bottom:14px;display:grid;grid-template-columns:repeat(4,minmax(50px,1fr));width:min(95vw,410px)}.doc-shots button{padding:9px 0;justify-content:center;font-size:12px}.doc-shots button small{display:none}}
 `;
-import { FIT } from './fitout';
+import { FIT, fitoutRelease } from './fitout';
 import ADJUST from './fit_adjust.json';
 import DATA from './campus_data.json';
 
@@ -277,7 +277,8 @@ function shotInterior(scene:THREE.Scene){
     if(!fit)return;
     const info=DATA.buildings[s.b], [xx,yy]=info.origin,[width,depth]=info.size;
     const floor=DATA.blevels[s.b][s.floor]+(s.floor==='1F'?.035:0);
-    const height=id==='26-1F'?4.25:id==='28-1F'?4.43:fit.ceiling?3.02:3.34;
+    const fitted=fitoutRelease?.floors[id];
+    const height=fitted ? fitted.slab : id==='26-1F'?4.25:id==='28-1F'?4.43:fit.ceiling?3.02:3.34;
     const lampCoords:THREE.Vector3[]=[];
     const rows=new Map<THREE.Material,THREE.Matrix4[]>();
     const hangers:THREE.Matrix4[]=[];
@@ -285,10 +286,12 @@ function shotInterior(scene:THREE.Scene){
       if(!rows.has(mat))rows.set(mat,[]);
       rows.get(mat)!.push(new THREE.Matrix4().makeScale(w,1,d).setPosition(x,h,-y));
     }
-    plane(base,width/2,depth/2,height,width,depth);
-    const step=fit.ceiling?1.2:3;
-    for(let x=step;x<width;x+=step)plane(trim,x,depth/2,height-.002,.011,depth);
-    for(let y=step;y<depth;y+=step)plane(trim,width/2,y,height-.003,width,.011);
+    if(!fitted){
+      plane(base,width/2,depth/2,height,width,depth);
+      const step=fit.ceiling?1.2:3;
+      for(let x=step;x<width;x+=step)plane(trim,x,depth/2,height-.002,.011,depth);
+      for(let y=step;y<depth;y+=step)plane(trim,width/2,y,height-.003,width,.011);
+    }
     for(const [x0,y0,w,d] of fit.lamps){
       const [x,y,z]=(ADJUST as Record<string,Record<string,number[]>>)[id]?.[x0.toFixed(2)+','+y0.toFixed(2)]??[x0,y0,fit.h];
       const h=Math.min(height-.015,z);
@@ -312,8 +315,9 @@ function shotInterior(scene:THREE.Scene){
       }
     }
     if(!cache.has(id))cache.set(id,new THREE.Group());
-    const group=cache.get(id)!;group.visible=true;
-    if(!group.parent){
+    const group=cache.get(id)!;
+    group.visible=!fitted;
+    if(group.visible && !group.parent){
       group.name='装修_镜头顶面_'+id;
       if(hangers.length){
         const m=new THREE.InstancedMesh(new THREE.BoxGeometry(),trim,hangers.length);

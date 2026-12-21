@@ -9,7 +9,7 @@ import json
 import os
 import sys
 
-ROOT = r"D:\稔田新办公楼"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "模型"))
 import floors_upper as FU  # noqa: E402
 
@@ -249,7 +249,8 @@ for _name, _fl in FU.FLOORS.items():
     _b, _lv = _name[:2], _name[-2:]
     VIS["%s-%s" % (_b, _lv)] = dict(
         lines=[dict(n=ln["name"], r=world(_b, ln["rect"]), head=_head(ln)) for ln in _fl.get("lines", []) if ln.get("name")],
-        doors=[dict(id=d.get("id", ""), s=world(_b, d["seg"]), t=d.get("type", "")) for d in _fl.get("doors_cad", [])],
+        doors=[dict(id=d.get("id", ""), s=world(_b, d["seg"]), t=d.get("type", ""),
+                    **({"swing": d["swing"]} if d.get("swing") else {})) for d in _fl.get("doors_cad", [])],
         entries=[dict(n=e[0], r=world(_b, e[1]), dir=e[2]) for e in _fl.get("entries", [])],
     )
 

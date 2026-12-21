@@ -1265,7 +1265,7 @@ def early_checks():
           "Old partitions not yet demolished: sight lines here are worked out from the existing outer walls, columns, stairs and toilets only, not from the old partitions due for demolition. Until those come down some cameras will be partly blocked."),
         T("26栋1F 行车的牛腿和轨道梁、柱子包板、外墙内侧贴板：先装的点位碰上了就往旁边挪，或用可拆的支架。",
           "Crane corbels and runway beams on Bldg 26 1F, column cladding and wall lining: where an early camera clashes with one of these, shift it sideways or use a removable bracket."),
-        (T("以后的吊顶：装在吊顶底标高以下（有 3.0 m 吊顶的房间装在 2.8 m 左右），免得封吊顶时再动；26栋1F 洁净区不吊顶（甲方 12-16 定），不受这一条限制。",
+        (T("以后的吊顶：装在吊顶底标高以下（有 3.0 m 吊顶的房间装在 2.8 m 左右），免得封吊顶时再动；26栋1F 注塑区不吊顶，不受这一条限制。",
            "Future ceilings: mount below the finished ceiling level (about 2.8 m in rooms with a 3.0 m ceiling), so nothing has to move when the ceilings are closed. The Bldg 26 1F cleanroom will have no suspended ceiling (owner's decision, 16 Dec), so this does not apply there.")
          if _noceil26() else
          T("以后的吊顶：装在吊顶底标高以下（26栋1F 洁净吊顶底 4.25 m；有 3.0 m 吊顶的房间装在 2.8 m 左右），免得封吊顶时再动。",
@@ -1981,8 +1981,8 @@ def cover_html(results, notes_by_floor):
     for item in [
         T("800 万的型号、200 万的镜头焦距；改型号、加台数、加录像机、换硬盘都按匠芯的弱电清单改单，计入弱电造价。",
           "The 8 MP model and the 2 MP lens focal lengths. A change of model, the extra cameras, an extra recorder and larger disks all go through a variation to Jiangxin's ELV list and are charged to the ELV works."),
-        T("安装高度：1F 约 3.5 m，楼上约 3.0 m，避开梁、风管、桥架、吊顶和天车、行车；26栋1F 洁净区内用吸顶半球或洁净型，穿吊顶处密封，摄像机算进洁净区验收。",
-          "Mounting height: about 3.5 m on 1F and 3.0 m upstairs, clear of beams, ducts, cable trays, ceilings, the overhead conveyors and the cranes. In the Bldg 26 1F cleanroom use flush ceiling domes or cleanroom-rated cameras, seal the ceiling penetrations, and include the cameras in the cleanroom qualification."),
+        T("安装高度：1F 约 3.5 m，楼上约 3.0 m，避开梁、风管、桥架、吊顶和天车、行车；26栋1F 注塑区用防尘半球，避开行车动界，穿墙密封。",
+          "Allow about 3.5 m on 1F and 3.0 m upstairs. Keep clear of services and crane travel. Use dust-protected dome cameras in the molding area and seal wall penetrations."),
         T("各入口和每层张贴「视频监控区域」告知牌；录像用于安防和施工管理，用于宣传、纪录片、培训游戏须另行征得本人书面同意。",
           "Post \"CCTV in operation\" notices at every entrance and on every floor. Footage is for security and construction management; using it in promotion, documentaries or training games needs each person's separate written consent."),
         T("本图是点位方案，不是弱电施工图：线路、交换机、机柜、供电由匠芯弱电深化出图。",
@@ -2164,12 +2164,8 @@ def floor_notes(key, PL, cams):
         out.append(T("没有摄像机能正面看到的出入口：%s，图上画红圈，需人工补点。", "Entrances no camera can face: %s; circled in red on the drawing, add a camera manually.")
                    % T("、", ", ").join(N(x) for x in miss))
     if key == "26栋1F":
-        out.append(T("洁净区（百万级）内的摄像机用半球或洁净型；洁净区不吊顶（甲方 12-16 定），线管贴梁、板明敷，穿洁净隔墙处密封。",
-                     "Cameras inside the cleanroom (Class 1,000,000) are domes or cleanroom-rated. The cleanroom has no suspended ceiling (owner's decision, 16 Dec): "
-                     "run the conduits exposed along beams and slab and seal them where they pass through the cleanroom partitions.") if _noceil26() else
-                   T("洁净区（百万级）内的摄像机用吸顶半球或洁净型，穿吊顶处密封；洁净吊顶计划 12-31 封板，封板前把线管预留到位。",
-                     "Cameras inside the cleanroom (Class 1,000,000) are flush ceiling domes or cleanroom-rated, with sealed ceiling penetrations. "
-                     "The cleanroom ceiling is due to be closed on 31 Dec: have the conduits in place before then."))
+        out.append(T("注塑区不吊顶。摄像机用防尘半球，避开行车和开模区，线管沿梁、板明敷，穿墙密封。",
+                     "Use dust-protected dome cameras in the molding area. Route conduit along the exposed structure, clear of the crane and mold handling area. Seal wall penetrations."))
     if key == "28栋1F":
         out.append(T("摄像机不装在货架上；机器人货架挡视线，货架巷道由巷道两端墙、柱上的摄像机顺着巷道看。货架上方的机器人作业高度不在覆盖计算内。",
                      "No cameras are mounted on racks. The robotic racks block the view, so each rack aisle is viewed along its length by cameras on the walls and columns at its ends. "

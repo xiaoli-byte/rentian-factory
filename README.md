@@ -2,12 +2,17 @@
 
 稔田厂区（宝安福海稔田社区工业区 28 号园区）26 栋、28 栋搬迁改造的三维展示页、现行图纸，以及生成它们的程序。
 
-照片、视频、效果图、报价、采购资料不在本仓库，只保存在本地。
+## 直接部署三维网站
+
+在部署机的 `main` 分支拉取后，运行 `python3 deploy/unpack.py`。完整静态部署包已随仓库提供，无需另传素材或安装建模工具。只发布解压结果中的 `www/`，现有监控服务保持原状。见[部署步骤及验收](deploy/README.md)。
+
+部署包包含网页展示所需的模型和图片。实拍原片、视频、原始渲染素材、报价及采购资料在本地保管。
 
 ## 目录
 
 | 目录 | 内容 |
 |---|---|
+| `deploy/` | 当前三维网页的静态 ZIP 分卷、校验信息和解压工具 |
 | `网页/` | 三维网页和它们的源码、模型、图片 |
 | `模型/` | 生成程序：Blender 建模脚本（`build_*.py`）、网页素材导出（`export_*.py`）、图纸和清单生成（`make_*.py`）、布局参数 |
 | `无人仓储系统/` | 无人仓储系统（WMS + 数字孪生）源码。三维页打包时引用它的布局、三维场景和仿真代码，见其中的 README |
@@ -35,6 +40,8 @@ node 网页/serve_preview.mjs
 然后打开 http://localhost:8775/ 。影片页是 http://localhost:8775/film/ ，全屏后按空格开始，用录屏软件录下来；文案和对话在页面脚本开头的 `CFG` 里改。
 
 ## 重新生成
+
+- 改动仓储布局后，在仓库根目录运行 `npm --prefix 无人仓储系统/server run build`、`node 模型/export_wms_layout.mjs`、`python 模型/make_campus_data.py`，再出图或打包三维页。布局快照在本地生成。运行 `python 模型/test_door_swings.py` 检查平面门扇是否相交。
 
 - 厂区三维页：`python 模型/make_campus_data.py && node 网页/campus-src/build.mjs`，写出 `网页/稔田厂区三维.html` 和 `网页/data/`。读工作区里的源码，楼上 2F / 3F 用 `网页/楼上各层/model/` 的现行模型，所以楼上改完要先在 Blender 里重新导出。外景和设备模型、渲染图取自本地素材包 `网页/campus-src/三维素材.zip`（不提交，别删）。打包用 `无人仓储系统/web/node_modules` 里的 esbuild 和 three，第一次先在 `无人仓储系统/web` 里执行 `npm install`。12-16 以前的 V5 / V6 和旧总览页在 `网页/_旧版本/`。
 - 无人仓储演示页：`node 网页/demo-src/build.mjs`。

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {fitoutRelease} from './fitout';
 const glyphs:any={
  cubes:'M12 2 3 7v10l9 5 9-5V7L12 2ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5v5',
  stack:'M2 8 12 3l10 5-10 5L2 8ZM2 12l10 5 10-5M2 16l10 5 10-5',
@@ -38,6 +39,18 @@ const data:any={
  test:['测试间','Test room',0,'',['office','trial']],
  trial:['试产压装工位','Pilot press station',23,'',['office','test']],
 };
+if(fitoutRelease){
+ data.press[4]=fitoutRelease.floors['26-1F'].exposed?['soffit','dustWall','dual','bridge']:['dustWall','dual','bridge'];
+ data.warehouse[4]=['inspection','batteryDoor','racks','agv'];
+ data.sewing[4]=fitoutRelease.floors['26-2F'].proposal?.length?['sewingLight','demountable','thread']:['demountable','thread'];
+ data.production[4]=['observation','returnAir','trial'];
+ data.packing[4]=['assemblyWall','belt','line'];
+ data.office[4]=['officeGlass','trial','test'];
+ for(const key of ['oht','rail26','rail28']){
+   data[key][0]='宇钧空轨天车 · 本期不实施';
+   data[key][1]='Optional overhead shuttle · future stage';
+ }
+}
 const parent:any={south:'gate',dual:'press',bridge:'press',dock:'warehouse',racks:'warehouse',agv:'warehouse',thread:'sewing',line:'packing',oht:'packing',belt:'packing',rail26:'sewing',rail28:'production',test:'office',trial:'office'};
 const extract=(k:string)=>document.getElementById('v5-'+k)!.textContent!;
 export function ui5(api:any,block:Function){

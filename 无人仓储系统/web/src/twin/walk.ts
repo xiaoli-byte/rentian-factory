@@ -4,7 +4,7 @@
  * 手感照厂区翻新页（网页/index.template.html）的漫游：W/A/S/D 或 ↑↓ 走，←→ 转向，Shift 加速，拖动看四周，手机用摇杆。
  */
 import * as THREE from 'three';
-import { rackGeo, rackPart, stairParts, subtract, wallSegments, wsRect, type Layout, type Room, type Stair1F } from './scene';
+import { rackGeo, rackPart, stairParts, stairShowerPort, washroom28, subtract, wallSegments, wsRect, type Layout, type Room, type Stair1F } from './scene';
 
 export const EYE = 1.65;
 /** 人的半径 */
@@ -68,10 +68,14 @@ export function walkBoxes(L: Layout): Box[] {
           const [gx0, gy0, gx1, gy1] = G.rect, [d0, d1] = G.part.door, T = G.part.t;
           for (const [a, b] of subtract(gx0, gx1, [[d0, d1]])) add(a, gy0, b, gy0 + T);
           if (G.merged) add(gx1 - T, gy0, gx1, gy1);
-          add(G.bench[0], G.bench[1], G.bench[2], G.bench[3]);
+        } else if (G.merged && gs?.room) {
+          const [, y0, x1, y1] = gs.room;
+          add(x1 - 0.12, y0, x1, y1);
         }
-        for (const [a, b] of subtract(G.rect[0], gs ? r.rects[0][2] : G.keep[1][0], [[G.doorN[0], G.doorN[1]]])) add(a, G.rect[3] - 0.06, b, G.rect[3] + 0.06);
-        for (const q of [...G.lockers, G.sink]) add(q[0], q[1], q[2], q[3]);
+        const port = stairShowerPort(L, [G.doorN[0], G.rect[3], G.doorN[1], G.rect[3]]);
+        const [da, db] = port ? [port[1], port[2]] : G.doorN;
+        for (const [a, b] of subtract(G.rect[0], gs ? r.rects[0][2] : G.keep[1][0], [[da, db]])) add(a, G.rect[3] - 0.06, b, G.rect[3] + 0.06);
+        for (const q of [...G.lockers, G.bench, G.sink]) if (q) add(q[0], q[1], q[2], q[3]);
         continue;
       }
       if (r.kind === 'core' && r.name.includes('楼梯')) {
@@ -84,6 +88,11 @@ export function walkBoxes(L: Layout): Box[] {
           stairBlock(s, qs); hallSide(qs, (r.doors ?? []).filter((d) => d !== ld));
         }
         continue;
+      }
+      if (r.name === '洗手间') for (const [x0, y0, , y1] of r.rects) {
+        const { partitions, counter } = washroom28(x0, y0, y1);
+        for (const part of partitions) add(...part);
+        add(...counter);
       }
       if (r.kind === 'core' && r.name.includes('电房')) { for (const q of r.rects) add(q[0], q[1], q[2], q[3]); continue; }   // 电房同 scene.ts 画成实心块
       if (r.kind === 'wall' || r.kind === 'core') for (const [x0, y0, x1, y1] of wallSegments(r, inner(bd))) add(x0 - 0.06, y0 - 0.06, x1 + 0.06, y1 + 0.06);

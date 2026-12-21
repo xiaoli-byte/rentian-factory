@@ -10,7 +10,7 @@ export interface CellGeo {
   id: string; kind: string; row: string; wx: number; d: 1 | -1; yc: number; L: number; W: number; H: number;
   xr: number; ly: number; c0: number; ce: number; xv: number; xn: number; xb: number; xs: number; stop: { x: number; y: number; yaw: number };
 }
-export interface Room { name: string; kind: 'wall' | 'open' | 'walk' | 'core'; rects: number[][]; doors?: number[][]; area?: number; need?: number; note?: string; fence?: boolean; racks?: number[][]; benches?: number[][] }
+export interface Room { name: string; kind: 'wall' | 'open' | 'walk' | 'core'; rects: number[][]; doors?: number[][]; area?: number; need?: number; note?: string; fence?: boolean; racks?: number[][]; benches?: number[][]; glazing?: 'full' | 'upper'; windows?: number[][] }
 type Open = Record<string, Array<[number, number, number]>>;
 export interface Layout {
   buildings: Array<{ id: string; model: string; use: string; ox: number; oy: number; w: number; d: number; open: Open; cols?: number[][] }>;
@@ -54,7 +54,7 @@ export interface Layout {
   /** 12-02 封墙的外墙门洞（西侧装卸口）：rect 墙体范围、h 原门洞高 */
   SEAL26?: Array<{ name: string; rect: number[]; h: number }>;
   /** 12-02 西南楼梯间首层改更衣：stair 楼梯间整块、rect 更衣范围、keep 仍画实心块的楼梯部分、doorN 朝车间墙上的门洞（风淋室进门）、柜子 / 换鞋凳 / 洗手台 [x0, y0, x1, y1, 高] */
-  GOWN26?: { name: string; name_en: string; stair: number[]; rect: number[]; keep: number[][]; doorN: number[]; lockers: number[][]; outLockers?: number[][]; outCanopy?: number[]; bench: number[]; sink: number[]; area: number; part?: { door: number[]; t: number; newX?: number[]; demo?: number[] }; merged?: boolean } | null;   // 12-07 晚 part / merged：楼梯间北半截隔成更衣风淋室
+  GOWN26?: { name: string; name_en: string; stair: number[]; rect: number[]; keep: number[][]; doorN: number[]; lockers: number[][]; outLockers?: number[][]; outCanopy?: number[]; bench?: number[]; sink: number[]; area: number; part?: { door: number[]; t: number; newX?: number[]; demo?: number[] }; merged?: boolean } | null;   // 12-07 晚 part / merged：楼梯间北半截隔成更衣风淋室
   /** 12-04 四个楼梯间首层按实测图的格局（楼梯厅通道 + 双跑梯 + 平台），见 Stair1F */
   STAIRS1F?: Stair1F[];
   /** 12-02 平时关闭的疏散门：rect 门扇那一条、face 门在哪个方向的墙上、h 门扇高、hOpen 原门洞高（上面封板）、sign 安全出口灯位置 */
@@ -157,8 +157,9 @@ class Batcher {
   private m = new Map<keyof Mats, THREE.BufferGeometry[]>();
   constructor(private mats: Mats) {}
   private add(k: keyof Mats, g: THREE.BufferGeometry) { if (!this.m.has(k)) this.m.set(k, []); this.m.get(k)!.push(g); }
-  B(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, k: keyof Mats) {
+  B(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, k: keyof Mats, yaw = 0) {
     const g = new THREE.BoxGeometry(Math.max(0.005, Math.abs(x1 - x0)), Math.max(0.005, Math.abs(z1 - z0)), Math.max(0.005, Math.abs(y1 - y0)));
+    if (yaw) g.rotateY(yaw);
     g.translate((x0 + x1) / 2, (z0 + z1) / 2, -(y0 + y1) / 2); this.add(k, g);
   }
   C(x: number, y: number, z0: number, z1: number, r: number, k: keyof Mats, seg = 18) { const g = new THREE.CylinderGeometry(r, r, z1 - z0, seg); g.translate(x, (z0 + z1) / 2, -y); this.add(k, g); }
@@ -202,6 +203,38 @@ export class ToteMesh extends THREE.Group {
 }
 
 export interface CellDyn { g: CellGeo; platen: THREE.Mesh; platX: number; arm: THREE.Group; vert: THREE.Group; light: THREE.MeshStandardMaterial; lamp: THREE.MeshStandardMaterial; box: ToteMesh; buf: ToteMesh[]; shotLocal: number; lastShot: number }
+
+/** 机身可以宽于墙洞，核对穿墙的北门及洞口即可。 */
+export function stairShowerPort(L: Layout, door: readonly number[]) {
+  const [x0, y0, x1, y1] = door;
+  for (const c of L.CARGO26 ?? []) {
+    if (c.kind !== 'person' || Math.max(Math.abs(c.rect[3] - y0), Math.abs(c.rect[3] - y1)) >= 0.15) continue;
+    const port = c.ports?.find(([face, a, b]) => face === 'N' && a >= Math.min(x0, x1) && a < b && b <= Math.max(x0, x1));
+    if (port) return port;
+  }
+}
+
+/** 匠芯 28 栋一楼北侧卫生间，三对蹲位及双盆台。隔板和门板高 2100 mm，离地 100 mm 仅作示意。 */
+export function washroom28(x0: number, y0: number, y1: number) {
+  const panelBottom = 0.10, panelTop = panelBottom + 2.10;
+  const partitions: [number, number, number, number][] = [], pans: [number, number][] = [];
+  const leaves: [number, number, number][] = [];
+  for (const sign of [-1, 1]) {
+    const wall = sign < 0 ? y0 + 0.1 : y1, front = wall - sign * 1.23;
+    let last = x0 + 0.1;
+    for (let i = 0; i < 3; i++) {
+      const x = x0 + 0.625 + i * 1.07, end = x + 0.535;
+      partitions.push([end - 0.01, Math.min(front, wall), end + 0.01, Math.max(front, wall)],
+        [last, front - 0.01, x - 0.30, front + 0.01]);
+      const yaw = sign * Math.PI / 12;
+      leaves.push([x - 0.30 + 0.30 * Math.cos(yaw), front + 0.30 * Math.sin(yaw), yaw]);
+      pans.push([x, wall - sign * 0.568]);
+      last = x + 0.30;
+    }
+    partitions.push([last, front - 0.01, x0 + 3.31, front + 0.01]);
+  }
+  return { partitions, pans, leaves, panelBottom, panelTop, counter: [x0 + 3.31, y1 - 0.55, x0 + 4.84, y1] as const };
+}
 
 /** 区间相减：[a, b] 去掉 cuts 里的各段 */
 function subtract(a: number, b: number, cuts: Array<[number, number]>) {
@@ -310,9 +343,16 @@ function craneBridge(scene: THREE.Scene, K: NonNullable<Layout['CRANE26']>, c: N
   return D;
 }
 
-export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { site?: boolean; shell?: boolean } = {}) {
+export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { site?: boolean; shell?: boolean; fitted?: boolean } = {}) {
+  // 装修 GLB 自带门窗、楼梯、风淋和分区面层。保留设备、围网、物流和划线，不修改仿真共用的布局。
+  if (opts.fitted) L = { ...L, WALL26: [], XDOOR26: [], SEAL26: [], CARGO26: [],
+    PART26: [], EXIT26: [], FIRE26: undefined, CAT_ZONES: [] };
   const b = new Batcher(mats);
-  const B = b.B.bind(b), C = b.C.bind(b), S = b.S.bind(b);
+  const B: Batcher['B'] = (...args) => {
+    if (opts.fitted && /^(zone|zoneW|zoneR|zoneG)$/.test(args[6])) return;
+    b.B(...args);
+  };
+  const C = b.C.bind(b), S = b.S.bind(b);
   // 成品托盘货架上的货单独一组（fgStatic）：有仿真的页面把它藏掉，改由 FgDyn 按仿真画
   const fb = L.FG_POS?.length ? new Batcher(mats) : null;
   const [b28, b26] = L.buildings;
@@ -360,7 +400,7 @@ export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { s
   // 12-16 两栋连廊门洞改 3.2 m 高（12-15 用户「按照3200」，layout.ts OPEN28 / layout_26.py；输送线底下净高同日调到 2.2 m，箱顶约 3.05 m）。
   // 厂区三维页（shell: false）的楼外壳是厂区模型（build_campus.py 11-19 导出的 网页/model/*.glb），连廊门洞还开到 3.6 m、墙厚 0.2 m →
   // 在洞口上面补一截墙（同 SEAL26 补墙）。自己画外壳的页面按 open 的高度开洞，不用补。厂区模型重新导出、门洞改到 3.2 以后删掉这段
-  if (opts.shell === false) {
+  if (opts.shell === false && !opts.fitted) {
     const SHELL_LINK_H = 3.6, WT = 0.2;
     const heads: Array<[typeof b28, 'N' | 'S', [number, number]]> = [[b26, 'N', L.LINK_X], [b28, 'S', L.LINK28_X]];
     for (const [bd, side, lx] of heads) for (const [a, c, h] of bd.open[side] || []) {
@@ -381,10 +421,11 @@ export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { s
   const rooms = (list: Room[], toW: (r: number[]) => number[], bd: typeof b28) => {
     for (const r0 of list) {
       const r: Room = { ...r0, rects: r0.rects.map(toW), doors: (r0.doors ?? []).map(toW), racks: (r0.racks ?? []).map(toW), windows: (r0.windows ?? []).map(toW) };
+      if (opts.fitted && (r.kind === 'core' || r.name === '洗手间')) continue;
       if (r.kind === 'core' && (r.name.includes('楼梯') || r.name.includes('电房'))) {   // 电房（11-11：两栋的电房都不能拆）和楼梯间一样画成到顶的实心块
         // 12-04 用户截图框住两栋 1F 两个楼梯间朝车间那面「我记得两栋楼的这里都是有门的，为什么你不画出来，你先去看原始图纸」：
         // 匠芯 11-13 实测原始平面图（26栋、28栋 一楼）和 1幢消防图上，西北、西南楼梯间朝车间那面墙西头都有门，往楼梯间里开
-        // （26栋 西北 1.3 m 双扇、西南 1.18 m 子母门；28栋 西北 1.5 m 双扇、西南 0.94 m 单扇、合页在西头）。房间数据（r.doors）里一直有，
+        // （26栋 西北 1.3 m 双扇、西南原洞 1.27 m；28栋 西北 1.5 m 双扇、西南 0.94 m 单扇、合页在西头）。房间数据（r.doors）里一直有，
         // 但楼梯间画成到顶的实心块、只开了货梯门，所以看不见。改：实心块在门后挖一个楼梯厅（到顶敞开、浅色地面），门洞上补过梁，
         // 车间一侧画门框，门扇开着画（转 90° 贴着楼梯厅两侧，往楼梯间里开）。只处理开在南北两面上的门。
         const SD_H = 2.1, SD_T = 0.2;
@@ -476,16 +517,20 @@ export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { s
               }
               B(d0, gy0, 2.0, d1, gy0 + T, top(d0, d1), 'part'); B(d0, gy0 + T, 0, d0 + 0.05, gy0 + T + (d1 - d0), 2.0, 'door');   // 门头、门扇（往里开着）
               if (G.merged) B(gx1 - T, gy0, 0, gx1, gy1, sp ? sp.stepsB[0][2] - 0.3 : 4.8, 'part');
+            } else if (G.merged && gs?.room) {
+              // 拟拆范围只含西、南两面，保留原小间靠平台一侧的端墙。
+              const [, y0, x1, y1] = gs.room;
+              B(x1 - 0.12, y0, 0, x1, y1, stairParts(gs).stepsB[0][2] - 0.3, 'part');
             }
-            // 12-04 朝车间那樘门按原始图的子母门（r.doors，26栋 lx 0.66–1.84）开洞，门洞上补过梁，门扇往更衣（楼梯间）里开；风淋室贴在车间一侧
+            // 北侧原洞与设备通行净口分别建模。
             const sd = (r.doors ?? []).find((d) => Math.abs(d[1] - gy1) < 0.05 && Math.abs(d[3] - gy1) < 0.05 && Math.min(d[0], d[2]) >= gx0 - 0.01 && Math.max(d[0], d[2]) <= G.keep[1][0] + 0.01);
             const [da, db] = sd ? [Math.min(sd[0], sd[2]), Math.max(sd[0], sd[2])] : [G.doorN[0], G.doorN[1]];
             for (const [a, b] of subtract(gx0, gs ? q[2] : G.keep[1][0], [[da, db]])) B(a, gy1 - 0.06, 0, b, gy1 + 0.06, 4.8, 'core');   // 朝车间那面墙，留门（风淋室进门）；12-04 有实测格局时整面画到东墙
-            B(da, gy1 - 0.06, SD_H + 0.1, db, gy1 + 0.06, 4.8, 'core');                                    // 过梁
-            // 12-04「这里还是做进里面吧」：人员风淋室缩进楼梯间、出口门就在这个门洞里（CARGO26 kind person 跨过墙线）→ 门洞两边剩的那截补墙，不画原楼梯门的门框、门扇
-            const ps = (L.CARGO26 ?? []).find((c) => c.kind === 'person' && c.rect[1] < gy1 && c.rect[3] > gy1 - 0.07 && c.rect[0] >= da - 0.01 && c.rect[2] <= db + 0.01);
-            if (ps) { for (const [a, b] of subtract(da, db, [[ps.rect[0], ps.rect[2]]])) B(a, gy1 - 0.06, 0, b, gy1 + 0.06, SD_H + 0.1, 'core'); }
-            else {
+            const port = stairShowerPort(L, [da, gy1, db, gy1]);
+            B(da, gy1 - 0.06, port ? SD_H : SD_H + 0.1, db, gy1 + 0.06, 4.8, 'core');
+            if (port) {
+              for (const [a, b] of subtract(da, db, [[port[1], port[2]]])) B(a, gy1 - 0.06, 0, b, gy1 + 0.06, SD_H, 'shower');
+            } else {
               B(da - 0.08, gy1 - 0.11, 0, da, gy1 - 0.06, SD_H + 0.1, 'frame'); B(db, gy1 - 0.11, 0, db + 0.08, gy1 - 0.06, SD_H + 0.1, 'frame'); B(da - 0.08, gy1 - 0.11, SD_H, db + 0.08, gy1 - 0.06, SD_H + 0.1, 'frame');
               leaves(da, db, gy1 - 0.06, -1);
             }
@@ -494,7 +539,7 @@ export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { s
               if (x1 - x0 > y1 - y0) for (let x = x0 + 0.4; x < x1 - 0.05; x += 0.4) B(x - 0.006, y0 - 0.005, 0.05, x + 0.006, y0, h - 0.05, 'dark');
               else for (let y = y0 + 0.4; y < y1 - 0.05; y += 0.4) B(x1, y - 0.006, 0.05, x1 + 0.005, y + 0.006, h - 0.05, 'dark');
             }
-            { const [x0, y0, x1, y1, h] = G.bench; B(x0, y0, h - 0.05, x1, y1, h, 'table'); for (const x of [x0 + 0.1, (x0 + x1) / 2, x1 - 0.15]) B(x, y0 + 0.05, 0, x + 0.05, y1 - 0.05, h - 0.05, 'steel'); }   // 换鞋凳
+            if (G.bench) { const [x0, y0, x1, y1, h] = G.bench; B(x0, y0, h - 0.05, x1, y1, h, 'table'); for (const x of [x0 + 0.1, (x0 + x1) / 2, x1 - 0.15]) B(x, y0 + 0.05, 0, x + 0.05, y1 - 0.05, h - 0.05, 'steel'); }   // 换鞋凳
             { const [x0, y0, x1, y1, h, ms] = G.sink; B(x0, y0, 0, x1, y1, h, 'white'); if (ms === 1) B(x0 + 0.05, y0, h + 0.3, x1 - 0.05, y0 + 0.02, h + 0.75, 'glass'); else B(x1 - 0.02, y0 + 0.1, h + 0.3, x1, y1 - 0.1, h + 0.75, 'glass'); }   // 洗手台 + 镜子（12-07 晚 ms = 1：镜子在南面）
             // 12-03 晚「衣柜可以搬到门外，然后更衣在楼梯间，做风淋门」：衣柜在楼梯外门外面（南外墙外）+ 雨棚
             for (const [x0, y0, x1, y1, h] of (G as { outLockers?: number[][] }).outLockers ?? []) { B(x0, y0, 0, x1, y1, h, 'steel'); for (let x = x0 + 0.4; x < x1 - 0.05; x += 0.4) B(x - 0.006, y0 - 0.005, 0.05, x + 0.006, y0, h - 0.05, 'dark'); }
@@ -549,11 +594,16 @@ export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { s
         for (const [px, py] of [[x0, y0], [x1 - 0.06, y0], [x0, y1 - 0.06], [x1 - 0.06, y1 - 0.06]]) B(px, py, 0, px + 0.06, py + 0.06, h - 0.05, 'steel');
         B(x0 + 0.05, y0 + 0.05, 0.15, x1 - 0.05, y1 - 0.05, 0.18, 'frame');
       }
-      if (r.name === '洗手间') for (const [x0, y0, x1, y1] of r.rects) {   // 1F 洗手间（11-10）：同楼上，北墙一排隔间、西墙洗手台
-        const n = Math.max(2, Math.floor((x1 - x0 - 1.4) / 0.85)), w = (x1 - x0 - 1.4) / n;
-        for (let k = 0; k <= n; k++) { const x = x0 + 1.4 + k * w; B(x - 0.025, y1 - 1.5, 0.1, x + 0.025, y1, 1.9, 'table'); }
-        for (let k = 0; k < n; k++) { const x = x0 + 1.4 + (k + 0.5) * w; B(x - 0.2, y1 - 0.7, 0, x + 0.2, y1 - 0.1, 0.42, 'white'); }
-        B(x0, y0 + 0.4, 0, x0 + 0.55, y1 - 0.4, 0.85, 'table');
+      if (r.name === '洗手间') for (const [x0, y0, , y1] of r.rects) {
+        const { partitions, pans, leaves, panelBottom, panelTop, counter: [a, b, c, d] } = washroom28(x0, y0, y1);
+        for (const [l, s, e, n] of partitions) B(l, s, panelBottom, e, n, panelTop, 'table');
+        for (const [x, y, yaw] of leaves) B(x - 0.30, y - 0.01, panelBottom, x + 0.30, y + 0.01, panelTop, 'door', yaw);
+        for (const [x, y] of pans) {
+          B(x - 0.25, y - 0.318, 0.01, x + 0.25, y + 0.318, 0.05, 'white');
+          B(x - 0.11, y - 0.23, 0.05, x + 0.11, y + 0.23, 0.055, 'dark');
+        }
+        B(a, b, 0.78, c, d, 0.82, 'table');
+        for (const x of [a + 0.4, c - 0.4]) B(x - 0.225, b + 0.08, 0.82, x + 0.225, d - 0.1, 0.87, 'white');
       }
       if (r.name === '会议室') for (const [x0, y0, x1, y1] of r.rects.slice(0, 1)) {   // 12-02 26栋1F 北头会议室还原：中间一张会议桌（顺长边，约 3.0 × 1.2）+ 8 把椅子（长边各 3、两头各 1）
         const along = x1 - x0 >= y1 - y0, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
@@ -596,7 +646,20 @@ export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { s
         for (let yy = y0 + 0.2; yy + 1.1 <= y1 - 0.2 + 1e-6; yy += 1.2) { B(x1 - 0.5, yy, 0, x1 - 0.04, yy + 1.1, 1.65, 'vest'); B(x1 - 0.52, yy + 0.53, 0.75, x1 - 0.5, yy + 0.57, 1.2, 'dark'); }
         B(x0 + 0.25, y0 + 0.1, 0, x0 + 1.55, y0 + 0.95, 0.3, 'dark');
       }
+      if (opts.fitted && !r.fence) continue;
       const wallH = r.name === '电子仓防静电房' || r.name === '成品仓' ? 4.2 : 3.0;   // 11-17 防静电房的隔断在货架中缝、封到梁底（货架 3.4 m 高，3 m 的墙会埋在货架里）；11-18 成品仓隔墙到顶
+      // 西墙人员门南端为轴向西开，电池仓双扇甲级防火门向南开，均画全开状态复核通道。门段已经换成世界坐标。
+      const storageDoors = (r.doors ?? []).filter(([x0, y0, x1, y1]) =>
+        (r.name === '电子仓防静电房' && Math.abs(x1 - x0) < 0.01) || (r.name === '电池仓' && Math.abs(y1 - y0) < 0.01));
+      for (const [x0, y0, x1, y1] of storageDoors) {
+        if (r.name === '电子仓防静电房') {
+          B(x0 - 0.06, y0, 2.1, x0 + 0.06, y1, wallH, 'part');
+          B(x0 - (y1 - y0), y0, 0.02, x0, y0 + 0.045, 2.09, 'door');
+        } else {
+          B(x0, y0 - 0.06, 2.1, x1, y0 + 0.06, wallH, 'part');
+          for (const x of [x0, x1 - 0.045]) B(x, y0 - (x1 - x0) / 2, 0.02, x + 0.045, y0, 2.09, 'door');
+        }
+      }
       if (r.name === '成品仓' && r.kind === 'wall') for (const d of r.doors ?? []) {   // 11-18 成品仓快速门（南墙 2、东墙 AGV 门 1）：门头封板 + 卷帘箱 + 两边导轨，开着画
         const [a0, b0, a1, b1] = d;   // r.doors 已换成厂区坐标
         const rt = RACK_TOP(L);                          // 11-30 货架加到 9 层，隔断从货架顶起（原 3.4）
@@ -631,7 +694,14 @@ export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { s
         const hz = Math.abs(y0 - y1) < 1e-6, [a0, b0] = hz ? [x0, x1] : [y0, y1];
         const wins = (r.windows ?? []).filter((w) => (hz ? Math.abs(w[1] - y0) < 0.05 && Math.abs(w[3] - y0) < 0.05 : Math.abs(w[0] - x0) < 0.05 && Math.abs(w[2] - x0) < 0.05))
           .map((w): [number, number] => (hz ? [Math.max(w[0], a0), Math.min(w[2], b0)] : [Math.max(w[1], a0), Math.min(w[3], b0)])).filter(([w0, w1]) => w1 - w0 > 0.3);
-        if (!wins.length) { B(x0 - 0.06, y0 - 0.06, 0, x1 + 0.06, y1 + 0.06, wallH, 'part'); continue; }
+        if (!wins.length) {
+          // 两端的搭接只用在墙角，避免把这两樘门洞各缩窄 120 mm。
+          const left = storageDoors.some((d) => Math.hypot(d[2] - x0, d[3] - y0) < 0.01);
+          const right = storageDoors.some((d) => Math.hypot(d[0] - x1, d[1] - y1) < 0.01);
+          B(x0 - (hz && left ? 0 : 0.06), y0 - (!hz && left ? 0 : 0.06), 0,
+            x1 + (hz && right ? 0 : 0.06), y1 + (!hz && right ? 0 : 0.06), wallH, 'part');
+          continue;
+        }
         const W = (s0: number, s1: number, z0: number, z1: number, m: keyof Mats, t = 0.06) => (hz ? B(s0, y0 - t, z0, s1, y0 + t, z1, m) : B(x0 - t, s0, z0, x0 + t, s1, z1, m));
         for (const [s0, s1] of subtract(a0, b0, wins)) W(s0 - (s0 === a0 ? 0.06 : 0), s1 + (s1 === b0 ? 0.06 : 0), 0, wallH, 'part');
         for (const [w0, w1] of wins) {
@@ -650,7 +720,7 @@ export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { s
     }
   };
   rooms(L.ROOMS28, (q) => [q[0] + b28.ox, q[1] + b28.oy, q[2] + b28.ox, q[3] + b28.oy], b28);
-  if (L.ESD28) for (const [x0, y0, x1] of L.ESD28.doors) {   // 11-17 防静电房两头的快速卷帘门：门头封板 + 卷帘箱 + 两边导轨（门开着画，机器人照常进出）
+  if (!opts.fitted && L.ESD28) for (const [x0, y0, x1] of L.ESD28.doors) {   // 11-17 防静电房两头的快速卷帘门：门头封板 + 卷帘箱 + 两边导轨（门开着画，机器人照常进出）
     // 12-16 两樘合成一樘 3.69 × 4.0 m（wh28_unmanned.ts ESD28）：门洞净高 3.8 → 4.0（导轨到 4.0，门头封板 4.0 到隔墙顶 4.2，卷帘箱贴在门头外面）。此前门洞按 3.8 画
     const [a, b, y] = [x0 + b28.ox, x1 + b28.ox, y0 + b28.oy], dh = 4.0;
     B(a, y - 0.06, dh, b, y + 0.06, 4.2, 'part'); B(a, y - 0.2, dh, b, y + 0.2, 4.2, 'dark');
@@ -707,7 +777,8 @@ export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { s
     const [x0, y0, x1, y1] = cs.rect, t = cs.t, H = cs.H, ax = cs.axis === 'x';
     if (cs.ports?.length) {   // 12-03 门不在一条直线上的货淋室（一面进、另一面出）：四面壁按门洞断开，顶板、风机过滤箱、门头蓝带和运行灯、卷起的帘子
       const on = (w: string) => cs.ports!.filter((p) => p[0] === w).map((p) => [p[1], p[2]] as [number, number]);
-      B(x0 + t, y0 + t, 0, x1 - t, y1 - t, 0.025, 'frame'); B(x0, y0, H - 0.08, x1, y1, H, 'shower');
+      if (cs.kind !== 'person') B(x0 + t, y0 + t, 0, x1 - t, y1 - t, 0.025, 'frame');
+      B(x0, y0, H - 0.08, x1, y1, H, 'shower');
       for (const [a, b] of subtract(y0, y1, on('W'))) B(x0, a, 0, x0 + t, b, H, 'shower');
       for (const [a, b] of subtract(y0, y1, on('E'))) B(x1 - t, a, 0, x1, b, H, 'shower');
       for (const [a, b] of subtract(x0, x1, on('S'))) B(a, y0, 0, b, y0 + t, H, 'shower');
@@ -716,9 +787,10 @@ export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { s
       for (const [w, a, b, h] of cs.ports) {
         const vert = w === 'W' || w === 'E', f = w === 'W' ? x0 : w === 'E' ? x1 - t : w === 'S' ? y0 : y1 - t, o = w === 'W' || w === 'S' ? -1 : 1, fo = o < 0 ? f : f + t;   // fo = 朝外那一面
         const [o0, o1] = [Math.min(fo, fo + o * 0.012), Math.max(fo, fo + o * 0.012)], [l0, l1] = [Math.min(fo, fo + o * 0.03), Math.max(fo, fo + o * 0.03)];
+        const lift = Math.min(1, (H - h) / 0.36);   // 状态灯与门楣收在机身内
         const pp = cs.kind === 'person';   // 12-07 晚 转角式人员风淋室：门画成关着的玻璃门（两樘互锁），不画卷起的帘子
-        if (vert) { B(f, a, h, f + t, b, H - 0.08, 'shower'); B(o0, a, h + 0.06, o1, b, h + 0.26, 'band'); B(l0, (a + b) / 2 - 0.08, h + 0.28, l1, (a + b) / 2 + 0.08, h + 0.34, 'ledG'); if (pp) B(f + t * 0.35, a, 0.04, f + t * 0.65, b, h - 0.02, 'glass'); else B(f, a + 0.05, h - 0.12, f + t, b - 0.05, h, 'pvc'); }
-        else { B(a, f, h, b, f + t, H - 0.08, 'shower'); B(a, o0, h + 0.06, b, o1, h + 0.26, 'band'); B((a + b) / 2 - 0.08, l0, h + 0.28, (a + b) / 2 + 0.08, l1, h + 0.34, 'ledG'); if (pp) B(a, f + t * 0.35, 0.04, b, f + t * 0.65, h - 0.02, 'glass'); else B(a + 0.05, f, h - 0.12, b - 0.05, f + t, h, 'pvc'); }
+        if (vert) { B(f, a, h, f + t, b, H - 0.08, 'shower'); B(o0, a, h + lift * 0.06, o1, b, h + lift * 0.26, 'band'); B(l0, (a + b) / 2 - 0.08, h + lift * 0.28, l1, (a + b) / 2 + 0.08, h + lift * 0.34, 'ledG'); if (pp) B(f + t * 0.35, a, 0.04, f + t * 0.65, b, h - 0.02, 'glass'); else B(f, a + 0.05, h - 0.12, f + t, b - 0.05, h, 'pvc'); }
+        else { B(a, f, h, b, f + t, H - 0.08, 'shower'); B(a, o0, h + lift * 0.06, b, o1, h + lift * 0.26, 'band'); B((a + b) / 2 - 0.08, l0, h + lift * 0.28, (a + b) / 2 + 0.08, l1, h + lift * 0.34, 'ledG'); if (pp) B(a, f + t * 0.35, 0.04, b, f + t * 0.65, h - 0.02, 'glass'); else B(a + 0.05, f, h - 0.12, b - 0.05, f + t, h, 'pvc'); }
       }
       if (cs.kind === 'person') for (const fy of [0.3, 0.7]) {   // 12-07 晚 西壁内面两排喷嘴
         const y = y0 + (y1 - y0) * fy;

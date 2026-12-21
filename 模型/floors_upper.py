@@ -509,7 +509,7 @@ def floor_26_3f():
     cc, pk = "塑胶包胶类组装车间", "包装车间②"
     rooms = [
         R(cc, "生产部", 770, [SOUTH, [9.0, 3.8, 26.8, ya], [9.0, ya, 18.0, 43.4], [0.2, 3.8, 9.0, 43.4], [0.2, 43.4, 7.0, 46.2]], "clean",
-          "无尘（按十万级设计，待品质确认）、风淋；11-04 照 28栋2F 布局：西带 4 条长线、中间 2 条南北向线（各 14 m），主通道沿 9 m 柱线贯通南北；产线出来经东墙门进东南角老化房，老化后经北墙传递窗递到包装", req="生产部/塑胶包胶类组装车间", doors=[[9.25, 43.4, 11.65, 43.4]]),
+          "无尘（按十万级设计）、风淋；11-04 照 28栋2F 布局：西带 4 条长线、中间 2 条南北向线（各 14 m），主通道沿 9 m 柱线贯通南北；产线出来经东墙门进东南角老化房，老化后经北墙传递窗递到包装", req="生产部/塑胶包胶类组装车间", doors=[[9.25, 43.4, 11.65, 43.4]]),
         R("更衣 / 风淋", "生产部", None, [[9.2, 0.2, 13.4, 3.8], [7.0, 3.8, 13.4, 5.6]], "rest", "人员入口：南楼梯门出来就是；进门换鞋、换洁净服、洗手消毒，过北墙风淋进车间（11-04：风淋改开在北墙；北墙东头开逃生门，只出不进；靠楼梯那排更衣柜拆掉，柜子靠东墙）；出口放静电测试仪",
           parent=cc, doors=[[7.2, 3.8, 8.3, 3.8], [11.8, 5.6, 12.8, 5.6]], bench="e"),
         R("刷胶房", "生产部", 20, [[0.2, 3.8, 7.0, 6.8]], "room", "西南角，南楼梯北边；排风、相对负压（11-04 照 28栋2F 电晕房的位置）", parent=cc, doors=[[3.5, 6.8, 5.5, 6.8]]),   # 11-05 地牛：门宽 2.0
@@ -555,7 +555,7 @@ def floor_28_2f():
     cc, pk = "面膜组装车间", "包装车间①"
     rooms = [
         R(cc, "生产部", 660, [SOUTH, [9.0, 3.8, 26.8, ya], [9.0, ya, 18.0, 43.4], [0.2, 3.8, 9.0, 43.4], [0.2, 43.4, 7.0, 46.2]], "clean",   # 东段到老化房北墙（11-04：外框别在 ly 3.8 穿过老化房）
-          "无尘（按十万级设计，待品质确认）、风淋；西带 4 条长线、中间 2 条南北向产线（原预留区，各 14 m，11-04），主通道沿 9 m 柱线贯通南北；产线出来经东墙门进东南角老化房，老化后经北墙传递窗递到包装",
+          "无尘（按十万级设计）、风淋；西带 4 条长线、中间 2 条南北向产线（原预留区，各 14 m，11-04），主通道沿 9 m 柱线贯通南北；产线出来经东墙门进东南角老化房，老化后经北墙传递窗递到包装",
           req="生产部/面膜组装车间", doors=[[9.25, 43.4, 11.65, 43.4]]),
         R("更衣 / 风淋", "生产部", None, [[9.2, 0.2, 13.4, 3.8], [7.0, 3.8, 13.4, 5.6]], "rest",
           "人员入口：南楼梯门出来就是；进门换鞋、换洁净服、洗手消毒，过北墙风淋进车间（11-04：风淋改开在北墙；北墙东头开逃生门，只出不进；靠楼梯那排更衣柜拆掉，柜子靠东墙）；出口放静电测试仪",
@@ -1236,8 +1236,8 @@ def _door_dropped(d, drops):
 
 CAD_TITLES = {
     "26栋2F": "26栋 2F · 车间、车缝车间、裁切 / 绣花车间（治疗垫 / 控制盒）",
-    "26栋3F": "26栋 3F · 塑料包胶类组装车间（无尘）+ 包装车间、老化房",      # 12-16 晚 布局同 28栋2F（_mirror26_3f）
-    "28栋2F": "28栋 2F · 塑料包胶类组装车间（无尘）+ 包装车间、老化房",
+    "26栋3F": "26栋 3F · 塑料包胶类组装车间（十万级无尘）+ 包装车间、老化房",      # 12-16 晚 布局同 28栋2F（_mirror26_3f）
+    "28栋2F": "28栋 2F · 塑料包胶类组装车间（十万级无尘）+ 包装车间、老化房",
     "28栋3F": "28栋 3F · 试产车间、实验室、办公区",
 }
 
@@ -1702,7 +1702,7 @@ def _door_add_edit(key, src):
 
 # 12-16 用户三维页截图框 28栋3F 走廊西边一排（实验室、留样室、文控/法规室、培训室/活动室对走廊那道墙 lx 6.59）「这里要做一些玻璃」——
 # 先按墙上开窗做了，用户随后更正「我不是要窗户，我是说要玻璃隔断墙啊」→ 这道墙（ly 8.06–39.52）门以外整段改落地玻璃隔断，
-# 同本层其它玻璃隔断（落地、顶到吊顶底 3.0，吊顶以上轻钢龙骨石膏板封到楼板底，见 make_cad_dxf.upper_wins）；门不动。
+# 同本层其它玻璃隔断（落地、顶到吊顶底 2.8，吊顶以上轻钢龙骨石膏板封到楼板底，见 make_cad_dxf.upper_wins）；门不动。
 # 和横墙交接处（两边各 0.1 m；只留 0.1 m 的话两边玻璃画墙带时方头各伸出 0.05 m 碰上，连成一整条）、门边不到 0.6 m 的短墙垛仍是实墙。
 GLASS28_3F_X, GLASS28_3F_Y = 6.59, (8.06, 39.53)
 GLASS28_3F_CROSS = [15.62, 20.315, 27.042]                  # 四间之间的横墙（墙中线）
@@ -1727,7 +1727,8 @@ def _glass28_3f_walls(walls):
 
 
 # 三维建模脚本（build_floors_upper.py）12-16 下午按「墙上开窗」引用过这几个名字；现在是落地玻璃隔断，没有窗了，留空壳让它照本层其它玻璃隔断画
-WIN28_3F, WIN28_3F_SILL, WIN28_3F_TOP = [], 0.0, 3.0
+from height_table import OFFICE_MM, WC_MM
+WIN28_3F, WIN28_3F_SILL, WIN28_3F_TOP = [], 0.0, OFFICE_MM/1000
 
 
 def win28_3f(*_a):
@@ -2384,6 +2385,10 @@ def _mirror26_3f(floors):
     c26 = unary_union([sbox(*q) for c in own["cores"] for q in c["rects"]])
     c26in = c26.buffer(-0.05)
     near28, near26 = c28.buffer(0.15), c26.buffer(0.15)
+    # 28 栋男卫的工具间占据核心筒矩形的一角。该缺角两侧也是卫生间边墙，
+    # 不随车间镜像，否则会在 26 栋实测墙内多出一条偏移的墙皮。
+    toilet28 = unary_union([sbox(*q) for c in src["cores"]
+                            if c["name"] in ("男卫", "女卫") for q in c["rects"]]).envelope
     R = lambda q: [*mir26(q[0], q[1]), *mir26(q[2], q[3])]
 
     def keep(q):                                           # 尺寸不变、中心平移
@@ -2419,7 +2424,7 @@ def _mirror26_3f(floors):
     walls = []
     for h, at, a, b, t, k in src["walls"]:
         seg = LineString([(a, at), (b, at)] if h else [(at, a), (at, b)])
-        if seg.within(near28):
+        if seg.within(near28) or toilet28.covers(seg):
             continue
         p0, p1 = (mir26(a, at), mir26(b, at)) if h else (mir26(at, a), mir26(at, b))
         g = LineString([p0, p1]).difference(c26in)
@@ -2494,8 +2499,156 @@ def _mirror26_3f(floors):
     return floors
 
 
+# 卫生间隔板、隔间门的板材实高，不含下方留缝。匠芯平面只提供平面位置。
+WC_PANEL_MM = 2100
+
+
+def toilet_layout(key, original):
+    """在匠芯原始线稿上应用洁具变更，CAD 和楼层漫游共用。图左为北，右端厕位取最小 Y。"""
+    from copy import deepcopy
+    # 保留匠芯提取的原始快照，工程变更只应用到出图副本。
+    wc = deepcopy(original)
+    wc["ceil"] = {"text": "600×600 防潮板吊顶", "h": WC_MM/1000}
+    if key != "28栋3F":
+        return wc
+    for room in wc["rooms"]:
+        if room["name"] not in ("男卫", "女卫"):
+            continue
+        pans = []
+        for item in wc["fixtures"]:
+            if item["kind"] not in ("蹲便器", "坐便器"):
+                continue
+            a, b, u, v = item["box"]
+            if any(x <= (a+u)/2 <= x1 and y <= (b+v)/2 <= y1 for x, y, x1, y1 in room["rects"]):
+                pans.append(item)
+        target = min(pans, key=lambda p: p["box"][1])
+        if target["kind"] == "坐便器":
+            continue
+        a, b, u, v = target["box"]
+        # 原始洁具块被拆成许多线段，只删除该块内的线，不删隔间门及隔板。
+        wc["segs"] = [s for s in wc["segs"] if not all(a <= x <= u and b <= y <= v for x, y in s)]
+        # 从相邻隔板取后墙位置。靠背留 10，短款落地水箱式按 580×360 占位，朝原门。
+        y = (b+v)/2
+        edges = []
+        for line in wc["segs"]:
+            if len(line) == 2:
+                (x0, y0), (x1, y1) = line
+                if y0 == y1 and min(x0, x1) < a < u < max(x0, x1):
+                    edges.append((abs(y-y0), min(x0, x1)))
+        distance, wall = min(edges, default=(float("inf"), 0))
+        if distance > 0.8 or not 0.20 <= a-wall <= 0.30:
+            raise ValueError("厕位后墙与原洁具不符，须复核 " + key + room["name"])
+        target.update(kind="坐便器", box=[round(t, 4) for t in (wall+0.010, y-0.180, wall+0.590, y+0.180)])
+        room["count"]["蹲便器"] -= 1
+        room["count"]["坐便器"] = 1
+    return wc
+
+# 甲方确认两层组装车间按十万级设计。更衣区同做洁净地坪、吊顶并计入空调估算，单独核压差。
+import clean_partitions
+
+CLEAN_WORKSHOP = "塑料包胶类组装车间"
+UPPER_CLEAN_ROOMS = {key: (CLEAN_WORKSHOP, "更衣区") for key in ("26栋3F", "28栋2F")}
+
+
+def upper_clean_area(key):
+    """房间由互不重叠的矩形组成，按平面投影计平方米，不计内部划线分区。"""
+    rooms = {r["name"]: r["rects"] for r in FLOORS[key]["rooms"]}
+    return sum((x1 - x0) * (y1 - y0) for name in UPPER_CLEAN_ROOMS[key]
+               for x0, y0, x1, y1 in rooms[name])
+
+
+def _toilet_26_3f(fl):
+    """按匠芯 PM-04 补齐盥洗台背墙及折墙。女卫留 800 洞，保留 2860 隔墙与 100 端垛。"""
+    cores = {c["name"]: c for c in fl_cores(fl) if c["kind"] == "wc"}
+    female, male, lobby = (cores[n] for n in ("女卫", "男卫", "卫生间前室"))
+    door, = [d for d in cad_doors(fl) if d["id"] == "女卫门"]
+    opening = [14.87, 46.23, 14.87, 47.03]
+    door.update(seg=opening, w=.8)
+    female["doors"] = [opening]
+    # 去掉前室原小间遗留的洞口参照，保留通电梯厅、男卫和女卫的实际三个开口。
+    lobby["doors"] = [d["seg"] for d in cad_doors(fl) if d["id"] in ("卫生间入口", "男卫门", "女卫门")]
+    # 两段折墙距外墙内皮 2080。洗手台深 500，前方留 1080。按墙轴分区，台盆不计入男卫。
+    male["rects"] = [[14.87, 47.76, 17.98, 49.89], [16.11, 47.26, 17.21, 47.76]]
+    lobby["rects"] = [[14.87, 46.04, 17.98, 47.26], [14.87, 47.26, 16.11, 47.76],
+                      [17.21, 47.26, 17.98, 47.76]]
+    walls = fl["walls"]
+    for old in [(True, 47.21, 14.92, 16.16, .02, "其它"),
+                (True, 47.26, 16.16, 16.31, .10, "隔墙"),
+                (True, 47.26, 17.11, 17.98, .10, "隔墙")]:
+        walls.remove(old)
+    # 这里的短墙按完成边给出。绘制时不得再沿长边伸出半个墙厚。
+    fl["face_walls"] = [
+        (False, 14.87, 46.13, 46.23, .1, "隔墙"),
+        (True, 47.76, 14.92, 16.06, .1, "隔墙"),
+        (False, 16.11, 47.31, 47.81, .1, "隔墙"),
+        (True, 47.26, 16.06, 16.31, .1, "隔墙"),
+        (True, 47.26, 17.11, 17.26, .1, "隔墙"),
+        (False, 17.21, 47.31, 47.81, .1, "隔墙"),
+        (True, 47.76, 17.26, 17.88, .1, "隔墙"),
+    ]
+    walls.extend(fl["face_walls"])
+
+
+def _toilet_openings(key, fl):
+    """分设男女卫的三层各留两处净洞。保留厕位隔间门、工具间门和独立卫生间外门。"""
+    doors = cad_doors(fl)
+    if key.startswith("28"):
+        offset = 0.06 if key == "28栋3F" else 0
+        # 女卫自前室侧入，南墙连续。
+        women = next(c for c in fl_cores(fl) if c["name"] == "女卫")
+        old, = women["doors"]
+        x = women["rects"][0][2]
+        opening = [x, 45.29, x, 46.09]
+        for d in doors:
+            if d["seg"] == old:
+                d.update(id="女卫门", seg=opening, w=0.8)
+        women["doors"] = [opening]
+        for room in fl["rooms"]:
+            if room["name"] == "电梯厅":
+                room["doors"] = [seg for seg in room["doors"] if seg != old]
+        for i, (h, at, lo, hi, t, kind) in enumerate(fl["walls"]):
+            if h and at == old[1] and hi == old[0]:
+                fl["walls"][i] = (h, at, lo, x, t, kind)
+            elif not h and at == x and lo < opening[1] and hi > opening[3]:
+                fl["walls"][i] = (h, at, opening[3], hi, t, kind)
+                fl["walls"].append((h, at, lo, opening[1], t, kind))
+        a = round(16.16 + offset, 3)
+        b = round(a + 0.80, 3)
+        doors.append(dict(seg=[a, 46.74, b, 46.74], type="门洞（无门扇）", id="男卫门", w=0.8))
+        # 余隙是门垛，两端分别与台盆和工具间一侧隔墙相接。
+        fl["walls"].extend([(True, 46.74, round(a - 0.15, 3), a, 0.1, "隔墙"),
+                            (True, 46.74, b, round(b + 0.15, 3), 0.1, "隔墙")])
+    elif key == "26栋3F":
+        _toilet_26_3f(fl)
+    for d in doors:
+        if d.get("id") in ("女卫门", "男卫门"):
+            d.update(type="门洞（无门扇）", opening_h=2.10)
+            d.pop("swing", None)
+            d.pop("hinge_end", None)
+        elif d.get("id") == "卫生间门" and d["seg"][1] == d["seg"][3]:
+            d.update(swing="北", hinge_end=True)
+
+
+def _packaging_swings(fl):
+    """包装车间相邻门按房间识别。out 反转 CAD 默认朝向，swing 指定三维开启侧。"""
+    adjacent = {r["name"]: r["doors"] for r in fl["rooms"] if r["name"] in ("电梯厅", "治具房", "包装车间", "老化房")}
+    for d in cad_doors(fl):
+        if d["seg"] not in adjacent.get("包装车间", []):
+            continue
+        if d["seg"] in adjacent.get("电梯厅", []):
+            d.update(id="电梯厅", swing="西")
+        elif d["seg"] in adjacent.get("老化房", []) and d.get("id") == "老化房":
+            # 只调整老化房北侧通往包装车间的门。保留老化房归属和原洞口。
+            d.update(out=True, swing="北")
+        elif d["seg"] in adjacent.get("治具房", []):
+            d.update(swing="南")  # 治具房门仍开向包装车间
+
+
 FLOORS = _mirror26_3f(_exit28_1204(_fire_fix_1203(_apply_cad({"26栋2F": floor_26_2f(), "26栋3F": floor_26_3f(), "28栋2F": floor_28_2f(), "28栋3F": floor_28_3f()}))))   # 11-17 起四层都按实测布置图还原；12-03 晚 消防改两部楼梯；12-16 晚 26栋3F 套用 28栋2F
 for _k, _fl in FLOORS.items():                       # 垂直输送机井道：楼上按实测布置图的位置（1F 和厂区三维页的井道还是原位置）
+    clean_partitions.classify(_k, _fl, UPPER_CLEAN_ROOMS)
+    _packaging_swings(_fl)
+    _toilet_openings(_k, _fl)
     for _nm, _q in _fl.get("equip", []):
         if _nm == "垂直输送机" and _fl.get("source") == "cad":
             VLIFT[_k[:2]] = _q

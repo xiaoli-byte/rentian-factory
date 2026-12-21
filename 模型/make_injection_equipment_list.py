@@ -76,7 +76,13 @@ rooms = {r["name"]: r for r in W["ROOMS26"]}
 raw, fire, lc, ceil = W["RAW26"], W.get("FIRE26"), W.get("LINK_CONV"), W.get("CEIL26")
 amr = W["ROBOT_SPEC"]["AMR"]
 cargo = [c for c in W["CARGO26"] if c["name"] == "货淋门"]
-air = [c for c in W["CARGO26"] if c["name"] == "风淋室"]
+air = [c for c in W["CARGO26"] if c.get("kind") == "person" or c["name"] == "风淋室"]
+gown = os.path.join(ROOT, "无人仓储系统", "server", "src", "layout", "gown26.json")
+if not os.environ.get("RT_WMS_DATA") and os.path.isfile(gown):
+    with open(gown, encoding="utf-8") as src:
+        sw = json.load(src)["shower"]
+    air = [dict(rect=sw["rect"], H=sw["H"], ports=[["E", *sw["east"], sw["clearHeight"]],
+                ["N", *sw["north"], sw["clearHeight"]]], at="西南楼梯北墙原洞，安装前复测")]
 
 # ---------------------------------------------------------------- 清单行：(类别, 设备, 品牌 / 型号, 数量, 单位, 现有 / 新增, 长, 宽, 高, 位置, 说明)
 G = []
@@ -187,8 +193,8 @@ for c in cargo:
 for c in air:
     x0, y0, x1, y1 = c["rect"]
     o = c["open"][0] if c.get("open") else c["ports"][0][1:]
-    row("洁净", "风淋室（单人）", "—", 1, "间", "新增", mm(max(x1 - x0, y1 - y0)), mm(min(x1 - x0, y1 - y0)), mm(c["H"]), c["at"],
-        "门 %d × %d；旁边设旁通门" % (mm(o[1] - o[0]), mm(o[2])))
+    row("洁净", "人员风淋室（转角）", "—", 1, "间", "新增", mm(max(x1 - x0, y1 - y0)), mm(min(x1 - x0, y1 - y0)), mm(c["H"]), c["at"],
+        "东进北出，两门净宽 %d、净高≥%d，互锁。整机高度暂估，原洞及旁通待核" % (mm(o[1] - o[0]), mm(o[2])))
 if ceil:
     row("洁净", "高效送风口 / 低位回风口", "—", "%d / %d" % (len(ceil["hepa"]), len(ceil["grilles"])), "个", "新增", None, None, None,
         "洁净区梁窝里（明装）/ 墙脚" if ceil.get("none") else "洁净区吊顶 / 墙脚",

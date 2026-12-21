@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { daylightV6 } from './windowsV6';
+import type {BorrowedWindow} from './fitoutModel';
 
 // In plan coordinates R is wide LED irradiance, G the near field, B the
 // daylight contribution from openings and A the undiffused emitter footprint.
@@ -7,7 +8,7 @@ import { daylightV6 } from './windowsV6';
 const size=12;
 const cache=new Map<string,T.DataTexture>();
 const openings=new Map<string,T.DataTexture>();
-const tex=(bytes:Uint8Array,w:number,h:number)=>{
+const tex=(bytes:Uint8Array<ArrayBuffer>,w:number,h:number)=>{
   const m=new T.DataTexture(bytes,w,h);
   m.magFilter=T.LinearFilter;m.minFilter=T.LinearMipmapLinearFilter;
   m.generateMipmaps=true;m.needsUpdate=true;
@@ -19,7 +20,7 @@ export const fieldUniforms={
   ceilingRange:{value:new T.Vector2()},viewToWorld:{value:new T.Matrix4()},
 };
 type Fixture={x:number;y:number;h:number;w:number;d:number};
-export function useField(id='',lamps:Fixture[]=[],x0=0,z0=0,floor=0,height=0,width=0,depth=0){
+export function useField(id='',lamps:Fixture[]=[],x0=0,z0=0,floor=0,height=0,width=0,depth=0,borrowed?:BorrowedWindow[]){
   const u=fieldUniforms;
   u.lightBounds.value.set(x0,z0,width,depth);
   u.ceilingRange.value.set(floor,height);
@@ -50,6 +51,20 @@ export function useField(id='',lamps:Fixture[]=[],x0=0,z0=0,floor=0,height=0,wid
         const side=Math.max(0,Math.abs(dx*ny-dy*nx)-span*.5);
         const b=aperture*Math.exp(-Math.max(0,inset)*.393-side*side/(.32+inset*inset*.33));
         bytes[i+2]=Math.min(255,Math.max(bytes[i+2],Math.round(b*255)));
+      });
+    }
+    // 仅按内外窗水平、竖向视角的交集估算漫射借光。两方案灯位和曝光一致，不作照度计算。
+    for(const q of borrowed||[]){
+      const [x,a,,b]=q.seg, [xe,ye,width,base,top]=q.external;
+      const mid=(a+b)*.5;
+      stamp(x,mid,10,(i,dx,dy)=>{
+        if(dx>=0)return;
+        const inside=Math.max(.01,-dx),outside=xe-x-dx,y=mid+dy,z=1.22;
+        const field=(l:number,r:number,lo:number,hi:number)=>Math.max(0,
+          Math.atan(Math.min(r/inside,hi/outside))-Math.atan(Math.max(l/inside,lo/outside)));
+        const span=field(a+.05-y,b-.05-y,ye-width/2-y,ye+width/2-y);
+        const rise=field(q.sill+.05-z,q.top-.05-z,base-z,top-z);
+        bytes[i+2]=Math.min(255,bytes[i+2]+Math.round(255*span*rise*.85));
       });
     }
     // Project the west elevation along the sun vector. The horizontal

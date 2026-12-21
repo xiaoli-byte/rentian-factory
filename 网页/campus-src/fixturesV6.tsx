@@ -1,7 +1,12 @@
 import * as THREE from 'three';
-import { FIT } from './fitout';
+import { FIT, fitoutRelease } from './fitout';
 import ADJUST from './fit_adjust.json';
 import DATA from './campus_data.json';
+import { daylightV6 } from './windowsV6';
+
+if(fitoutRelease) for(const [id,floor] of Object.entries(fitoutRelease.floors)){
+  daylightV6[id]=floor.daylight;
+}
 
 type Lamp = { x:number; y:number; h:number; w:number; d:number; panel:boolean };
 const positions = new Map<string,Lamp[]>();
@@ -13,6 +18,11 @@ export function lampPositionsV6(id:string,height:number):Lamp[] {
   if(!fit) return [];
   const cached=positions.get(key);
   if(cached) return cached;
+  if(fitoutRelease){
+    const placed=fit.lamps.map(([x,y,w,d,panel,h])=>({x,y,h,w,d,panel:!!panel}));
+    positions.set(key,placed);
+    return placed;
+  }
   const adjustments=(ADJUST as Record<string,Record<string,number[]>>)[id];
   const occupied=fit.ac.map(([x,y])=>({x,y,w:.95,d:.95}));
   const lamps=fit.lamps.map(([x0,y0,w,d,panel])=>{

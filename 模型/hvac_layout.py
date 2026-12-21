@@ -87,6 +87,24 @@ def windows():
         rec = OrderedDict((w, sorted([list(v) for v in spans[w]])) for w in "WESN")
         rec["ch"] = ch.most_common(1)[0][0] if ch else None
         rec["ld"] = ld.most_common(1)[0][0] if ld else None
+        for sy in rec["systems"]:
+            # 原图折点贴柱。支管三通跟随主管一起移动，保留两端设备坐标。
+            run = sy["route"]
+            shift = {("28栋1F","W04"):(24.85,25.12), ("28栋1F","W05"):(17.97,18.25),
+                     ("28栋3F","W03"):(24.20,24.0)}.get((key,sy["outdoor"]))
+            if shift:
+                sy["route"] = [[(x,shift[1] if abs(y-shift[0])<.001 else y) for x,y in r] for r in run]
+            if (key,sy["outdoor"]) == ("26栋1F","W01"):
+                sy["route"] = [[(27.35,38.55),(24.25,38.55),(24.25,34.18)],
+                               [(24.25,38.55),(24.25,39.25)]]
+            if (key,sy["outdoor"]) == ("26栋1F","W02"):
+                sy["route"] = [[(27.35,26.02),(24.25,26.02),(24.25,26.91)]]
+            if (key,sy["outdoor"]) == ("28栋1F","W01"):
+                sy["route"] = [[(27.04,32.52),(24.75,32.52),(24.75,31.96)],
+                               [(24.75,32.52),(24.75,39.06)]]
+            if (key,sy["outdoor"]) == ("28栋3F","W07") and run:
+                r = run[0]
+                run[0] = [r[0], (10.95,r[0][1]), (10.95,9.92), (r[-1][0],9.92), r[-1]]
         out[key] = rec
     json.dump(out, open(WIN_JSON + ".tmp", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     os.replace(WIN_JSON + ".tmp", WIN_JSON)
@@ -236,19 +254,19 @@ def FAS(key, no, name, wall, s, unit, runs, rooms, note=""):
 
 
 FA = [
-    FAS("26栋2F", 1, "车间（西）", "W", 42.3, (1.6, 42.3), [[(1.6, 41.6), (1.6, 5.5)]], ["车间（西）"]),
-    FAS("26栋2F", 2, "车间（中）", "E", 44.2, (25.4, 44.2), [[(24.6, 44.2), (21.5, 44.2), (21.5, 27.0)], [(21.5, 41.5), (12.0, 41.5), (12.0, 27.0)]], ["车间（中）"],
+    FAS("26栋2F", 1, "车间（西）", "W", 42.3, (1.24, 42.3), [[(1.24, 41.6), (1.24, 5.5)]], ["车间（西）"]),
+    FAS("26栋2F", 2, "车间（中）", "E", 44.2, (25.4, 44.2), [[(24.6, 44.2), (21.5, 44.2), (21.5, 27.0)], [(21.5, 41.5), (11.15, 41.5), (11.15, 27.0)]], ["车间（中）"],
         "新风机吊在预留房间梁下；新风口放窗北头，离排废房排风口 10 m 以上"),
-    FAS("26栋2F", 3, "车缝车间、裁切 / 绣花车间", "E", 14.5, (25.6, 14.5), [[(24.8, 14.5), (10.2, 14.5)], [(22.5, 14.5), (22.5, 3.0)], [(13.4, 14.5), (13.4, 3.0)]],
+    FAS("26栋2F", 3, "车缝车间、裁切 / 绣花车间", "E", 14.5, (25.6, 14.5), [[(24.8, 14.5), (10.2, 14.5)], [(21.6, 14.5), (21.6, 3.0)], [(12.5, 14.5), (12.5, 3.0)]],
         ["裁切/绣花车间", "车缝车间"]),
-    FAS("26栋3F", 1, "包装车间", "E", 42.5, (25.6, 42.5), [[(24.8, 42.5), (22.5, 42.5), (22.5, 13.0)]], ["包装车间"]),     # 12-16 晚 布局同 28栋2F，房间名改「包装车间」
+    FAS("26栋3F", 1, "包装车间", "E", 42.5, (25.6, 42.5), [[(24.8, 42.5), (21.25, 42.5), (21.25, 13.0)]], ["包装车间"]),     # 12-16 晚 布局同 28栋2F，房间名改「包装车间」
     FAS("28栋1F", 1, "检验区", "W", 34.8, (1.4, 34.8), [[(2.2, 34.8), (6.0, 34.8)]], ["检验区"], "仓库大厅是无人仓储，靠装卸门和门窗缝自然进风，不设新风机"),
-    FAS("28栋2F", 1, "包装车间", "E", 41.5, (25.2, 41.5), [[(24.4, 41.5), (22.2, 41.5), (22.2, 13.0)]], ["包装车间"]),
-    FAS("28栋3F", 1, "试产车间", "E", 21.0, (25.2, 21.0), [[(24.4, 21.0), (13.0, 21.0)], [(17.5, 21.0), (17.5, 41.0)], [(21.5, 21.0), (21.5, 44.0)], [(13.0, 21.0), (13.0, 40.0)]], ["试产车间"],
+    FAS("28栋2F", 1, "包装车间", "E", 41.5, (25.2, 41.5), [[(24.4, 41.5), (21.25, 41.5), (21.25, 13.0)]], ["包装车间"]),
+    FAS("28栋3F", 1, "试产车间", "E", 21.0, (25.2, 21.0), [[(24.4, 21.0), (14.25, 21.0)], [(16.25, 21.0), (16.25, 41.0)], [(21.05, 21.0), (21.05, 44.0)], [(14.25, 21.0), (14.25, 40.0)]], ["试产车间"],
         "新风口避开东墙上现有的两台排气扇（ly 33～36），放在南边隔一跨的窗上"),
-    FAS("28栋3F", 2, "办公区、会议室", "E", 8.6, (25.2, 8.6), [[(24.4, 8.6), (21.5, 8.6), (21.5, 10.5), (9.6, 10.5)], [(21.5, 8.6), (21.5, 1.6)], [(21.5, 2.8), (10.2, 2.8)], [(14.3, 10.5), (14.3, 14.6)]],
+    FAS("28栋3F", 2, "办公区、会议室", "E", 8.6, (25.2, 8.6), [[(24.4, 8.6), (19.7, 8.6), (19.7, 9.25), (9.6, 9.25)], [(19.7, 8.6), (19.7, 1.6)], [(19.7, 4.48), (10.2, 4.48)], [(15.45, 9.25), (15.45, 14.6)]],
         ["办公区", "生产/计划会议室", "接待会议室", "小会议室"]),
-    FAS("28栋3F", 3, "西侧各室（接待、培训、文控、留样、实验室）", "W", 14.2, (1.3, 14.2), [[(2.1, 14.2), (3.4, 14.2), (3.4, 37.5)], [(3.4, 14.2), (3.4, 5.2)]],
+    FAS("28栋3F", 3, "西侧各室（接待、培训、文控、留样、实验室）", "W", 14.2, (1.3, 14.2), [[(2.1, 14.2), (4.55, 14.2), (4.55, 37.5)], [(4.55, 14.2), (4.55, 5.2)]],
         ["接待区/吧台", "培训室/活动室", "文控/法规室", "留样室", "实验室"]),
 ]
 OUTLET_Q = 450.0                # 一个送风口大约带多少风量 m3/h（方形散流器 300 × 300 级别），只用来定个数
@@ -316,6 +334,13 @@ def fresh_air(fds, ppl, win, V, q_person):
                         break
                     t -= ln
             r["n_out"] = n_out
+        # 沿原风管移位，d 同时用于风量和阻力分段。距起点为楼内米。
+        shifts = {("XF-26-2-1", 0, 18.05): 1.15, ("XF-26-2-3", 0, 11.71): .1}
+        for o in outlets:
+            for (system, run, start), delta in shifts.items():
+                if f["id"] == system and o["run"] == run and abs(o["d"] - start) < 0.02:
+                    o["d"] += delta
+                    o["pos"] = along(f["runs"][run], o["d"])
         f["outlets"] = outlets
         # 各段风量：本段的风口 + 接在本段上的下游段
         runs = [dict(pts=run, L=poly_len(run), kids=[]) for run in f["runs"]]
@@ -362,6 +387,29 @@ def fresh_air(fds, ppl, win, V, q_person):
 
 
 # ============================================================================================ 排风路由：排风点 → 最近的外墙（指定墙面）
+def toilet_bay(e, shell, win, velocity):
+    """28栋二层。北窗中心向东让开厕位隔板，取消穿过上层排水的长直段。窗顶及边梁内缘需实测。"""
+    span=next((w for w in win["N"] if w[0] <= e["pos"][0] <= w[1]),None)
+    if not span or span[1]-span[0] < .94:
+        raise ValueError("E16 北窗宽度不足，重新定位")
+    x=round(sum(span)/2+.095,3)
+    # 上层 DN100 横排中心 Y47.40，末端和吊点都留在其北侧。
+    inlet=(x,47.90)
+    bend=(x,48.32)
+    end=wall_xy(shell,"N",x)
+    # 上部管和风机在梁间，边梁前收低。窗端为独立短接，上下框及包覆计入 140。
+    size=(1,320,160)
+    slot=(700,100)
+    if duct_v(e["q"],size[1:]) > velocity["branch"] or duct_v(e["q"]/.50,slot) > velocity["louver_out"]:
+        raise ValueError("E16 排风速度超出设计值，复核截面及百叶有效面积")
+    e.update(pos=inlet,path=[inlet,bend,end],size=size,under=3150,
+             louver=dict(wall="N",s=x,span=span,pos=end,size=slot),
+             neck=dict(start=bend,end=end,base=2940,top=3080,width=740),
+             fan_box=(x-.25,47.65,x+.25,48.15), turn_box=(x-.37,48.15,x+.37,48.47),
+             how="梁间排风机，窗前转接",
+             note="梁间段底3150，边梁前转低，窗端外包2940～3080。复测梁边、窗顶和开启扇，详GD-14。")
+
+
 def exhaust_routes(fds, exh, win, V):
     for e in exh:
         if not e.get("wall") or not e.get("pos"):
@@ -370,6 +418,14 @@ def exhaust_routes(fds, exh, win, V):
         fd = fds[e["key"]]
         s = fd["shell"]
         x, y = e["pos"]
+        # 让开原喷头及探测器，先移末端再生成排风路由。
+        if e["no"] in (5, 6, 7, 9, 10, 13, 17, 19):
+            y -= .5
+        elif e["no"] == 18:
+            x -= .4
+        if e["no"] in (5,9) and e["key"].startswith("26栋"):
+            x = 20.28   # 茶水间与卫生间排风并列独立出窗
+        e["pos"] = (x, y)
         wall = e["wall"]
         if e.get("outside"):                                         # 楼外小房：直接在自己的外墙上出
             e["path"] = [(x, y), (x + 1.6, y)]
@@ -385,13 +441,35 @@ def exhaust_routes(fds, exh, win, V):
             e["path"] = pts
             e["louver"] = dict(wall=wall, s=c, span=span, pos=end, size=louver_size(e["q"], V["louver_out"]) if e["q"] else None)
         e["size"] = duct_multi(e["q"], V["branch"] if e["q"] <= 1500 else V["main"], _hm(V, e["key"])) if e["q"] else None
+        if e.get("ach") == "wc":
+            if e["key"] == "28栋2F":
+                toilet_bay(e,s,win[e["key"]],V)
+            else:
+                e["under"] = {"26栋2F":3010,"26栋3F":3010,"28栋1F":3600,"28栋3F":3000}[e["key"]]
+        if e.get("heat") == "老化房" and e["q"]:
+            # 两条并排排风管占宽超出窗跨。未吊顶的老化房单管侧出，按窗中布置。
+            a, b = e["louver"]["span"]
+            y = round((a+b)/2, 3)
+            e["pos"] = x, y
+            e["path"] = [(x, y), (s["W"], y)]
+            e["size"] = (1, 1500, 650)
+            e["louver"].update(pos=e["path"][-1], s=y, size=(1500, 1600))
+            e["under"] = 2700
+            if duct_v(e["q"], e["size"][1:]) > V["main"] or duct_v(e["q"]*2, e["louver"]["size"]) > V["louver_out"]:
+                raise ValueError(("老化排热量超过预留管道或百叶能力",V,e["q"]))
         e["len"] = round(poly_len(e["path"]), 1)
         e["makeup_louver"] = None
         if e.get("makeup") and e["q"]:                                # 大风量排风：另一面外墙上的补风百叶（自然进风）
             mw = e["makeup"]
             ms = y if mw in "WE" else x
             mc, mspan = snap_window(win[e["key"]], mw, ms, w_need=0.8)
+            if e.get("heat") == "老化房" and mspan:
+                mc = round(sum(mspan)/2, 3)
             e["makeup_louver"] = dict(wall=mw, s=mc, span=mspan, pos=wall_xy(s, mw, mc), size=louver_size(e["q"], V["louver_in"], hmax=1000))
+            if e.get("heat") == "老化房":
+                e["makeup_louver"].update(size=(1650, 1900), free=.55)
+                if duct_v(e["q"]/.55, (1650,1900)) > V["louver_in"]:
+                    raise ValueError("老化补风百叶需扩大")
     return exh
 
 
@@ -411,21 +489,15 @@ def louver_checks(fds, fas, exh, d_min, d_acc):
 
 
 # ============================================================================================ 净化空调：送风口、送回风管、机组位置（方案）
-# 梳状布置：一条总管 + 垂直于总管的一排支管，送风口挂在支管上（离支管远的用软管接）。
+# 梳状布置：一条总管 + 垂直于总管的一排支管，送风口挂在支管上（偏置末端由刚性支管接至箱体）。
 #   axis = "y"：总管南北向，走在 lx = at 处，支管东西向（每条支管一个 ly）；axis = "x"：总管东西向，走在 ly = at 处，支管南北向（每条支管一个 lx）。
-# 总管都不放在洁净吊顶里：吊顶内梁下净空只有 0.2～0.6 m，走不了几万风量的总管。（12-16 起 26栋1F 洁净区不吊顶，总管位置不变，支管和送风口明装在梁窝里）
-#   26栋1F：放在洁净区东侧的非洁净区里明装；26栋3F：放在屋面，支管逐条穿屋面板下来；28栋2F：挂在西外墙外侧，支管逐跨从窗洞上部进楼。
-# mode = "model"：送风口、回风柱、回风口取现行模型（CEIL26）；"grid"：按送风量在车间里均布。lat = "rows"：支管就在送风口的行 / 列上；"windows"：支管对着外墙窗洞。
+# 总管都不放在洁净吊顶里：吊顶内梁下净空只有 0.2～0.6 m，走不了几万风量的总管。26栋1F 沿用匠芯原空调，工艺通风另核。
 CLEAN_DUCT = {
-    "JK-26-1": dict(mode="model", axis="y", at=21.4, lat="rows", hmax_lat=400, hmax_head=800, q_out=900,
-                    where_head="洁净区东侧非洁净区（模仓、供料区上空）明装", pass_txt="支管穿洁净隔墙进吊顶内",
-                    units=[dict(id="JK-26-1A", rng=(-1e9, 23.0), wall="E", s=14.5, ahu=(29.6, 14.5), where="东外墙外室外地面（做基础、防雨棚），风管从窗洞上部进楼"),
-                           dict(id="JK-26-1B", rng=(23.0, 1e9), wall="E", s=28.5, ahu=(29.6, 28.5), where="东外墙外室外地面（做基础、防雨棚），风管从窗洞上部进楼")]),
     "JK-26-3": dict(mode="grid", axis="x", at=24.6, lat="rows", hmax_lat=250, hmax_head=800, q_out=1000,
-                    where_head="屋面明装（保温、防雨）", pass_txt="支管逐条穿屋面板下到吊顶内（屋面开洞要结构复核）",
+                    where_head="屋面明装（保温、防雨）", pass_txt="回风分 4 点接至屋面板底，穿板定位须经结构与防水复核",
                     units=[dict(id="JK-26-3A", rng=(-1e9, 1e9), ahu=(22.6, 24.6), where="屋面（包装车间 2 上方），做基础、减振")]),
-    "JK-28-2": dict(mode="grid", axis="y", at=-0.9, lat="windows", wall="W", hmax_lat=250, hmax_head=800, q_out=1000,
-                    where_head="西外墙外侧明装（保温、防雨）", pass_txt="支管逐跨从窗洞上部进楼，进楼后上翻进吊顶",
+    "JK-28-2": dict(mode="grid", axis="y", at=-0.9, lat="windows", wall="W", hmax_lat=200, hmax_head=800, q_out=1000,
+                    where_head="西外墙外侧明装（保温、防雨）", pass_txt="四对回风柱在西柱内合流，柱背密闭接原窗替换板，外总管另核",
                     units=[dict(id="JK-28-2A", rng=(-1e9, 1e9), ahu=(-0.9, 45.6), where="屋面，送、回风竖管沿西外墙外侧下到二层")]),
 }
 
@@ -459,13 +531,129 @@ def _groups(vals, tol):
     return [sum(g) / len(g) for g in out]
 
 
+BANK_SEP = 100                   # 并联管净间隔，含相邻保温的空间
+
+
+def flat_bank(q, v, h):
+    """限定净高和宽高比的并联管组。每根矩形管宽度进到 50，合计断面按风量计算。"""
+    total = q * 1.e6 / (3600 * v * h)
+    n = max(1, math.ceil(total / (4*h)))
+    w = int(math.ceil(total / (50*n)) * 50)
+    return (n, w, h)
+
+
+def bank_width(size):
+    if len(size) == 2:
+        return size[0]
+    return size[0]*size[1] + (size[0]-1)*BANK_SEP
+
+
+# 保留已发 R1 柱号。取消的编号不挪给其他柱使用。
+RETURN_IDS = {"JK-26-3": ("R01","R02","R04","R06","R08","R09","R11","R12"),
+              "JK-28-2": tuple("R%02d"%i for i in range(1,9))}
+
+
+# R3 西柱收本地百叶和东柱横管。坐标 m，尺寸 mm，风量 m³/h。
+# 依次为西柱 Y、东柱 Y、窗接 Y、横管 Y、并管规格、东西两侧初调量、抬升区间。
+RETURN_PAIRS = (
+    (14.05,14.25,14.05,15.00,(4,590,80),3250,3350,()),
+    (21.90,18.50,21.90,21.755,(2,400,80),1100,3770,((1.60,7.65),(11.26,16.55))),
+    (32.96,26.40,33.16,29.36,(2,525,80),1450,3780,((4.05,5.20),)),
+    (36.60,37.42,36.50,36.93,(3,550,80),2300,3680,((4.05,5.20),)),
+)
+
+
+def return_pieces(cid, u, ret, v, windows=None):
+    """侧接、汇集和接入总管的分段。风量为平衡初值，现场逐口调平。单位 m、mm、m³/h。"""
+    segs = []
+
+    def run(a, b, q, size, typ="汇集", under=None):
+        if math.dist(a, b) < .001:
+            return
+        n = size[0] if len(size) == 3 else 1
+        if duct_v(q/n, size[-2:]) > v + 1e-5:
+            raise ValueError((cid, typ, q, size))
+        segs.append(dict(seg=[a, b], q=q, size=size, typ=typ, under=under))
+
+    q = u["q_ret"]
+    codes = RETURN_IDS[cid]
+    if len(ret)!=len(codes):
+        raise ValueError((cid,"回风柱数量不符"))
+    if cid == "JK-26-3":
+        # 每两柱相向接入一个板底接口。两端各走半量，合流后竖段按两口选。
+        u["takeoffs"] = []
+        for i,(x,y) in enumerate([(1.17,15.8),(1.17,30.2),(17.2,15.8),(17.2,36.55)]):
+            tap="U%02d"%(i+1)
+            u["takeoffs"].append(((x,y),(450,800),q/4))
+            for j in (2*i,2*i+1):
+                a,b=ret[j]
+                if (j%2==0)!=(b<y):
+                    raise ValueError("板底接口应位于两回风柱之间")
+                # 弯头外缘延足半个安装宽度，横管与纵管在同一端口相接。
+                run((a-.15 if a<x else a+.15,b),(x,b),q/8,(700,250),"柱侧接",2920)
+                segs[-1].update(riser=codes[j],source=codes[j],port=tap)
+                run((x,b+(.375 if b>y else -.375)),(x,y),q/8,(700,250),"分臂",2920)
+                segs[-1].update(source=codes[j],port=tap)
+    elif cid == "JK-28-2":
+        # 低位管底距板顶 70，过轨整体抬升 140。两端及折弯按整组安装外包定位。
+        low,high=2920,3060
+        u["outlets"]=[]
+        if sum(e+w for *_,e,w,_ in RETURN_PAIRS)!=22680:
+            raise ValueError("回风初调总量不符")
+        for j,(yw,ye,yout,y,size,e,w,lifts) in enumerate(RETURN_PAIRS):
+            ln,rn=codes[2*j:2*j+2]
+            port="WX%02d"%(j+1)
+            east,west=q*e/22680,q*w/22680
+            # 550×750 净，四边各预留 50。与窗边、窗台和窗顶至少留 100。
+            lo,hi=yout-.325,yout+.325
+            span=next(((a,b) for a,b in windows["W"] if a+.10<=lo and hi<=b-.10),None)
+            if not span or lo<yw-.60 or hi>yw+.60 or windows["ld"]+100>1650 or windows["ld"]+windows["ch"]<2600:
+                raise ValueError((port,"窗内接管余量不足"))
+            if duct_v(east+west,(550,750))>v:
+                raise ValueError((port,"合流支管过速"))
+            u["outlets"].append(dict(port=port,west=ln,east=rn,local=west,remote=east,
+                                     flow=east+west,span=span,size=(550,750),y=yout,
+                                     rect=(-.50,lo,.21,hi),under=1650,top=2500))
+            def part(a,b,typ="平段",z=low,dz=0):
+                run(a,b,east,size,typ,z)
+                segs[-1].update(source=rn,port=port,rise=dz)
+            first=len(segs)
+            half=(bank_width(size)+50)/2000
+            last=.26
+            if j==2:
+                # 避开 C21、T012 和排水横支管，沿西侧空档转北进柱顶。
+                part((.26,32.55),(.78,32.55),"西端短接")
+                part((1.38,32.55+half),(1.38,y-half),"西端转向")
+                last=1.38+half
+            for a,b in lifts:
+                part((last,y),(a-.60,y))
+                part((a-.60,y),(a,y),"抬升过渡",low,high-low)
+                part((a,y),(b,y),"跨轨",high)
+                last=16.965 if b>16 else b+.60
+                part((b,y),(last,y),"下降过渡",low,low-high)
+            if j in (1,2):
+                x=17.44 if j==1 else 17.25
+                if last<x-half-.001:
+                    part((last,y),(x-half,y))
+                part((x,y+half),(x,ye-.55),"东柱转接")
+            else:
+                part((last,y),(17.94,y),"东柱直接")
+            segs[first]["receiver"]=ln
+            segs[-1]["riser"]=rn
+        west=u["rhead"][0][0]
+        u["rhead"]=[(west,u["outlets"][0]["y"]),(west,u["outlets"][-1]["y"])]
+    local=sum(t["local"] for t in u.get("outlets",[]))
+    if not math.isclose(local+sum(t["q"] for t in segs if t.get("riser")),q):
+        raise ValueError((cid,"回风量不平衡"))
+    u["rlat"] = segs
+    u["rlat_size"] = max((r["size"] for r in segs), key=bank_width)
+
+
 def clean_ducts(fds, clean, win, model, V):
     """每个洁净区：送风口、回风口、送回风总管和支管、机组位置、各段风量和尺寸。model = make_cad_dxf._wms()"""
     out = OrderedDict()
     for c in clean:
         cfg = CLEAN_DUCT[c["id"]]
-        if cfg["mode"] == "model" and (model.get("CEIL26") or {}).get("none"):   # 12-16 甲方「注塑车间不做吊顶了」：26栋1F 洁净区不吊顶，支管和送风口明装在梁窝里
-            cfg = dict(cfg, pass_txt="支管穿洁净隔墙后在梁窝里明装（洁净区不吊顶），行车跨内管底不低于 %d" % round(model["CEIL26"]["low"] * 1000))
         zone = c["rects"]
         big = [q for q in zone if (q[2] - q[0]) * (q[3] - q[1]) > 60]
         q_tot = float(c["v_hi"])
@@ -475,19 +663,25 @@ def clean_ducts(fds, clean, win, model, V):
         mk = (lambda a, b: (b, a)) if ax == "y" else (lambda a, b: (a, b))
         at = cfg["at"]
         # ---- 送风口
-        if cfg["mode"] == "model":
-            m = model["CEIL26"]
-            hepa = [(p[0], p[1] + 30.0) for p in m["hepa"]]
-        else:
-            n_need = int(math.ceil(q_tot / float(cfg["q_out"])))
-            area = sum((q[2] - q[0]) * (q[3] - q[1]) for q in big)
-            pitch = math.sqrt(area / n_need)
-            hepa = []
-            for q in big:
-                nx = max(1, int(round((q[2] - q[0]) / pitch)))
-                ny = max(1, int(round((q[3] - q[1]) / pitch)))
-                hepa += [(q[0] + (i + 0.5) * (q[2] - q[0]) / nx, q[1] + (j + 0.5) * (q[3] - q[1]) / ny) for i in range(nx) for j in range(ny)]
-            hepa += [((q[0] + q[2]) / 2, (q[1] + q[3]) / 2) for q in zone if q not in big and (q[2] - q[0]) * (q[3] - q[1]) > 8]
+        n_need = int(math.ceil(q_tot / float(cfg["q_out"])))
+        area = sum((q[2] - q[0]) * (q[3] - q[1]) for q in big)
+        pitch = math.sqrt(area / n_need)
+        hepa = []
+        for q in big:
+            nx = max(1, int(round((q[2] - q[0]) / pitch)))
+            ny = max(1, int(round((q[3] - q[1]) / pitch)))
+            hepa += [(q[0] + (i + 0.5) * (q[2] - q[0]) / nx, q[1] + (j + 0.5) * (q[3] - q[1]) / ny) for i in range(nx) for j in range(ny)]
+        hepa += [((q[0] + q[2]) / 2, (q[1] + q[3]) / 2) for q in zone if q not in big and (q[2] - q[0]) * (q[3] - q[1]) > 8]
+        hepa = [(x, y-.5 if y < 2.2 or y > 43 else y) for x, y in hepa]
+        # 整排对齐，避让支轨、接料台和取箱拐角，数量及每个风口风量不变。
+        rows_y = {"JK-26-3": {22.55: 21.0, 40.75: 41.7}, "JK-28-2": {22.09: 20.13, 26.55: 25.81, 39.95: 40.8}}
+        rows_x = {"JK-26-3": {2.44: 3.4, 15.98: 15.0}}
+        hepa = [(rows_x.get(c["id"], {}).get(round(x, 2), x),
+                 rows_y.get(c["id"], {}).get(round(y, 2), y)) for x, y in hepa]
+        # 更衣区末端错开给水末端立接。移位后再算风口归属、感烟覆盖和灯位。
+        hepa = [((11.98 if c["id"]=="JK-26-3" else 11.65) if x<12 and y<2.1 else x, y) for x,y in hepa]
+        if c["id"]=="JK-28-2":
+            hepa=[(15.54 if x>15 and y<5 else x,y) for x,y in hepa]
         q_out = q_tot / len(hepa)
         # ---- 支管位置
         if cfg["lat"] == "windows":
@@ -496,8 +690,9 @@ def clean_ducts(fds, clean, win, model, V):
             for a, b in win[c["key"]][cfg["wall"]]:
                 a, b = max(a, lo + 0.5), min(b, hi - 0.5)                # 只用落在大车间范围里的那一段窗（不穿隔壁的小房间）
                 if b - a >= 2.6:                                         # 够宽：送风支管靠一边、回风支管靠另一边
-                    pos_s.append(a + 0.7)
-                    pos_r.append(b - 0.7)
+                    # 低型支管按成组全宽留出外窗两侧及送回风之间的安装间隙。
+                    pos_s.append(a + .7)
+                    pos_r.append(b - .7)
                 elif b - a >= 1.0:
                     pos_s.append((a + b) / 2)
             for u_, v_ in list(zip(sorted(pos_s), sorted(pos_s)[1:])):   # 两条支管隔得太远（中间那一跨没有窗）：中间加一条，墙上新开洞
@@ -505,6 +700,10 @@ def clean_ducts(fds, clean, win, model, V):
                     pos_s.append((u_ + v_) / 2 - 0.7)
                     pos_r.append((u_ + v_) / 2 + 0.7)
                     new_open.append(round((u_ + v_) / 2, 1))
+            if c["id"]=="JK-28-2":
+                # 在补开口位置确定后再偏移，避免改变相邻补开口的基准。
+                pos_s=[20.13 if abs(v-19.63)<.01 else 34.46 if abs(v-33.39)<.01 else v for v in pos_s]
+                pos_r=[p[3] for p in RETURN_PAIRS]
             pos_s.sort()
             pos_r.sort()
         else:
@@ -513,43 +712,40 @@ def clean_ducts(fds, clean, win, model, V):
                 rows[round(A(p), 1)] += 1
             cen = _groups(list(rows), 0.7)
             pos_s = [v for v in cen if sum(n for k, n in rows.items() if abs(k - v) <= 0.7) >= 3]
+            if c["id"] == "JK-26-3":
+                # 末排支管退到回程段内侧，偏心末端单独画接管。
+                pos_s[-1] = 14.58
+                pos_s[0] = 3.59
             pos_r, new_open = None, []
         # ---- 每个送风口归最近的支管
         lat = OrderedDict((round(v, 2), dict(a=v, pts=[], n=0)) for v in pos_s)
         strays = []
         for p in hepa:
             k = min(lat, key=lambda k: abs(lat[k]["a"] - A(p)))
-            if cfg["lat"] == "rows" and abs(lat[k]["a"] - A(p)) > 0.75:
+            if cfg["lat"] == "rows" and abs(lat[k]["a"] - A(p)) > (0.30 if c["id"] == "JK-26-3" else 0.75):
                 strays.append((p, k))
             lat[k]["pts"].append(p)
             lat[k]["n"] += 1
         # ---- 回风口、回风支管
-        if cfg["mode"] == "model":
-            m = model["CEIL26"]
-            wraps = [((q[0] + q[2]) / 2, (q[1] + q[3]) / 2 + 30.0) for q in m["colWraps"]]
-            grl = [((q[0] + q[2]) / 2, (q[1] + q[3]) / 2 + 30.0) for q in m["grilles"]]
-            ret = wraps + grl
-            rpos = _groups([A(p) for p in wraps], 0.7)
-            rlat = [dict(a=v, lo=min(B(p) for p in ret), hi=at) for v in rpos]
-            extra = [[(min(p[0] for p in grl) + 0.25, min(p[1] for p in grl if p[0] < 5)), (min(p[0] for p in grl) + 0.25, max(p[1] for p in grl if p[0] < 5))]]   # 西墙回风口的汇集管
-        elif cfg["lat"] == "windows":
+        if cfg["lat"] == "windows":
             ret, rlat = [], []
             for v in pos_r:
                 xs = [q for q in big if q[1] <= v <= q[3]]
                 if not xs:
                     continue
-                x0, x1 = min(q[0] for q in xs), max(q[2] for q in xs)
-                ret += [(x0 + 0.35, v), (x1 - 0.35, v)]
-                rlat.append(dict(a=v, lo=min(x0 + 0.35, at), hi=x1 - 0.35))
-            extra = []
+                # 面向室内，避让工位、门扇及检修面，接管折向同跨支管。
+                x0, x1 = 0.41, 17.74
+                ys = [p[:2] for p in RETURN_PAIRS]
+                yw, ye = ys[len(rlat)]
+                ret += [(x0, yw), (x1, ye)]
+                rlat.append(dict(a=v, lo=at, hi=x1))
+            extra = [[p, (p[0], rlat[i // 2]["a"])] for i, p in enumerate(ret) if abs(p[1] - rlat[i // 2]["a"]) > .01]
         else:
             ret, rlat = [], []
-            for q in big:                                                # 大车间两条长边墙脚的回风夹道，每 6 m 左右一个回风口
-                n = max(2, int(round((q[3] - q[1]) / 6.0)))
-                for x in (q[0] + 0.35, q[2] - 0.35):
-                    pts = [(x, q[1] + (j + 0.5) * (q[3] - q[1]) / n) for j in range(n)]
-                    ret += pts
-                    rlat.append(dict(a=x, lo=min(min(p[1] for p in pts), at), hi=max(max(p[1] for p in pts), at)))
+            for x, ys in [(0.41, [12.41, 17.16, 26.10, 38.18]),
+                          (17.96, [12.78, 18.88, 31.18, 39.90])]:
+                ret += [(x, y) for y in ys]
+                rlat.append(dict(a=x, lo=min(ys), hi=max(max(ys), at)))
             extra = []
         # ---- 分给各台机组
         units = []
@@ -561,14 +757,14 @@ def clean_ducts(fds, clean, win, model, V):
                 la["seg"] = [mk(la["a"], min(bs)), mk(la["a"], max(bs))]
                 la["q"] = la["n"] * q_out
                 both = min(bs) < at - 0.5 and max(bs) > at + 0.5
-                la["size"] = duct_size(la["q"] / (2.0 if both else 1.0), V["clean_branch"], hmax=cfg["hmax_lat"])
+                la["size"] = flat_bank(la["q"] / (2.0 if both else 1.0), V["clean_branch"], cfg["hmax_lat"])
             a_lo, a_hi = min(la["a"] for la in mine), max(la["a"] for la in mine)
             u["q"] = sum(la["q"] for la in mine)
             u["n"] = sum(la["n"] for la in mine)
             u["lat"] = mine
             if u.get("wall"):                                             # 机组在楼外地面：连接管从窗洞上部进来接到总管
                 s0, span = snap_window(win[c["key"]], u["wall"], u["s"], w_need=2.0)
-                s0 = min(max(s0, a_lo), a_hi)
+                s0 = u["s"]
                 u["link"] = [(u["ahu"][0], s0), mk(s0, at)]
                 u["ahu"] = (u["ahu"][0], s0)
                 u["span"] = span
@@ -577,23 +773,43 @@ def clean_ducts(fds, clean, win, model, V):
                 a_lo, a_hi = min(a_lo, a_ahu), max(a_hi, a_ahu)
                 u["link"] = [u["ahu"], mk(a_ahu, at)] if abs(B(u["ahu"]) - at) > 0.3 else None
                 u["span"] = None
+            if u.get("wall"):
+                a_lo, a_hi = min(a_lo, s0), max(a_hi, s0)
             u["head"] = [mk(a_lo, at), mk(a_hi, at)]
             u["head_size"] = duct_multi(u["q"], V["clean_main"], cfg["hmax_head"])
             rmine = [r for r in rlat if u["rng"][0] <= r["a"] < u["rng"][1]]
-            rat = at + (1.3 if (ax == "y" and at > 5) or ax == "x" else -1.3)                # 回风总管和送风总管平行，错开 1.3 m
+            rat = at + cfg.get("return_offset", 1.3 if ax == "x" else -1.3)  # 26栋1F 两总管分开，置于两行车跨之间
             for r in rmine:
                 r["seg"] = [mk(r["a"], min(r["lo"], rat)), mk(r["a"], max(r["hi"], rat))]
             ra = [r["a"] for r in rmine] + ([A(u["ahu"])] if not u.get("wall") else [A(u["link"][0])])
             u["rhead"] = [mk(min(ra), rat), mk(max(ra), rat)]
             u["rlat"] = rmine
             u["rlink"] = [(u["ahu"][0], u["link"][0][1] + 1.3), mk(u["link"][0][1] + 1.3, rat)] if u.get("wall") else None
-            u["q_ret"] = u["q"] * 0.85                                   # 回风按送风的 85% 估（其余是排风和正压渗漏），待净化专项
-            u["rhead_size"] = duct_multi(u["q_ret"], V["clean_main"], cfg["hmax_head"])
-            u["rlat_size"] = duct_size(u["q_ret"] / max(1, len(rmine)), V["clean_main"], hmax=cfg["hmax_lat"])
             u["q_fresh"] = int(round(c["fresh"] * u["q"] / q_tot, -1))
+            u["q_ret"] = u["q"] - u["q_fresh"]  # 混风段质量平衡初算，排风、泄压另核
+            u["rhead_size"] = duct_multi(u["q_ret"], V["clean_main"], cfg["hmax_head"])
+            return_pieces(c["id"], u, ret, V["clean_branch"], win[c["key"]])
             units.append(u)
-        stubs = [[p, mk(lat[k]["a"], B(p))] for p, k in strays]
-        out[c["id"]] = dict(units=units, hepa=hepa, ret=ret, q_out=q_out, n_out=len(hepa), n_ret=len(ret), stubs=stubs, extra=extra, axis=ax, at=at,
+        extra = []  # 回风接管均纳入分段与工程量
+        # 分组管外的偏置末端用独立硬管。共线的两个出风口先合并、后变径。
+        tails,stubs=[],[]
+        for la in lat.values():
+            runs=defaultdict(list)
+            for p in la["pts"]:
+                delta=A(p)-la["a"]
+                if abs(delta) <= bank_width(la["size"])/2000:
+                    if abs(delta)>.01:
+                        stubs.append([p,mk(la["a"],B(p))])
+                else:
+                    runs[B(p),delta>0].append(p)
+            for (b,positive),pts in runs.items():
+                prev=mk(la["a"]+(1 if positive else -1)*bank_width(la["size"])/2000,b)
+                for n,p in enumerate(sorted(pts,key=lambda p:abs(A(p)-la["a"]))):
+                    q=(len(pts)-n)*q_out
+                    size=flat_bank(q,V["clean_branch"],200)
+                    tails.append(dict(seg=[prev,p],q=q,size=size,axis=la["a"]))
+                    prev=p
+        out[c["id"]] = dict(units=units, hepa=hepa, ret=ret, ret_ids=RETURN_IDS[c["id"]], q_out=q_out, n_out=len(hepa), n_ret=len(ret), stubs=stubs, tails=tails, extra=extra, axis=ax, at=at,
                             where_head=cfg["where_head"], pass_txt=cfg["pass_txt"], hmax_lat=cfg["hmax_lat"], mode=cfg["mode"], lat_mode=cfg["lat"], new_open=new_open)
     return out
 
@@ -624,6 +840,18 @@ def comfort(fds, clean, ceil_items):
             imap, omap = {}, {}
             for i, u in enumerate(sorted(jx["indoor"], key=lambda u: (-u["y"], u["x"]))):
                 d = dict(no="N%02d" % (i + 1), x=u["x"], y=u["y"], label=u.get("label"), hp=u.get("hp"), st=state(u["x"], u["y"]), sys=None)
+                # 对照现行喷淋和探测器末端，平移室内机。保留原系统编号，支管同步接至新机位。
+                offsets = {
+                    "26栋1F": {"N01": (2.17,0), "N03": (2.17,1.15), "N05": (1.51,0)},
+                    "26栋2F": {"N04": (-.2, 0), "N05": (.5, 0), "N07": (.2, 0), "N10": (0, .1), "N11": (.2, 0)},
+                    "26栋3F": {"N03": (.2, 0), "N09": (.2, 0)},
+                    "28栋1F": {"N01": (1.55, 0), "N02": (1.55,0), "N08": (0, -.1), "N09": (0, -.1)},
+                    "28栋3F": {"N07": (0, -.2), "N14": (0, .3), "N19": (0, -.4)}
+                }
+                if d["no"] in offsets.get(key, {}):
+                    dx, dy = offsets[key][d["no"]]
+                    d["before"] = (d["x"], d["y"])
+                    d.update(x=d["x"]+dx, y=d["y"]+dy)
                 imap[u["id"]] = d
                 rec["indoor"].append(d)
             for i, u in enumerate(sorted(jx["outdoor"], key=lambda u: (u.get("wall") or "", -u["y"], u["x"]))):
@@ -643,7 +871,10 @@ def comfort(fds, clean, ceil_items):
                     o["st"] = st
                     for d in ins:
                         d["sys"] = o["no"]
-                rec["systems"].append(dict(outdoor=o["no"] if o else None, indoor=[d["no"] for d in ins], route=sy.get("route") or [], st=st))
+                rec["systems"].append(dict(outdoor=o["no"] if o else None, indoor=[d["no"] for d in ins], route=list(sy.get("route") or []), st=st))
+                for d in ins:
+                    if "before" in d:
+                        rec["systems"][-1]["route"].append([d["before"], (d["x"], d["y"])])
             k = 0
             for ot in jx.get("others") or []:                           # 图上另画的壁挂分体机（一拖一）：也编进来
                 if ot.get("type") != "壁挂分体机" or not ot.get("indoor") or not ot.get("outdoor"):
@@ -661,5 +892,23 @@ def comfort(fds, clean, ceil_items):
             for i, (x, y) in enumerate(sorted(ceil_items.get(key, {}).get("ac", []), key=lambda p: (-p[1], p[0]))):
                 rec["indoor"].append(dict(no="N%02d" % (i + 1), x=x, y=y, label=None, hp=None, st=state(x, y), sys=None))
             rec["pipes"] = ceil_items.get(key, {}).get("pipes", [])
+        for sy in rec["systems"]:
+            # 原图折点贴柱。支管三通跟随主管一起移动，保留两端设备坐标。
+            run = sy["route"]
+            shift = {("28栋1F","W04"):(24.85,25.12), ("28栋1F","W05"):(17.97,18.25),
+                     ("28栋3F","W03"):(24.20,24.0)}.get((key,sy["outdoor"]))
+            if shift:
+                sy["route"] = [[(x,shift[1] if abs(y-shift[0])<.001 else y) for x,y in r] for r in run]
+            if (key,sy["outdoor"]) == ("26栋1F","W01"):
+                sy["route"] = [[(27.35,38.55),(24.25,38.55),(24.25,34.18)],
+                               [(24.25,38.55),(24.25,39.25)]]
+            if (key,sy["outdoor"]) == ("26栋1F","W02"):
+                sy["route"] = [[(27.35,26.02),(24.25,26.02),(24.25,26.91)]]
+            if (key,sy["outdoor"]) == ("28栋1F","W01"):
+                sy["route"] = [[(27.04,32.52),(24.75,32.52),(24.75,31.96)],
+                               [(24.75,32.52),(24.75,39.06)]]
+            if (key,sy["outdoor"]) == ("28栋3F","W07") and run:
+                r = run[0]
+                run[0] = [r[0], (10.95,r[0][1]), (10.95,9.92), (r[-1][0],9.92), r[-1]]
         out[key] = rec
     return out

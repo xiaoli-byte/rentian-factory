@@ -12,9 +12,9 @@ import make_mep_coord as MC
 
 PFX, ORDER, TAG, DATE, OUTDIR = MC.PFX, MC.ORDER, MC.TAG, MC.DATE, MC.OUTDIR
 say = MC.say
-LIST_ROWS = 38                  # 清单每页的行数
+LIST_ROWS = 44                  # 清单每页的行数
 MARK = {"": "√", "C": "深梁下×", "B": "只能梁窝", "A": "放不下"}
-SEC_ZONES = [("26栋1F", "吊顶区"), ("26栋2F", "不吊顶区"), ("26栋3F", "吊顶区"), ("28栋1F", "货架上方"), ("28栋2F", "吊顶区"), ("28栋3F", "吊顶区")]
+SEC_ZONES = [("26栋1F", "行车上方"), ("26栋2F", "不吊顶区"), ("26栋3F", "吊顶区"), ("28栋1F", "货架上方"), ("28栋2F", "吊顶区"), ("28栋3F", "吊顶区")]
 
 
 # ============================================================================================ 综合平面图（子进程里由 make_fitout_set 调）
@@ -53,9 +53,7 @@ def plan_coord(sh, msp, key, fd, ctx):
         ew = abs(rl[-1][0] - rl[0][0]) > abs(rl[-1][1] - rl[0][1])
         c = P((m[0], m[1] - 0.3) if ew else (m[0] - 0.3, m[1]))
         sh.text("空中输送轨道", c[0], c[1], 230, "综-轨道", rot=90 if ew else 0)
-    # ---- 喷淋支管、室内机
-    for row in sp["rows"]:
-        sh.poly([P(p) for p in row], "综-喷淋支管", closed=False)
+    # ---- 室内机
     hw = MC.UNIT_W / 2.0
     for ux, uy, _no in sp["units"]:
         sh.poly([P((ux - hw, uy - hw)), P((ux + hw, uy - hw)), P((ux + hw, uy + hw)), P((ux - hw, uy + hw))], "综-室内机", closed=True)
@@ -70,13 +68,11 @@ def plan_coord(sh, msp, key, fd, ctx):
         else:
             sh.poly([P(p) for p in it["pts"]], lay, closed=False)
         if it["kind"] in ("新风管", "排风管", "净化送风管", "净化回风管"):
-            txt, lmin = it["label"], 4.0
+            txt, lmin = "%s 底H%d" % (it["label"], it["under"]), 4.0
         elif it["kind"] == "桥架":
             txt, lmin = it["label"].split("（")[0], 6.0
-        elif it["kind"] == "喷淋干管":
-            txt, lmin = "喷淋干管 DN150", 8.0
         elif it["kind"] == "给水管":
-            txt, lmin = it["label"].split("（")[0], 5.0
+            txt, lmin = "%s 底H%d" % (it["label"].split("（")[0], it["under"]), 5.0
         elif it["kind"].startswith("排水"):
             txt, lmin = "上层排水 " + it["label"].split("横支管 ")[1].split("，")[0], 2.5
         else:
@@ -122,12 +118,13 @@ def plan_coord(sh, msp, key, fd, ctx):
             c = P((x, y))
             sh.poly([(c[0] - 450, c[1]), (c[0], c[1] - 450), (c[0] + 450, c[1]), (c[0], c[1] + 450)], "综-碰撞", closed=True)
     kinds = set(it["kind"] for it in D["items"].get(key, []))
-    rows = [(("line", "综-新风排风"), "新风管、排风管（外轮廓按实际宽度画）")] if kinds & {"新风管", "排风管"} else []
+    rows = [(("line", "综-新风排风"), "通风管道，标注为安装包络底 H，尺寸单位 mm")] if kinds & {"新风管", "排风管"} else []
     if kinds & {"净化送风管", "净化回风管"}:
         rows.append((("line", "综-净化风管"), "净化送风管、回风管（外轮廓按实际宽度画）"))
+    from service_levels import tray_note
     rows += [(("line", "综-冷媒"), "冷媒和冷凝水管；灰方框 = 室内机"),
-             (("line", "综-桥架"), "电缆桥架（配电干线）"),
-             (("line", "综-喷淋干管"), "喷淋配水干管（粗）、各房间配水管（细）；灰细线 = 配水支管"),
+             (("line", "综-桥架"), tray_note(key)),
+             (None, "原有喷淋保留，管底及喷头需实测，本次不做二次喷淋"),
              (("line", "综-给水"), "给水管")]
     if "排水横支管（上一层的）" in kinds:
         rows.append((("line", "综-排水"), "上一层的排水横支管（走在本层顶部）"))
@@ -136,9 +133,15 @@ def plan_coord(sh, msp, key, fd, ctx):
     if sp["ceil"]:
         rows.append((("line", "综-吊顶区"), "吊顶范围，以外不吊顶"))
     if key == "26栋1F":
-        rows.append((("line", "综-行车"), "行车运行范围" + ("（洁净区不吊顶：范围内管线、喷头、灯具最低点不低于 %d）" % sp["over"][0] if sp.get("over") else "")))
+        rows.append((("line", "综-行车"), "行车运行范围" + ("（注塑区不吊顶，跨内上空构件底不低于 %d）" % sp["over"][0] if sp.get("over") else "")))
     if sp["rails"]:
-        rows.append((("line", "综-轨道"), "空中输送轨道（标高由设备厂家给）"))
+        rows.append((("line", "综-轨道"), MC.track_note(key)+"，管底≥3050 离杆≥150"))
+        from ceiling_layout import loop_allowance
+        loop = loop_allowance(key)
+        if not loop.is_empty:
+            sh.poly([P(p) for p in loop.coords], "综-轨道", closed=False)
+    from ceiling_layout import heights
+    rows.insert(0, (None, heights(key)[1]))
     c = r["cnt"]
     return MC.floor_notes(D, key), rows[:12], dict(管线=r["n"], A=c["A"], B=c["B"], C=c["C"], P=c["P"], 不用处理=c[""])
 
@@ -182,37 +185,47 @@ def _sec(bk, D, key, zt, x0, y0, w):
             T("%s %d" % (nm, s), X(xm) - 1.0, Y(lo) + (Y(e) - Y(lo)) * 0.86, 1.9, TA.MIDDLE_RIGHT, "图-假设")
         else:
             T("%s %d" % (nm, s), X(xm) + 1.0, Y(lo) + max(2.2, (Y(e) - Y(lo)) * 0.5), 1.9, TA.MIDDLE_LEFT, "图-假设")
-    # 管线：放在梁窝里，按建议的位置
-    svc, el = z["svc"], z.get("elev")
+    # 按区域控制管段的安装高度示意
+    svc = z["svc"]
     notes = []
-    if "喷淋干管" in svc or "喷淋配水管" in svc:
-        d = 165 if "喷淋干管" in svc else 114
-        ce = (el["spr"] if el else None) or (sp["slab"] - 200 - d / 2.0)
-        if zt == "吊顶区":
-            ce = sp["slab"] - 200 - d / 2.0
-        bk.msp.add_circle((X(760), Y(ce)), d / 2.0 * k, dxfattribs=dict(layer="消-水"))
-        notes.append(("喷淋 DN%d 在梁窝里，管中心 %d" if zt == "吊顶区" else "喷淋 DN%d 管中心 %d") % (150 if d == 165 else 100, ce))
     if "风管" in svc:
         h = svc["风管"]["h"]
-        bot = (el["duct_bot"] if el and el["duct_bot"] else lo)
+        bot = svc["风管"]["under"]
         R(X(850), Y(bot), X(1500), Y(bot + h + 100), "暖-风")
         R(X(875), Y(bot + 65), X(1475), Y(bot + 65 + h), "暖-风")
         T("风管高 %d" % h, X(1175), Y(bot + 65 + h / 2.0), 1.8, TA.MIDDLE_CENTER)
         notes.append("风管底 %d" % bot)
     if "桥架" in svc:
         h = svc["桥架"]["h"]
-        bot = el["tray_bot"] if el else lo
+        bot = svc["桥架"]["under"]
         R(X(1570), Y(bot + 40), X(1770), Y(bot + 40 + h), "电-架")
         L([(X(1670), Y(bot + 40 + h)), (X(1670), Y(bot + 40 + h + 300))], "图-假设")
         L([(X(1670) - 0.8, Y(bot + 40 + h + 300)), (X(1670) + 0.8, Y(bot + 40 + h + 300))], "图-假设")
         T("300", X(1670) + 1.0, Y(bot + 40 + h + 150), 1.7, TA.MIDDLE_LEFT, "图-假设")
         notes.append("桥架底 %d" % bot)
     if "冷媒、给水" in svc:
-        top = (el["small_top"] if el else lo + 170)
+        top = svc["冷媒、给水"]["top"]
         for dx in (0, 80):
             bk.msp.add_circle((X(1850 + dx), Y(top - 40)), 30 * k, dxfattribs=dict(layer="水-管"))
     T("%s%s　%s　1:25" % (key[:3], MC.CN_FLOOR[key[3:]], MC.ztxt(key, zt, z["zh"])), x0 + w / 2, y0 + 5.5, 2.6, TA.MIDDLE_CENTER)
     T("；".join(notes), x0 + w / 2, y0 + 1.6, 1.9, TA.MIDDLE_CENTER)
+
+
+def level_changes(D, key):
+    items = D["items"][key]
+    for a,b in zip(items,items[1:]):
+        if a.get("parent") and a["parent"] == b.get("parent") and a["under"] != b["under"]:
+            yield a,b
+
+
+def list_pages(groups):
+    """按栋分页，避免交叉数量变动后出现空白清单或平面索引失配。"""
+    pages = []
+    for bld in dict.fromkeys(k[:3] for k in ORDER):
+        rows = [g for g in groups if g["key"].startswith(bld)]
+        for i in range(0,len(rows),LIST_ROWS):
+            pages.append((bld,rows[i:i+LIST_ROWS]))
+    return pages
 
 
 def build_sheets(D, recs, path):
@@ -220,12 +233,13 @@ def build_sheets(D, recs, path):
     bk = RS.Book(DATE, "管线综合", layers=(("消-水", 5, 35), ("暖-风", 4, 30), ("电-架", 30, 35), ("水-管", 6, 25)))
     TA, T = bk.TA, bk.T
     gs = D["groups"]
-    n_list = max(1, int(math.ceil(len(gs) / float(LIST_ROWS))))
-    sheets = [("%s-00" % PFX, "图纸目录", "—"), ("%s-01" % PFX, "说明", "—"), ("%s-02" % PFX, "各层空间、管线占高和建议标高表", "—")]
+    pages = list_pages(gs)
+    n_list = len(pages)
+    sheets = [("%s-00" % PFX, "图纸目录", "—"), ("%s-01" % PFX, "说明", "—"), ("%s-02" % PFX, "各层净空及管线安装标高表", "—")]
     for i in range(n_list):
-        sheets.append(("%s-%02d" % (PFX, len(sheets)), "交叉和碰撞清单" + ("（%s）" % "一二三四"[i] if n_list > 1 else ""), "—"))
+        sheets.append(("%s-%02d" % (PFX, len(sheets)), "%s管线交叉及净距复核（%d/%d）" % (pages[i][0], i+1,n_list), "—"))
     no_single = len(sheets)
-    sheets.append(("%s-%02d" % (PFX, len(sheets)), "单根管线过梁核对表", "—"))
+    sheets.append(("%s-%02d" % (PFX, len(sheets)), "分区标高和变高点表", "—"))
     no_spec = len(sheets)
     sheets.append(("%s-%02d" % (PFX, len(sheets)), "专项核对表", "—"))
     plan_no0 = len(sheets)
@@ -241,64 +255,26 @@ def build_sheets(D, recs, path):
 
     # ---- 00 目录
     bk.index(bk.sheet(*sheets[0][:2]), "管线综合图（管综）· 图纸目录", sheets, [
-        "本套把电施、水施、暖施、消施四套图里画了走向的管线叠到一起，核高度、查交叉和碰撞，给施工单位做深化排布用，也告诉各专业哪些地方要改图。",
+        "本套汇总电施、水施、暖施已建模管线和交叉净距。原消防设施保留，无实测坐标。本次不做二次喷淋，现场核查范围见消施-03及消施-15～20。",
         "梁的平面位置和走向没有资料，每层只有两个梁底标高，所以结论按「深梁下、浅梁下、梁窝」三种位置分别给；定稿前要现场量梁。",
         "图签的设计、校对、审核、审定和出图章留空，本套是底稿，要有资质的设计单位复核后才能作为施工依据。",
-        "配套：《配电系统图》电施、《给排水系统图》水施、《空调通风系统图》暖施、《消防系统图》消施（均为 2026-12-16 版）。"])
+        "配套：《配电系统图》电施、《给排水系统图》水施、《空调通风系统图》暖施、《消防系统图》消施（同批会审版）。"])
 
     # ---- 01 说明
-    zs = [(k, z) for k in ORDER for z in D["scheme"][k] if z["zt"] == "吊顶区"]
-    ztx = "、".join("%s%s %d" % (k[:3], MC.CN_FLOOR[k[3:]], z["s"][0]) for k, z in zs)
-    need = "、".join("%s%s %d" % (k[:3], MC.CN_FLOOR[k[3:]], z["need"]["single_deep"]) for k, z in zs if k != "26栋1F")
-    s1 = dict(((q["zt"], q["name"]), q) for q in D["res"]["26栋1F"]["single"])
-    duct_ew = sum(q["EW"] for q in D["res"]["26栋1F"]["single"] if "风管" in q["name"])
-    duct_ns = sum(q["NS"] for q in D["res"]["26栋1F"]["single"] if "风管" in q["name"])
-    none26 = bool(D["space"]["26栋1F"].get("over"))                 # 12-16 甲方「注塑车间不做吊顶了」：26栋1F 洁净区不吊顶，行车运行范围上方单独算
-    lo26 = D["space"]["26栋1F"]["over"][0] if none26 else None
-    tray = s1.get(("行车上方" if none26 else "吊顶区", "桥架"), dict(EW=0, NS=0))
-    pov = [g for g in gs if g["cls"] == "P" and g["sub"] == "重叠" and g["plen"] >= 20]
     paras = [
-        ("h", "一、这套图是什么"),
-        ("p", "把电施、水施、暖施、消施四套图里画了走向的管线叠到同一张平面上，加上梁底、吊顶、行车、货架和空中输送轨道，核三件事：每一处的高度够不够；管线互相交叉的地方叠不叠得下；有没有两条线画在同一个位置。"),
-        ("p", "成果是 6 张综合平面图、空间和建议标高表、交叉碰撞清单、单根管线过梁核对表、专项核对表和典型剖面。施工单位拿它做深化排布；四个专业的设计按清单改图。"),
-        ("p", "本套是底稿：图签的设计、校对、审核、审定和出图章留空。梁的平面位置没有资料，所有结论都要现场量过梁位以后才能定。"),
-        ("h", "二、数据从哪来"),
-        ("p", "暖施：新风管、排风管、净化送回风管、冷媒和冷凝水管、室内机。电施：各配电箱的干线走向；桥架规格电施没有定，是本图按同一段里的电缆合计、填充率 40% 估的。"
-              "消施：喷淋配水干管、各房间配水管和支管。水施：给水支管、一层给水干管、排水横支管（排水横支管走在下一层的顶部，所以画在下一层的图上）。"),
-        ("p", "层高和梁底：装修公司 11-13 实测，每层只有主梁底、副梁底两个数。吊顶：各层高度控制表（26栋三层无尘车间吊顶 3000 是暂按）。行车、货架、设备、空中输送轨道：现行布局。"),
-        ("p", "本图没有的：消火栓管、机械排烟风管、弱电桥架、压缩空气等工艺管、照明和插座的支线线管、灯具。这些在各自的图上还没有走向，深化时要补进来再核一遍。"),
-        ("h", "三、怎么判断"),
-        ("p", "两个梁底里较低的叫「深梁」，较高的叫「浅梁」；梁和梁之间、板底以下的空当叫「梁窝」。板厚没有资料，假设 %d。" % MC.SLAB_T),
-        ("p", "管线下限：有吊顶的 = 吊顶底 + 吊顶构造（彩钢板吊顶 50，轻钢龙骨吊顶 100）；不吊顶的 = 控制净高（26栋一层、28栋一层 3000，28栋一层货架上方 3900，其余 2600）。控制净高是本图定的，要业主确认。"
-              + ("26栋一层洁净区不吊顶（甲方 12-16 定）：行车运行范围上方的下限取 %d（行车主梁顶 %d 以上留 150 左右），范围以外同不吊顶区。" % (lo26, D["crane"]["top"]) if none26 else "")),
-        ("p", "每类管线占的高度 = 上方净距 + 本体 + 保温吊架：风管 50 + 高 + 100；桥架 300 + 高 + 40；喷淋干管 DN150 为 70 + 165 + 60；其余水管和冷媒管 50 + 管径 + 60。排水横支管另加坡降（坡度按 0.026）。"),
-        ("p", "两根交叉要的高度 = 上面那根的占高 + 净距（和桥架交叉 300，其余 100）+ 下面那根的本体。上下次序：排水横支管（贴板底，有坡度）、喷淋、风管、冷媒和给水、桥架。桥架放最下面，是因为它上方本来就要留 300。"),
-        ("p", "等级：A = 梁窝里也放不下；B = 只能在梁窝里，任何梁下都过不去；C = 浅梁下可以，深梁下过不去；P = 两条线画在同一位置，或桥架和水管平行净距不到 400。差 30 以内的标「临界」，在假设的误差范围以内。"),
-        ("h", "四、依据"),
-        ("p", "GB 50054-2011 第 7.6.16 条：托盘和梯架上部距顶棚或其他障碍物不应小于 0.30 m；第 7.6.13 条：距地面高度不宜低于 2.5 m；表 7.6.20：与其他工艺管道平行 0.4 m、交叉 0.3 m。"),
-        ("p", "GB 50303-2015 第 11.2.3 条、附录 F：梯架、托盘和槽盒与一般工艺管道平行 400、交叉 300；附录 G 的注：导管或配线槽盒与其他管道平行或交叉不应小于 100。"),
-        ("p", "GB 50084-2017 第 7.1.6 条：直立型、下垂型喷头溅水盘与顶板的距离 75～150；第 7.2.3 条：障碍物宽度大于 1.2 m 时下方增设喷头；第 7.1.11 条：净空高度大于 800 的闷顶内设喷头，同时满足三个条件可不设。"),
-        ("p", "GB 50261-2017 表 5.1.14：管道中心线距梁、柱、楼板 DN100 为 100、DN150 为 150。GB 50015-2019 第 3.6.2 条：给水管不得穿越变配电房等房间，不得在生产设备、配电柜上方通过；第 4.4.1 条：排水管不得敷设在电气机房内。"
-              "GB 55037-2022 第 7.1.5 条：疏散通道、疏散走道净高度不应小于 2.1 m。"),
-        ("p", "以上条文 2026-12-16 在规范转载网站上查的原文，表格是读图抄的，只有一个来源，定稿前对一次纸质规范。「小管让大管、有压让无压、电在上水在下」这类排布次序没有查到国标或行标条文，是通行做法。"),
-        ("h", "五、结论"),
-        ("p", "1. 一共 %d 段管线，交叉和重叠 %d 处：A %d、B %d、C %d、P %d，其余 %d 处在任何位置上下错开都放得下。归并成 %d 组，见清单。"
-              % (n_items, sum(tot.values()), tot["A"], tot["B"], tot["C"], tot["P"], tot[""], len(gs))),
-        ("p", "2. 不吊顶的区域高度够。按 %s-02 的建议标高排：喷淋干管和风管贴深梁底，桥架在最下一层，交叉的地方只有少数几处要离开深梁。" % PFX),
-        ("p", "3. 吊顶的区域是主要问题。吊顶上方深梁下的可用高度只有：%s。风管、桥架、喷淋干管都要 300～550，从深梁下过不去，只能顺着深梁走，或在梁窝里走。" % ztx),
-        (("p", "4. 26栋一层洁净区不吊顶（甲方 12-16 定）：行车运行范围上方，管线最低点不低于 %d（行车主梁顶 %d），深梁下只剩 %d，风管、桥架、喷淋干管都过不了深梁，只能在梁窝里顺着深梁走。"
-               "净化风管是东西向的（%.0f m），桥架主要是南北向的（%.0f m），两者垂直，不管深梁朝哪个方向，总有一种要横穿深梁。本层 A 级 %d 处。"
-               "办法：桥架主干改走行车运行范围以外（洁净区东侧通道上方等），再顺着深梁方向分支进去；或交叉处把风管改扁。行车运行范围以外的洁净区同不吊顶区，高度够。"
-               % (lo26, D["crane"]["top"], D["space"]["26栋1F"]["b_low"] - lo26, duct_ew, tray["NS"], D["res"]["26栋1F"]["cnt"]["A"])) if none26 else
-         ("p", "4. 26栋一层洁净区：净化风管是东西向的（%.0f m），桥架主要是南北向的（%.0f m），两者垂直。不管深梁朝哪个方向，总有一种要横穿深梁，而吊顶底 4250 被行车（主梁顶 %d）卡住不能再降。"
-               "A 级的 %d 处全在这里，都是净化风管和桥架交叉。办法：桥架主干改走洁净区东侧不吊顶的区域，再顺着深梁方向分支进去；或交叉处把风管改扁。" % (duct_ew, tray["NS"], D["crane"]["top"], D["res"]["26栋1F"]["cnt"]["A"]))),
-        ("p", "5. " + ("三个吊顶区（26栋三层、28栋二层和三层）" if none26 else "其余三个吊顶区") + "，把吊顶底降到下面的数以下，单根管线就都能从深梁下过：%s。现在都按 3000。降不降由业主和装修定。" % need),
-        ("p", "6. 喷淋干管和桥架在几层都画在同一条通道线上：%s。要左右错开，平行净距不小于 400。" % ("；".join("%s%s 约 %.0f m" % (g["key"][:3], MC.CN_FLOOR[g["key"][3:]], g["plen"]) for g in pov if "喷淋干管" in g["a"]) or "见清单")),
-        ("p", "7. 专项核对 %d 条：宽度大于 1.2 m 的风管下方要增设喷头；吊顶上方净空都大于 800；水管从配电箱旁边、设备上方、电池仓里过；室内机和风管、桥架重叠；管线和空中输送轨道交叉。见 %s-%02d。" % (n_spec, PFX, no_spec)),
-        ("h", "六、要先定的事"),
-        ("p", "1. 现场量梁：每层深梁、浅梁各朝哪个方向、间距多少，复核梁底标高（26栋主梁底、副梁底的数和装修公司图上的相反）和板厚。这一条定了，%s-%02d 表里哪个方向的管线要改才定得下来。" % (PFX, no_single)),
-        ("p", "2. 吊顶标高降不降。3. 各区域的控制净高。4. 空中输送轨道和小车占的高度（设备厂家给）。5. 26栋一层洁净区是改桥架还是改风管，定了以后电施或暖施改图。"),
-        ("h", "七、各层小结"),
+        ("h", "一、使用范围"),
+        ("p", "本册汇总电力桥架、送排风、冷媒、给水、上一层排水。本次不做二次喷淋，既有喷淋未实测，未计入交叉。共 %d 段，交叉 %d 处。设备末端支管、消防排烟、工艺设备内管线及支吊架详图另核。" % (n_items, sum(tot.values()))),
+        ("p", "每层完成面为 H0，标高和尺寸为 mm。管底按含保温和横担的安装包络最低点，桥架从横担底起计。排水按坡降计算，逐点表列交叠处最低净距。"),
+        ("h", "二、先查标高，再核梁位"),
+        ("p", "管综-02 给出各区域上下界。综合平面圆圈内的编号对应交叉清单，逐点坐标和连续段编号见配套表。变高点在两段交界，核弯头和翻弯空间后放样。"),
+        ("p", "A 类 %d 处在假设板底下仍放不下。B 类 %d 处须走梁间。C 类 %d 处须避深梁。P 类 %d 处需处理平行间距。其余 %d 处满足表列深梁净高。梁位未实测前不得据此开孔或加工。" % (tot["A"],tot["B"],tot["C"],tot["P"],tot[""])),
+        ("p", "板厚暂按 %d。桥架上方操作空间按 300，桥架与管线交叉按 300 控制，与一般管道平行按 400 初核。其他管线交叉按 100 初排。特殊介质及防火、检修距离按专业要求加大。" % MC.SLAB_T),
+        ("h", "三、注塑车间及天车"),
+        ("p", "26 栋一层不吊顶，隔墙、风淋、货淋和更衣区保留。空调沿用匠芯原配置，机台排风、补风及治理另核。无空调回风柱。工艺排风不作消防排烟。"),
+        ("p", "跨内上方包络底不低于 H%d。集气干管底 H4560，排热支管底 H4790。机背罩管在行车轨道下独立布置，复核牛腿、吊钩、检修与开模动作，支管不得借轨道承重。" % D["space"]["26栋1F"]["over"][0]),
+        ("h", "四、十万级车间与空中输送"),
+        ("p", "26 栋三层和 28 栋二层保留净化送回风，回风柱接至吊顶上回风系统，穿板密封。不上人密封吊顶下表面 H2800，板顶暂按 H2850，室内侧检修。专用输送带车轨顶≤2750，满载箱底≥2200，跨轨管线安装底不低于 H3050，避开弯道、吊杆和转接工位。"),
+        ("h", "五、各层复核"),
     ]
     for key in ORDER:
         rec = next((r for r in recs if r["key"] == key), None)
@@ -307,97 +283,72 @@ def build_sheets(D, recs, path):
     fh, ok = bk.flow(bk.sheet(*sheets[1][:2]), "管线综合图 · 说明", paras, ncol=3, fh=2.5)
     say("说明页字号 %.1f%s" % (fh, "" if ok else "（放不下！）"))
 
-    # ---- 02 空间、占高、建议标高
+    # ---- 02 每行对应一个净高条件，按排定的实际安装包络统计
     x0, y0, x1, y1 = bk.sheet(*sheets[2][:2])
-    T("各层空间、管线占高和建议标高表", (x0 + x1) / 2, y1 - 3, 4.6, TA.MIDDLE_CENTER)
+    T(sheets[2][1], (x0 + x1) / 2, y1 - 3, 4.6, TA.MIDDLE_CENTER)
     rowsA, rowsB, rowsC = [], [], []
+    services = ("风管", "桥架", "冷媒、给水", "排水横支管")
     for key in ORDER:
         sp = D["space"][key]
         for z in D["scheme"][key]:
-            nd = z.get("need")
-            fl = "%s%s" % (key[:3], MC.CN_FLOOR[key[3:]])
-            rowsA.append([fl, MC.ztxt(key, z["zt"], z["zh"]), sp["H"], "%d（%s）" % (sp["b_low"], sp["deep"]), sp["b_high"], sp["slab"], z["lo"], z["s"][0], z["s"][1], z["s"][2],
-                          ("行车卡住，不能降" if key == "26栋1F" else nd["single_deep"]) if nd else "—", (nd["cross_shal"] or "—") if nd and key != "26栋1F" else "—"])
-            rowsB.append([fl, MC.ztxt(key, z["zt"], z["zh"])] + [("%d　%s" % (z["svc"][n]["R"], MARK[z["svc"][n]["cls"]])) if n in z["svc"] else "—"
-                                                              for n in ("喷淋干管", "喷淋配水管", "风管", "桥架", "冷媒、给水", "排水横支管")])
-            el = z.get("elev")
-            if el:
-                rowsC.append([fl, MC.ztxt(key, z["zt"], z["zh"]), el["spr"], el["duct_bot"] if el["duct_bot"] else "—", "%d / %d" % (el["tray_bot"], el["tray_top"]), el["small_top"], el["low"],
-                              "可以" if el["cross_ok"] else "要离开深梁"])
+            name = [key, MC.ztxt(key, z["zt"], z["zh"])]
+            rowsA.append(name + [sp["H"], sp["b_low"], sp["b_high"], sp["slab"], z["lo"], *z["s"],
+                                 z["need"]["single_deep"],
+                                 z["need"]["cross_shal"] if z["Rx"] else "—"])
+            svc = z["svc"]
+            rowsB.append(name + [("%d　%s" % (svc[n]["R"], MARK[svc[n]["cls"]])) if n in svc else "—" for n in services])
+            rowsC.append(name + [("%d ～ %d" % svc[n]["ranges"]) if n in svc else "—" for n in services])
     y = y1 - 9
-    T("表一　各区域的空间（mm）", x0, y - 2, 2.8)
-    y = bk.table(x0, x1, y - 5, ["楼层", "区域", "层高", "深梁底", "浅梁底", "板底", "管线下限", "深梁下可用", "浅梁下可用", "梁窝可用", "单根都过深梁，吊顶最高", "交叉都在浅梁下，吊顶最高"],
-                 [20, 62, 16, 28, 16, 16, 18, 20, 20, 20, 40, 40], rowsA, rh=5.6, left=(1,), red=lambda r: isinstance(r[7], int) and r[7] < 300)
-    T("表二　各类管线占的高度（上方净距 + 本体 + 保温吊架，取本区最大的一根）和能从哪里过：√ = 深梁下也能过；深梁下× = 浅梁下可以、深梁下不行；只能梁窝 = 任何梁下都过不去", x0, y - 5, 2.5)
-    y = bk.table(x0, x1, y - 8, ["楼层", "区域", "喷淋干管 DN150", "喷淋配水管", "风管", "桥架", "冷媒、给水管", "上一层的排水横支管"], [20, 62, 42, 42, 42, 42, 42, 42], rowsB, rh=5.6, left=(1,),
-                 red=lambda r: any("×" in str(v) or "梁窝" in str(v) or "放不下" in str(v) for v in r[2:]))
-    T("表三　不吊顶区的建议标高（mm，从地面算）：喷淋干管和风管贴深梁底，桥架放最下一层，冷媒和给水小管贴梁底；喷淋支管和喷头、上层排水横支管在梁窝里", x0, y - 5, 2.5)
-    y = bk.table(x0, x1, y - 8, ["楼层", "区域", "喷淋干管管中心", "风管底（含保温吊架）", "桥架底 / 顶", "冷媒、给水管顶", "最低点", "风管和桥架在深梁下交叉"], [20, 62, 38, 44, 40, 38, 30, 50], rowsC, rh=5.6, left=(1,))
+    T("表一　各区净空、限制面及梁下余量（mm）", x0, y - 2, 2.8)
+    y = bk.table(x0, x1, y - 5, ["楼层", "区域", "层高", "深梁底", "浅梁底", "板底估值", "管线下限", "深梁下可用", "浅梁下可用", "梁间可用", "单根对深梁余量", "交叉对浅梁余量"],
+                 [23, 58, 16, 18, 18, 20, 20, 23, 23, 20, 36, 36], rowsA, rh=4.43, hh=2, left=(1,))
+    T("表二　从本区下限至管顶加操作空间，取最大值。√ 可过深梁，深梁下× 须避深梁，只能梁窝 须走梁间。", x0, y - 5, 2.5)
+    heads = ["楼层", "区域", *services]
+    widths = [23, 58] + [63] * len(services)
+    y = bk.table(x0, x1, y - 8, heads, widths, rowsB, rh=4.43, hh=2, left=(1,))
+    T("表三　已排管段的最低底标高 ～ 最高顶标高（含保温和横担）。桥架底指横担底。各段标高、起终点及接入回路见配套表。", x0, y - 5, 2.5)
+    y = bk.table(x0, x1, y - 8, heads, widths, rowsC, rh=4.43, hh=2, left=(1,))
     for i, t in enumerate([
-            "红字 = 深梁下可用高度不到 300，或有管线从深梁下过不去。深梁、浅梁只是按梁底标高分的；26栋较低的是副梁底，28栋较低的是主梁底，26栋的这两个数和装修公司的图相反，要现场核。",
-            "「单根都过深梁，吊顶最高」= 把吊顶底降到这个数以下，本区每一根管线自己都能从深梁下过；「交叉都在浅梁下，吊顶最高」= 降到这个数以下，所有交叉都能在浅梁下完成（只需离开深梁）。",
-            "板底 = 层高减假设的板厚 %d；管线下限 = 吊顶底加吊顶构造，或控制净高。桥架顶到梁底、板底和上方管线都留 300（GB 50054-2011 第 7.6.16 条）。" % MC.SLAB_T]):
-        T(t, x0, y - 5 - i * 4.2, 2.3, maxw=x1 - x0)
+            "表一负值表示该类最不利管段或交叉不能通过相应梁下，负值为欠缺量。不得据此降低密闭吊顶，须按实测梁线复核梁间路径。",
+            "板底按层高扣 %d 预排。吊顶构造、行车跨和货架按各区下限控制，跨轨另控。各段取沿途最严限制。" % MC.SLAB_T,
+            "表三为分区统计。单条管线的实际高度见管线清单。排水坡降已计入，桥架上方按 300 预留。"]):
+        T(t, x0, y - 4.7 - i * 4.2, 2.25, maxw=x1 - x0)
 
     # ---- 交叉和碰撞清单
     for pg in range(n_list):
         x0, y0, x1, y1 = bk.sheet(*sheets[3 + pg][:2])
         T(sheets[3 + pg][1], (x0 + x1) / 2, y1 - 3, 4.6, TA.MIDDLE_CENTER)
         rows = [[g["no"], "%s%s" % (g["key"][:3], MC.CN_FLOOR[g["key"][3:]]), MC.CLS_TXT[g["cls"]], g["a"], g["b"], g["zt"], len(g["pts"]),
-                 g["R"] if g["cls"] != "P" else "—", "%d / %d / %d" % g["s"], g["fix"]] for g in gs[pg * LIST_ROWS:(pg + 1) * LIST_ROWS]]
+                 g["R"] if g["cls"] != "P" else "—", "%d / %d / %d" % g["s"], g["fix"]] for g in pages[pg][1]]
         yb = bk.table(x0, x1, y1 - 9, ["序号", "楼层", "等级", "上面的管线", "下面的管线", "区域", "处数", "要的高度", "可用：深梁下 / 浅梁下 / 梁窝", "处理办法"],
-                      [11, 18, 24, 38, 38, 20, 11, 15, 40, 163], rows, rh=5.7, left=(9,), red=lambda r: str(r[2]).startswith("A"))
+                      [11, 18, 24, 38, 38, 20, 11, 15, 40, 163], rows, rh=min(10.5,212/(len(rows)+1)), hh=2.4 if len(rows)<28 else 2.0, left=(9,), red=lambda r: str(r[2]).startswith("A"))
         T("序号和综合平面图上圈里的数对应，同一组的各处用同一个号。高度单位 mm。红字 = A 级。逐点的坐标见 xlsx「交叉碰撞（逐点）」。排水横支管是上一层的，走在本层顶部。", x0, yb - 4.5, 2.3, maxw=x1 - x0)
 
-    # ---- 单根管线过梁核对表
+    # ---- 分区和连续段变高点
     x0, y0, x1, y1 = bk.sheet(*sheets[no_single][:2])
-    T("单根管线过梁核对表", (x0 + x1) / 2, y1 - 3, 4.6, TA.MIDDLE_CENTER)
-    rows = []
+    T(sheets[no_single][1], (x0 + x1) / 2, y1 - 3, 4.6, TA.MIDDLE_CENTER)
+    rows, steps = [], []
     for key in ORDER:
-        sp = D["space"][key]
-        for q in D["res"][key]["single"]:
-            lo = (q["zh"] + sp["cgap"]) if q["zt"] == "吊顶区" else (q["zh"] if q["zt"] == "行车上方" else (MC.RACK_CLEAR if q["zt"] == "货架上方" else sp["clear"]))
-            tight = "（临界）" if q["lack"] <= 30 else ""
-            if q["cls"] == "C":
-                res_ = "深梁下过不去，缺 %d%s" % (q["lack"], tight)
-                how = "只能顺着深梁走。深梁朝东西：%s；深梁朝南北：%s" % ("南北向的 %.0f m 要改" % q["NS"] if q["NS"] >= 0.5 else "都顺梁，不用改",
-                                                              "东西向的 %.0f m 要改" % q["EW"] if q["EW"] >= 0.5 else "都顺梁，不用改")
-            elif q["cls"] == "B":
-                res_ = "浅梁下也过不去，缺 %d%s" % (q["lack"], tight)
-                how = "两个方向都过不了梁，出不了梁窝：改小规格，或改走行车运行范围以外" if q["zt"] == "行车上方" else "两个方向都过不了梁，出不了梁窝：改小规格、改走不吊顶的区域，或降吊顶"
-            else:
-                res_ = "梁窝里也放不下，缺 %d%s" % (q["lack"], tight)
-                how = "改规格或改走向"
-            rows.append(["%s%s" % (key[:3], MC.CN_FLOOR[key[3:]]), MC.ztxt(key, q["zt"], q["zh"]), q["name"], q["n"], q["R"], sp["b_low"] - lo, sp["b_high"] - lo, res_,
-                         "%.0f" % q["EW"], "%.0f" % q["NS"], how])
-    yb = bk.table(x0, x1, y1 - 9, ["楼层", "区域", "管线", "段数", "要的高度", "深梁下可用", "浅梁下可用", "结论", "东西向 m", "南北向 m", "怎么办"],
-                  [18, 56, 40, 11, 16, 18, 18, 52, 16, 16, 117], rows, rh=5.7, left=(1, 7, 10), red=lambda r: "浅梁下也" in str(r[7]) or "梁窝里也" in str(r[7]))
-    T("按走向合计：现场量出深梁的走向以后，看这张表哪一边要改", x0, yb - 5, 2.6)
-    rows2 = []
-    for key in ORDER:
-        zs_ = []
-        for q in D["res"][key]["single"]:
-            if (q["zt"], q["zh"]) not in zs_:
-                zs_.append((q["zt"], q["zh"]))
-        for zt, zh in zs_:
-            qs = [q for q in D["res"][key]["single"] if (q["zt"], q["zh"]) == (zt, zh)]
-            ns, ew = {}, {}
-            for q in qs:
-                nm = q["name"].replace("（上一层的）", "")
-                ns[nm] = ns.get(nm, 0.0) + (q["NS"] if q["cls"] == "C" else q["NS"] + q["EW"])       # B、A 级两个方向都过不了，两边都算
-                ew[nm] = ew.get(nm, 0.0) + (q["EW"] if q["cls"] == "C" else q["NS"] + q["EW"])
-            f_ = lambda dct: "、".join("%s %.0f" % (n, v) for n, v in dct.items() if v >= 0.5) or "没有"
-            a, b = sum(ns.values()), sum(ew.values())
-            rows2.append(["%s%s" % (key[:3], MC.CN_FLOOR[key[3:]]), MC.ztxt(key, zt, zh), f_(ns), "%.0f" % a, f_(ew), "%.0f" % b,
-                          "差不多" if abs(a - b) < 0.15 * max(a, b, 1) else ("深梁朝东西时改得少" if a < b else "深梁朝南北时改得少")])
-    yb = bk.table(x0, x1, yb - 8, ["楼层", "区域", "深梁朝东西：要改的是南北向的（m）", "合计 m", "深梁朝南北：要改的是东西向的（m）", "合计 m", "比较"],
-                  [18, 56, 112, 16, 112, 16, 48], rows2, rh=5.7, left=(1, 2, 4))
-    for i, t in enumerate([
-            "这张表只看每根管线自己：要的高度 = 上方净距 + 本体 + 保温吊架。表里没列的管线，从深梁下也过得去。长度是这类管线在本区域里的总长，按走向分开统计。",
-            "梁朝哪个方向现在不知道。现场量完以后对这张表：和深梁垂直的那个方向的管线要改走向（改成顺着深梁走，从不吊顶的区域分支进去），或者按 %s-02 表一的数降吊顶。" % PFX,
-            ("26栋一层行车运行范围上方的下限由行车定（不低于 %d），不能降，只能改走向。喷淋干管可以放在行车运行范围以外的通道上方，配水管从梁窝里接进去。" % lo26 if none26 else
-             "26栋一层洁净区的吊顶被行车卡住不能降，只能改走向。喷淋干管缺得不多的地方，可以把干管放在不吊顶的通道上方，各房间的配水管从梁窝里接进去。")]):
-        T(t, x0, yb - 4.5 - i * 4.2, 2.3, maxw=x1 - x0)
+        for z in D["scheme"][key]:
+            ss = z["svc"]
+            controlling = max(ss.values(), key=lambda v: v["R"])
+            crosses = [q for q in D["res"][key]["cross"] if (q["zt"],q["zh"]) == (z["zt"], z["zh"])]
+            rows.append([key, MC.ztxt(key, z["zt"], z["zh"]), z["lo"], controlling["id"],
+                         controlling["label"].split("（")[0], controlling["top"],
+                         z["lo"]+z["Rs"],
+                         z["s"][2]-z["Rs"], len(crosses), min((q["clear_gap"] for q in crosses), default="—")])
+        for before,after in level_changes(D,key):
+            x,y = before["pts"][-1]
+            steps.append([key, before["parent"], before["label"], "%.3f" % x, "%.3f" % y, before["under"], after["under"],
+                          "%+d" % (after["under"]-before["under"]), "%s → %s" % (before["id"][-4:],after["id"][-4:])])
+    T("各区所需最高净空及管线交叉最小间距（mm）", x0, y1-10, 2.7)
+    y = bk.table(x0, x1, y1-13, ["楼层","区域","下限","控制段","控制构件","构件顶","含顶上预留","至板底余量","交叉数","最小净距"],
+                 [23,60,19,38,75,22,28,27,18,20], rows, rh=5.35, hh=2.1, left=(1,4))
+    T("同一管段的变高中心（X、Y 为楼内坐标 m，标高按图示起点至终点方向，正值抬高）", x0,y-6,2.7)
+    y = bk.table(x0,x1,y-9, ["楼层","原段编号","系统及位置","X 向东","Y 向北","前段底","后段底","高差 mm","段号"],
+                 [23,38,85,26,26,25,25,23,45], steps, rh=min(5.5,(y-y0-25)/(len(steps)+1)),hh=2.05,left=(2,))
+    T("变高处按管件实际外径、弯曲半径及支吊架检查安装空间。重力排水不得反坡。桥架在分支处变高时按电施图及电缆弯曲半径放样。", x0,y-5,2.3,maxw=x1-x0)
+    T("点位、梁底、楼板厚度及预留洞以会审及实测为准。表内不含设备自带管线和室外立管。",x0,y-9,2.3,maxw=x1-x0)
 
     # ---- 专项核对表
     x0, y0, x1, y1 = bk.sheet(*sheets[no_spec][:2])
@@ -408,19 +359,16 @@ def build_sheets(D, recs, path):
             rows.append([len(rows) + 1, "%s%s" % (key[:3], MC.CN_FLOOR[key[3:]]), s["kind"], s["what"], s["why"], s["fix"]])
     rh = 5.6 if len(rows) <= 38 else max(4.6, 214.0 / (len(rows) + 1))
     yb = bk.table(x0, x1, y1 - 9, ["序号", "楼层", "项目", "情况", "依据", "处理"], [10, 18, 34, 128, 62, 126], rows, rh=rh, hh=2.1 if rh >= 5.4 else 1.9, left=(3, 4, 5), maxlines=2)
-    T("室内机和管线重叠、水管从配电箱旁边过的位置，在综合平面图上用红菱形标出。空中输送轨道和小车占用的高度没有资料，和它交叉、重合的管线只列数量，标高等设备厂家给了再核。", x0, yb - 4.5, 2.3, maxw=x1 - x0)
+    T("室内机和管线重叠、水管从配电箱旁边过的位置，在综合平面图上用红菱形标出。车轨最高点按洁净区 2750、26栋二层 3000 控制，运行箱底≥2200，核实物回转和支架。", x0, yb - 4.5, 2.3, maxw=x1 - x0)
 
     # ---- 典型剖面
     x0, y0, x1, y1 = bk.sheet(*sheets[no_sec])
     T("典型剖面示意", (x0 + x1) / 2, y1 - 3, 4.6, TA.MIDDLE_CENTER)
     pw, ph = (x1 - x0) / 3.0, (y1 - 14 - y0 - 12) / 2.0
     for i, (key, zt) in enumerate(SEC_ZONES):
-        if zt == "吊顶区" and not any(z["zt"] == "吊顶区" for z in D["scheme"][key]) and any(z["zt"] == "行车上方" for z in D["scheme"][key]):
-            zt = "行车上方"                                           # 12-16 26栋1F 洁净区不吊顶：剖面画行车运行范围上方
         _sec(bk, D, key, zt, x0 + (i % 3) * pw, y0 + 12 + (1 - i // 3) * ph, pw)
-    T("示意：梁的位置、间距和宽度是随手画的，只有标高是实测或假设的数。管线按建议的位置放在梁窝里；吊顶区的管线贴着下限放。红线 = 三种位置的可用高度；桥架上方的 300 是 GB 50054-2011 第 7.6.16 条的净距。",
-      x0, y0 + 6, 2.3, maxw=x1 - x0)
-    T("从深梁下过不去的管线（见 %s-02 表二），到深梁前要么顺着梁走，要么在不吊顶的区域过梁。" % PFX, x0, y0 + 2, 2.3, maxw=x1 - x0)
+    T("梁位、间距及管线横向位置为示意。按每类所需净空最大的代表管段绘制竖向安装高度。桥架上虚线为上方预留。", x0,y0+6,2.3,maxw=x1-x0)
+    T("横担及保温含在外包络中。图示管线分列，不表示在同一轴线同时出现，实际交叉见平面和清单。", x0,y0+2,2.3,maxw=x1-x0)
     frames = bk.save(path)
     return frames, sheets, plan_no0
 
@@ -446,7 +394,12 @@ def write_xlsx(D, path):
             ws.append(["" if v is None else v for v in r])
         for i, w in enumerate(widths):
             ws.column_dimensions[get_column_letter(i + 1)].width = w
-        ws.freeze_panes = "A3"
+        ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=len(heads))
+        ws.row_dimensions[1].height = 32
+        ws.row_dimensions[2].height = 29
+        ws["A1"].alignment = Alignment(vertical="center", wrap_text=True)
+        ws.auto_filter.ref = "A2:%s%d" % (get_column_letter(len(heads)), ws.max_row)
+        ws.freeze_panes = "B3"
         return ws
 
     fl = lambda key: "%s%s" % (key[:3], MC.CN_FLOOR[key[3:]])
@@ -454,20 +407,37 @@ def write_xlsx(D, path):
     for key in ORDER:
         sp = D["space"][key]
         for z in D["scheme"][key]:
-            nd, el = z.get("need") or {}, z.get("elev") or {}
-            rows.append([fl(key), MC.ztxt(key, z["zt"], z["zh"]), sp["H"], sp["b_low"], sp["deep"], sp["b_high"], sp["slab"], z["lo"], z["s"][0], z["s"][1], z["s"][2],
-                         nd.get("single_deep"), nd.get("cross_shal"), nd.get("cross_deep"), el.get("spr"), el.get("duct_bot"), el.get("tray_bot"), el.get("tray_top"), el.get("small_top")])
-    sheet("各层空间", "单位 mm。深梁 = 两个梁底里较低的；板底 = 层高减假设板厚 %d；%s" % (MC.SLAB_T, "26栋一层洁净区不吊顶，行车运行范围上方的下限由行车定，没有建议标高。" if D["space"]["26栋1F"].get("over") else "26栋一层吊顶被行车卡住，「吊顶最高」那几列对它没有意义。"),
-          ["楼层", "区域", "层高", "深梁底", "深梁是", "浅梁底", "板底", "管线下限", "深梁下可用", "浅梁下可用", "梁窝可用", "单根都过深梁的吊顶最高", "交叉都在浅梁下的吊顶最高", "交叉都在深梁下的吊顶最高",
-           "建议：喷淋干管中心", "建议：风管底", "建议：桥架底", "建议：桥架顶", "建议：小管顶"], [10, 30, 8, 8, 8, 8, 8, 10, 10, 10, 10, 14, 14, 14, 12, 12, 12, 12, 12], rows)
-    rows = []
+            nd = z["need"]
+            ranges = ["%d ～ %d" % z["svc"][n]["ranges"] if n in z["svc"] else "—"
+                      for n in ("风管","桥架","冷媒、给水","排水横支管")]
+            rows.append([fl(key), MC.ztxt(key,z["zt"],z["zh"]), sp["H"], sp["b_low"], sp["deep"], sp["b_high"], sp["slab"],
+                         z["lo"], *z["s"], nd["single_deep"], nd["cross_shal"], nd["cross_deep"], *ranges])
+    sheet("各层空间", "完成面起算 mm。板厚按 %d 预排。负数表示对相应梁的净空不足。各类管线列出最低底和最高顶。" % MC.SLAB_T,
+          ["楼层","区域","层高","深梁底","深梁","浅梁底","板底估值","管线下限","深梁可用","浅梁可用","梁间可用","单根对深梁余量","交叉对浅梁余量","交叉对深梁余量",
+           "风管","桥架","冷媒和给水","排水横支管"],[14,34]+[13]*9+[19]*7,rows)
+    rows, trays, changes = [], [], []
     for key in ORDER:
-        for it in D["items"].get(key, []):
-            a, b = it["pts"][0], it["pts"][-1]
-            rows.append([it["id"], fl(key), it["d"], it["kind"], it["label"], round(it["w"] * 1000), it["h"], it["R"], it["L"], "(%.1f, %.1f)" % a, "(%.1f, %.1f)" % b,
-                         {"": "深梁下也能过", "C": "深梁下过不去", "B": "只能在梁窝", "A": "梁窝也放不下"}[it["worst"]]])
-    sheet("管线清单", "四套图里画了走向的管线。坐标是楼内坐标 m（x 从西墙往东，y 从南墙往北）；高、要的高度单位 mm；要的高度 = 上方净距 + 本体 + 保温吊架。",
-          ["编号", "楼层", "专业", "类别", "名称和规格", "宽", "高（本体）", "要的高度", "长 m", "起点", "终点", "自己过梁"], [14, 10, 6, 22, 52, 8, 10, 10, 8, 14, 14, 16], rows)
+        for it in D["items"][key]:
+            a,b = it["pts"][0],it["pts"][-1]
+            xy = ["(%.3f, %.3f)" % a, "(%.3f, %.3f)" % b]
+            coord = " → ".join("%.3f,%.3f" % tuple(p) for p in it["pts"])
+            widths = [round(it["w"]*1000),it["h"]]
+            rows.append([it["id"],fl(key),it["d"],it["kind"],it["label"],*widths,it["under"],it["top"],it["ct"],
+                         it["floor_min"],it["L"],*xy,MARK[it["worst"]],coord])
+            if it["grp"] == "桥架":
+                trays.append([it["id"],fl(key),*widths,it["under"],it["top"],it["ct"],round(it["area"],1),*xy,
+                              "、".join(it["feeds"])])
+        for a,b in level_changes(D,key):
+            changes.append([fl(key),a["label"],a["id"],b["id"],*a["pts"][-1],a["under"],b["under"],b["under"]-a["under"]])
+    sheet("管线清单", "X 从西墙向东、Y 从南墙向北，单位 m。H 自本层完成面量，单位 mm。底标高含支架，排水含坡降。",
+          ["编号","楼层","专业","类别","名称和规格","宽","本体高","底 H","顶 H","顶上预留","控制下限","长度 m","起点","终点","过梁","全部折点（m）"],
+          [18,14,8,25,64,10,10,12,12,14,14,12,24,24,14,72],rows)
+    sheet("桥架分段", "截面为宽×高。横担底、架顶和预留单位 mm，合并回路按同一路段计一次。",
+          ["编号","楼层","宽","高","横担底 H","架顶 H","顶上预留","电缆面积 mm²","起点 m","终点 m","接入回路"],
+          [18,14,10,10,14,14,14,18,24,24,84],trays)
+    sheet("管段变高", "沿途变高中心按楼内坐标 m。底标高及高差按 mm。正数抬升。",
+          ["楼层","管线","前段编号","后段编号","X","Y","前段底 H","后段底 H","高差"],
+          [14,44,18,18,12,12,14,14,12],changes)
     rows = []
     for g in D["groups"]:
         rows.append([g["no"], fl(g["key"]), MC.CLS_TXT[g["cls"]], g["a"], g["b"], "、".join(sorted(g["sys"])), MC.ztxt(g["key"], g["zt"], g["zh"]), len(g["pts"]), g["R"] if g["cls"] != "P" else None,
@@ -478,10 +448,13 @@ def write_xlsx(D, path):
     rows = []
     for key in ORDER:
         for q in D["res"][key]["cross"]:
-            rows.append([q.get("g"), fl(key), MC.CLS_TXT.get(q["cls"], "不用处理"), q["x"], q["y"], q["a"]["label"], q["b"]["label"], MC.ztxt(key, q["zt"], q["zh"]), q["R"],
-                         q["lack"] or None, q["sub"] or None, q["plen"] if q["cls"] == "P" else None])
-    sheet("交叉碰撞（逐点）", "每一个交叉点。x、y 是楼内坐标 m。「不用处理」= 上下错开在深梁下也放得下。",
-          ["清单序号", "楼层", "等级", "x", "y", "上面的管线", "下面的管线", "区域", "要的高度", "缺", "平面问题", "重叠或平行长度 m"], [8, 10, 14, 7, 7, 46, 46, 30, 10, 8, 10, 14], rows)
+            a,b = q["a"],q["b"]
+            rows.append([q.get("g"),fl(key),MC.CLS_TXT.get(q["cls"], "可过深梁"), q["x"],q["y"],a["id"],b["id"],
+                         a["label"],b["label"],MC.ztxt(key,q["zt"],q["zh"]),q["R"],q["upper_base"],b["top"],
+                         q["clear_gap"],MC._gap(a,b),q["headroom"],q["lack"],q["sub"] or None,q["plen"] if q["cls"]=="P" else None])
+    sheet("交叉碰撞（逐点）", "位置为楼内坐标 m。逐点净距为上管底减下管顶，板底余量已扣操作空间，单位 mm。梁位仍须实测。",
+          ["组号","楼层","等级","X","Y","上段编号","下段编号","上管","下管","区域","占高","交叉处上管底 H","下管顶 H","净距","控制值","板底余量","梁下不足","平面问题","重叠长度 m"],
+          [9,14,16,10,10,18,18,48,48,32,10,20,14,12,12,13,14,14,16],rows)
     rows = []
     for key in ORDER:
         for q in D["res"][key]["single"]:
@@ -492,13 +465,13 @@ def write_xlsx(D, path):
     for key in ORDER:
         for s in D["res"][key]["special"]:
             rows.append([fl(key), s["kind"], s["what"], s["why"], s["fix"]])
-    sheet("专项核对", "宽风管、吊顶内喷头、水管和电气、室内机、空中输送轨道、行车。", ["楼层", "项目", "情况", "依据", "处理"], [10, 20, 70, 44, 70], rows)
-    rows = [["范围", "电施、水施、暖施、消施四套图（2026-12-16 版）里画了走向的管线。没有消火栓管、机械排烟风管、弱电桥架、工艺管、照明插座支线和灯具。"],
+    sheet("专项核对", "宽风管、原消防设施遮挡、水管和电气、室内机、空中输送轨道、行车。", ["楼层", "项目", "情况", "依据", "处理"], [10, 20, 70, 44, 70], rows)
+    rows = [["范围", "电施、水施、暖施已建模管线。本次不做二次喷淋，原喷淋待实测。没有消火栓管、机械排烟风管、弱电桥架、工艺管、照明插座支线和灯具。"],
             ["梁", "梁的平面位置和走向没有资料，每层只有主梁底、副梁底两个数（装修公司 11-13 实测）。较低的叫深梁，较高的叫浅梁。"],
-            ["假设", "板厚 %d；吊顶构造：彩钢板 50、轻钢龙骨 100；控制净高：26栋一层和 28栋一层 3000，货架上方 3900，其余 2600；桥架规格按电缆合计、填充率 40%% 估。" % MC.SLAB_T],
-            ["占高", "风管 50 + 高 + 100；桥架 300 + 高 + 40；喷淋干管 DN150 为 70 + 165 + 60；其余水管、冷媒管 50 + 管径 + 60；排水横支管另加坡降。"],
-            ["净距", "和桥架交叉 300、平行 400（GB 50303-2015 附录 F、GB 50054-2011 表 7.6.20）；其余交叉 100（GB 50303-2015 附录 G 注）。"],
-            ["依据的核实程度", "条文 2026-12-16 查自规范转载网站，表格是读图，只有一个来源，定稿前对一次纸质规范。排布次序是通行做法，没有查到国标或行标条文。"],
+            ["假设", "板厚 %d；吊顶构造：彩钢板 50、轻钢龙骨 100；洁净区吊顶下表面 2800。无吊顶区管底限值为两栋一层 3000，货架上方 3900，其余明装区 2600；桥架规格按电缆合计、填充率 40%% 估。" % MC.SLAB_T],
+            ["占高", "风管 50 + 高 + 100；桥架 300 + 高 + 40；水管、冷媒管 50 + 管径 + 60；排水横支管另加坡降。"],
+            ["净距", "初排控制值为桥架交叉 300、与一般管道平行 400，其他交叉 100。火灾危险介质及保温检修需按实际介质和专业要求加大。"],
+            ["依据的核实程度", "综合表用于协调标高。项目控制值、消防及检修空间由各专业按正式标准和实测梁位复核。"],
             ["性质", "底稿。要有资质的设计单位复核；所有结论要现场量过梁位以后才能定。"]]
     sheet("说明", "管线综合图（管综）%s" % DATE, ["项目", "内容"], [18, 150], rows)
     wb.save(path)
@@ -531,7 +504,7 @@ def main():
     tmp = tempfile.mkdtemp(prefix="rt_mep_")
     cache = os.path.join(tmp, "design.pkl")
     pickle.dump(D, open(cache, "wb"))
-    n_list = max(1, int(math.ceil(len(D["groups"]) / float(LIST_ROWS))))
+    n_list = len(list_pages(D["groups"]))
     plan = os.path.join(OUTDIR, "稔田厂区管线综合平面图_%s.dxf" % TAG)
     recs = _plan_run("mepcoord", "管线综合平面图", 3 + n_list + 2, "plan_coord", plan, "本层管线", tmp, cache)
     sysdxf = os.path.join(OUTDIR, "稔田厂区管线综合图表_%s.dxf" % TAG)

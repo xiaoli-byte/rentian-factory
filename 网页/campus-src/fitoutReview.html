@@ -1,0 +1,698 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>稔田厂区 · 装修材质会审</title>
+    <style>
+      :root {
+        font:
+          14px/1.5 -apple-system,
+          BlinkMacSystemFont,
+          'PingFang SC',
+          'Microsoft YaHei',
+          sans-serif;
+        color: #142e31;
+        --ink: #163637;
+        --sea: #07695d;
+        --edge: #d4dfdb;
+        --tint: #e4f3ed;
+        --shadow: 0 4px 20px #1e37392b, 0 1px 4px #142e3114;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #e8eeef;
+        overflow: hidden;
+        user-select: none;
+      }
+      canvas {
+        display: block;
+        outline: none;
+        cursor: grab;
+        touch-action: none;
+        width: 100%;
+        height: 100%;
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+        accent-color: var(--sea);
+      }
+      button {
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        font-weight: 550;
+        white-space: nowrap;
+        background: transparent;
+        border: none;
+        border-radius: 7px;
+        padding: 8px 13px;
+        transition:
+          background 0.12s,
+          color 0.12s;
+      }
+      button:hover {
+        background: #e6eeec;
+      }
+      button:focus-visible {
+        outline: 3px solid #eeaf4d;
+      }
+      button[aria-pressed='true'] {
+        background: var(--ink);
+        color: white;
+      }
+      svg {
+        width: 18px;
+        height: 18px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.65;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex-shrink: 0;
+      }
+      header,
+      nav,
+      .seg,
+      .line,
+      .brand,
+      .actions,
+      #tools,
+      .switches,
+      .foot {
+        display: flex;
+        align-items: center;
+      }
+      header {
+        height: 68px;
+        background: #fdfefd;
+        justify-content: space-between;
+        padding: 0 24px;
+        gap: 10px;
+        border-bottom: 1px solid #cedad9;
+        position: relative;
+        z-index: 3;
+      }
+      .brand {
+        gap: 12px;
+        font-size: 18px;
+        font-weight: 680;
+        letter-spacing: 0.6px;
+      }
+      .brand svg {
+        width: 34px;
+        height: 34px;
+        color: #0b6356;
+        stroke-width: 1.8;
+      }
+      .brand span {
+        font-size: 14px;
+        font-weight: 500;
+        color: #58716e;
+        padding-left: 14px;
+        border-left: 1px solid var(--edge);
+      }
+      nav {
+        gap: 10px;
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+      }
+      .seg {
+        background: #eef2f0;
+        border-radius: 9px;
+        padding: 3px;
+        gap: 2px;
+      }
+      .seg button {
+        padding: 6px 16px;
+        font-weight: 600;
+      }
+      .actions {
+        gap: 15px;
+      }
+      .actions button {
+        border: 1px solid #c7d4d1;
+      }
+      #date {
+        font-size: 12px;
+        color: #56716e;
+        text-align: right;
+        line-height: 1.45;
+        font-variant-numeric: tabular-nums;
+      }
+      #date b {
+        color: var(--sea);
+        font-weight: 600;
+        letter-spacing: 0.8px;
+      }
+      main {
+        position: fixed;
+        inset: 68px 0 0;
+        isolation: isolate;
+      }
+      .card {
+        background: #fffffff5;
+        border: 1px solid #ffffffda;
+        border-radius: 12px;
+        box-shadow: var(--shadow);
+        backdrop-filter: blur(16px);
+      }
+      #views,
+      #info,
+      #tools,
+      #more,
+      #list,
+      #hint {
+        position: absolute;
+        z-index: 1;
+      }
+      #views {
+        top: 19px;
+        left: 22px;
+        padding: 4px;
+        display: flex;
+        gap: 2px;
+        max-width: calc(100% - 105px);
+        overflow: auto;
+        scrollbar-width: none;
+      }
+      #views button {
+        padding: 8px 14px;
+        font-size: 13.5px;
+      }
+      #views button[aria-pressed='true'],
+      .switches button[aria-pressed='true'] {
+        background: var(--tint);
+        color: var(--sea);
+      }
+      #compare {
+        position:absolute;
+        z-index:1;
+        top:74px;left:22px;
+        padding:4px;
+        display:flex;
+        gap:3px;
+      }
+      #compare button {font-size:13px;padding:7px 11px}
+      #compare button[aria-pressed='true'] {background:var(--sea);color:white}
+      @media(max-width:700px){#compare{top:60px;left:12px}#compare button{font-size:12px;padding:6px 8px}}
+      #more {
+        right: 22px;
+        top: 19px;
+        display: grid;
+        gap: 3px;
+        padding: 4px;
+      }
+      #more button {
+        width: 39px;
+        height: 39px;
+        padding: 0;
+      }
+      #more #solo {
+        font-size: 12px;
+        line-height: 1.2;
+        white-space: pre-line;
+        color: var(--sea);
+        background: var(--tint);
+        font-weight: 650;
+      }
+      #more #solo[aria-pressed='true'] {
+        background: var(--sea);
+        color: white;
+      }
+      #more svg {
+        width: 20px;
+        height: 20px;
+      }
+      #info {
+        left: 22px;
+        bottom: 24px;
+        padding: 16px 19px;
+        width: 365px;
+        max-width: calc(100% - 44px);
+        pointer-events: none;
+      }
+      #info small {
+        font-weight: 600;
+        color: var(--sea);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+      #info small:before {
+        content: '';
+        display: inline-block;
+        background: var(--sea);
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+      }
+      h1 {
+        font-size: 19px;
+        font-weight: 650;
+        margin: 6px 0;
+        letter-spacing: 0.4px;
+      }
+      p {
+        margin: 0;
+      }
+      #notes {
+        font-size: 13px;
+        color: #496361;
+        line-height: 1.75;
+      }
+      #spec {
+        pointer-events: auto;
+        font-size: 12px;
+        line-height: 1.6;
+        margin-top: 7px;
+        color: #395953;
+        max-height: 19vh;
+        overflow: auto;
+      }
+      #spec summary {
+        font-weight: 600;
+        color: var(--sea);
+        cursor: pointer;
+      }
+      #spec p {
+        padding-top: 5px;
+        white-space: pre-wrap;
+      }
+      #finish {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        border-top: 1px solid #e0e8e6;
+        padding-top: 10px;
+        margin-top: 12px;
+        color: #324c4a;
+        font-size: 12px;
+      }
+      #swatch {
+        width: 20px;
+        height: 20px;
+        flex: none;
+        border-radius: 5px;
+        box-shadow: inset 0 0 0 1px #162b3029;
+      }
+      #tools {
+        right: 22px;
+        bottom: 24px;
+        padding: 6px;
+        gap: 8px;
+      }
+      .switches {
+        gap: 3px;
+      }
+      .switches button {
+        padding: 9px 12px;
+      }
+      label {
+        display: flex;
+        align-items: center;
+        font-size: 13px;
+        gap: 7px;
+        border-left: 1px solid var(--edge);
+        padding: 4px 9px 4px 15px;
+        white-space: nowrap;
+      }
+      input[type='range'] {
+        width: 92px;
+        cursor: pointer;
+      }
+      output {
+        font-size: 12px;
+        width: 27px;
+        font-variant-numeric: tabular-nums;
+      }
+      #hint {
+        right: 23px;
+        bottom: 91px;
+        background: #153032bd;
+        color: #fff;
+        padding: 6px 14px;
+        border-radius: 7px;
+        font-size: 12px;
+        pointer-events: none;
+      }
+      #list {
+        top: 13px;
+        right: 12px;
+        bottom: 12px;
+        width: min(365px, calc(100vw - 24px));
+        z-index: 2;
+        overflow: auto;
+        background: #fff;
+        box-shadow: var(--shadow);
+      }
+      #list .head {
+        position: sticky;
+        top: 0;
+        background: #fff;
+        padding: 15px 18px 9px;
+        border-bottom: 1px solid var(--edge);
+      }
+      .line {
+        justify-content: space-between;
+        gap: 10px;
+      }
+      #list h2 {
+        font-size: 18px;
+        margin: 0;
+      }
+      #list p {
+        font-size: 12px;
+        color: #5a7572;
+        line-height: 1.7;
+      }
+      #list input {
+        padding: 9px 10px;
+        width: 100%;
+        border-radius: 7px;
+        border: 1px solid var(--edge);
+        margin: 11px 0 3px;
+      }
+      #rows {
+        padding: 5px 10px 15px;
+      }
+      #rows button {
+        display: block;
+        text-align: left;
+        white-space: normal;
+        width: 100%;
+        padding: 10px 9px;
+      }
+      #rows span {
+        display: block;
+        font-size: 12px;
+        color: #5b7573;
+        margin-top: 3px;
+        font-weight: 400;
+      }
+      #rows b {
+        font-weight: 600;
+      }
+      #rows strong {
+        display: block;
+        font-size: 12px;
+        color: #217568;
+        padding: 11px 9px 6px;
+      }
+      #loading {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 4;
+        padding: 14px 21px;
+        font-size: 14px;
+        max-width: 85vw;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 1030px) {
+        .brand span,
+        #date {
+          display: none;
+        }
+        #info {
+          width: 315px;
+        }
+        #tools button {
+          padding: 9px;
+        }
+        input[type='range'] {
+          width: 74px;
+        }
+        #tools {
+          gap: 4px;
+        }
+      }
+      @media (max-width: 850px) {
+        #hint {
+          display: none;
+        }
+        #tools {
+          right: auto;
+          left: 50%;
+          transform: translateX(-50%);
+          bottom: 14px;
+        }
+        #info {
+          bottom: 85px;
+          left: 15px;
+          padding: 10px 14px;
+        }
+        #info small {
+          font-size: 11px;
+        }
+        h1 {
+          font-size: 17px;
+          margin: 3px 0;
+        }
+        #finish {
+          margin-top: 6px;
+          padding-top: 5px;
+        }
+        #notes {
+          font-size: 12px;
+        }
+        #views {
+          top: 12px;
+          left: 12px;
+          max-width: calc(100% - 77px);
+        }
+        #more {
+          right: 12px;
+          top: 12px;
+        }
+        header {
+          padding: 0 14px;
+        }
+        .seg button {
+          padding: 6px 12px;
+        }
+      }
+      @media (max-width: 650px) {
+        header {
+          height: 100px;
+          align-items: flex-start;
+          padding: 11px 12px;
+        }
+        .brand {
+          font-size: 16px;
+          gap: 7px;
+        }
+        .brand svg {
+          width: 27px;
+          height: 27px;
+        }
+        .brand span {
+          display: block;
+          font-size: 12px;
+          padding-left: 8px;
+        }
+        .actions {
+          gap: 9px;
+        }
+        .actions button {
+          font-size: 12px;
+          padding: 5px 8px;
+        }
+        main {
+          inset: 100px 0 0;
+        }
+        #date {
+          display: block;
+          font-size: 10px;
+        }
+        nav {
+          bottom: 8px;
+          gap: 5px;
+          width: calc(100% - 24px);
+        }
+        .seg {
+          flex: 1;
+        }
+        .seg button {
+          flex: 1;
+          padding: 5px 11px;
+        }
+        #views button {
+          padding: 6px 9px;
+          font-size: 12px;
+        }
+        #more button {
+          width: 32px;
+          height: 32px;
+        }
+        #info {
+          left: 10px;
+          bottom: 76px;
+          width: calc(100% - 20px);
+          max-width: none;
+        }
+        #info small {
+          font-size: 10px;
+        }
+        #info h1 {
+          font-size: 16px;
+        }
+        #info #notes {
+          line-height: 1.5;
+        }
+        #finish {
+          display: none;
+        }
+        #tools {
+          font-size: 12px;
+          justify-content: space-around;
+          padding: 5px;
+          width: calc(100% - 20px);
+          bottom: 10px;
+        }
+        #tools button {
+          padding: 6px 8px;
+          flex-direction: column;
+          gap: 1px;
+        }
+        label {
+          font-size: 12px;
+          padding: 5px 0 5px 9px;
+          gap: 3px;
+        }
+        input[type='range'] {
+          width: clamp(62px, 19vw, 120px);
+        }
+        #tools svg {
+          width: 16px;
+          height: 16px;
+        }
+      }
+      @media (max-height: 550px) {
+        #info {
+          display: none;
+        }
+        #tools {
+          bottom: 8px;
+        }
+        #views {
+          top: 8px;
+        }
+        #hint {
+          display: none;
+        }
+      }
+      @media (max-width: 380px) {
+        #date {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 34 34">
+          <path d="M3 29V9l10-5v25m0-18 10-5v23m0-15 8-4v19H3m5-16v2m0 5v2m10-7v2m0 5v2m9-6v2" /></svg
+        >稔田厂区<span>装修材质会审</span>
+      </div>
+      <nav aria-label="切换楼层">
+        <div class="seg" id="building">
+          <button data-b="26">26 栋</button><button data-b="28">28 栋</button>
+        </div>
+        <div class="seg" id="floor">
+          <button data-f="1F">1F</button><button data-f="2F">2F</button><button data-f="3F">3F</button>
+        </div>
+      </nav>
+      <div class="actions">
+        <div id="date"><b>2026.12.20</b><br />变更 04</div>
+        <button id="catalog">
+          <svg viewBox="0 0 24 24">
+            <path d="M4 5h2v2H4zM4 11h2v2H4zM4 17h2v2H4zM10 6h10M10 12h10M10 18h10" /></svg
+          >构件表
+        </button>
+      </div>
+    </header>
+    <main>
+      <div id="views" class="card" aria-label="预设视角"></div>
+      <div id="compare" class="card" role="group" aria-label="车缝隔墙借光方案" hidden>
+        <button id="issued">12.20 原墙</button>
+        <button id="proposed">拟增 3 樘观察窗</button>
+      </div>
+      <div id="more" class="card">
+        <button id="solo" hidden aria-label="单看构件" title="单独查看所选构件">单看<br />构件</button>
+        <button title="回到当前视角" id="home" aria-label="复位">
+          <svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.2 8.2 0 1 1 2 8" /></svg>
+        </button>
+        <button title="全屏" id="full" aria-label="全屏">
+          <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" /></svg>
+        </button>
+      </div>
+      <div id="info" class="card">
+        <small id="tag"></small>
+        <h1></h1>
+        <p id="notes"></p>
+        <details id="spec" hidden>
+          <summary>建施-03 门窗表备注</summary>
+          <p></p>
+        </details>
+        <div id="finish"><i id="swatch"></i><span></span></div>
+      </div>
+      <div id="hint">拖动旋转　右键平移　滚轮缩放　点击查看构件</div>
+      <div id="tools" class="card">
+        <div class="switches">
+          <button id="equipment">
+            <svg viewBox="0 0 24 24"><path d="M3 20h18M5 20V9l6 3V7l5 3V4h3v16M9 16h1m4 0h1" /></svg>设备
+          </button>
+          <button id="ceiling">
+            <svg viewBox="0 0 24 24"><path d="M3 10l9-6 9 6-9 6zM3 14l9 6 9-6M8 7l9 6m0-6-9 6" /></svg><span id="soffit">顶面</span>
+          </button>
+          <button id="mep">
+            <svg viewBox="0 0 24 24"><path d="M3 5h11a5 5 0 0 1 5 5v10h-6v-9H3zM6 4v8m6 5h8" /></svg>机电
+          </button>
+        </div>
+        <label for="door" title="平开门旋转，卷帘门同步升降"
+          >开度<input id="door" type="range" min="0" max="90" step="1" value="0" /><output>0°</output></label
+        >
+      </div>
+      <aside id="list" class="card" hidden>
+        <div class="head">
+          <div class="line">
+            <h2>按编号定位</h2>
+            <button id="close" aria-label="关闭构件表">
+              <svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5" /></svg>
+            </button>
+          </div>
+          <p id="total"></p>
+          <p>色号、五金和板缝为示意，选样以确认件为准。</p>
+          <input id="search" type="search" placeholder="输入编号、材料或房间名" aria-label="搜索构件" />
+        </div>
+        <div id="rows"></div>
+      </aside>
+      <div id="loading" class="card" role="status">正在载入模型…</div>
+    </main>
+    <!--MODELS-->
+    <script type="application/json" id="floors">
+      /*FLOORS*/
+    </script>
+    <script>
+      /*VIEWER*/
+    </script>
+  </body>
+</html>
