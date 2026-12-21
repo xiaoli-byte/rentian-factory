@@ -109,6 +109,27 @@ for(const file of ['网页/campus-src/campus_data.json','网页/campus-src/indus
 for(const item of ['cinemaV2','detailV2']){const f=fromRoot('模型/纪录片版V2/制作工具',item+'.tsx'); if(existsSync(f))content.set('网页/campus-src/'+item+'.tsx',readFileSync(f));}
 const get=(file:string)=>{if(!content.has(file)) throw new Error('Missing '+file);return content.get(file)!;};
 const base='网页/campus-src/';
+// 同一批生成的六层必须一起加载。旧素材包和观察窗比选仍可单独构建。
+const staging=argPath('--fitout')||process.env.RT_FIT_DIR||fromRoot('.local/fitout');
+const ready=path.join(staging,'ready.json');
+const useRelease=!process.argv.includes('--v61')&&!process.argv.includes('--pbr-floors')
+  && !process.argv.includes('--legacy-floors') && (!!argPath('--fitout')||(!fromHead&&existsSync(ready)));
+const floorKeys=['26-1F','26-2F','26-3F','28-1F','28-2F','28-3F'];
+if(useRelease){
+  const release=JSON.parse(readFileSync(ready,'utf8'));
+  const filename=base+'campus_data.json';
+  const data=JSON.parse(get(filename).toString('utf8'));
+  for(const k of floorKeys){
+    const q=release.floors[k], [b,lv]=k.split('-');
+    if(!q?.lamps?.length||!q?.audit||!existsSync(path.join(staging,k+'.glb'))) throw Error('缺少本批装修模型 '+k);
+    data.blevels[b][lv]=q.level;
+    data.fitout[k]={...data.fitout[k],lamps:q.lamps,ac:q.ac,pipes:[],ceiling:q.audit.returns>0||k==='28-3F'};
+    if(q.audit.returns)data.floors[k].title=data.floors[k].title.replace('（无尘）','（十万级无尘）');
+  }
+  data.fitoutRelease={layout:release.layout,floors:release.floors};
+  content.set(filename,Buffer.from(JSON.stringify(data)));
+  console.log('六层装修模型',staging);
+}
 const source=get(base+'campus.ts').toString('utf8').replaceAll('\r\n','\n');
 const section=(s:string,first:string,last:string,payload:string)=>{
   const a=s.indexOf(first),b=s.indexOf(last,a+first.length);
@@ -145,9 +166,8 @@ if(!splitDir) inject('const cap = tr(...c); return','const cap = tr(...c); src =
 inject('renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));','renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));');
 inject('renderer.setSize(W, H, false);','renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5,Math.sqrt(2250000/(W*H))));renderer.setSize(W, H, false);');
 const doc=base+'documentary.tsx';
-content.set(doc,Buffer.from(get(doc).toString('utf8')
+content.set(doc,Buffer.from("import { cinematicSky } from './cinemaV2';\n"+get(doc).toString('utf8')
  .replace('const sky=daylight()', 'const sky=cinematicSky()')
- .replace("import { FIT }", "import { cinematicSky } from './cinemaV2';\nimport { FIT }")
  .replace("V(-24,6,41),aim:V(6,6,17)","V(-23,5.3,40),aim:V(4,7.7,15)")
  .replace("V(-85,56,42),aim:V(11,5,-24)", "V(-91,50,39),aim:V(11,6,-24)")
  .replace('V(-72,89,62)','V(-88,64,41)')
@@ -355,11 +375,16 @@ embed+=execFileSync('python',['-X','utf8','-c',pack],{cwd:root,maxBuffer:1500000
 }
 // 12-16 楼上 2F / 3F 换成 楼上各层 的现行模型（布局一改 build_floors_upper 就重导），不用素材包里 12-14 的纪录片版 PBR 快照，
 // 否则三维页会落后于楼上各层的修改（同 buildDocumentary.mts --draft 的做法）。加 --pbr-floors 保留素材包里的快照。
-if(!process.argv.includes('--pbr-floors'))for(const k of ['26-2F','26-3F','28-2F','28-3F']){
-  const raw=readFileSync(fromRoot('网页/楼上各层/model/'+k+'.glb'));
+if(!process.argv.includes('--pbr-floors'))for(const k of floorKeys){
+  if(!useRelease && k.endsWith('1F'))continue;
+  const raw=readFileSync(useRelease?path.join(staging,k+'.glb'):fromRoot('网页/楼上各层/model/'+k+'.glb'));
   if(raw.toString('ascii',0,4)!=='glTF'||raw.readUInt32LE(8)!==raw.length)throw Error('Bad GLB 楼上各层 '+k);
   const id='floors/'+k+'.json';
   const block=new RegExp('<script type="application/octet-stream" id="'+id.replace(/[./-]/g,'\\$&')+'">[^<]*</script>\\n');
+  if(k.endsWith('1F')&&!block.test(embed)){
+    embed+=bin(id,gzipSync(raw,{level:6}).toString('base64'));
+    continue;
+  }
   if(!block.test(embed))throw Error('素材里没有 '+id);
   embed=embed.replace(block,()=>bin(id,gzipSync(raw,{level:6}).toString('base64')));
 }

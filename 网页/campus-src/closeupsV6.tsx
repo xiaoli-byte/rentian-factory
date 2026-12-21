@@ -1,3 +1,5 @@
+import {fitoutRelease} from './fitout';
+
 // Eye and aim are in the campus coordinate system, metres, +Y up.
 export const closeups=[
   {id:'lift',zh:'货梯',en:'Lift',title:'货梯厅门',full:'Freight lift landing',b:'26',floor:'2F',eye:[9.44,6.91,-12.95],aim:[10.94,6.87,-16],lens:56,parent:'sewing',links:['hardware','conveyor','cassette']},
@@ -9,6 +11,46 @@ export const closeups=[
   {id:'cassette',zh:'天花机',en:'Cassette',title:'嵌入灯与四向天花机',full:'Recessed lighting and air conditioning',b:'28',floor:'2F',eye:[14.22,7.32,-38.36],aim:[14.18,8.36,-40.36],lens:49,parent:'production',links:['linear','lift','production']},
   {id:'linear',zh:'吊灯',en:'Lighting',title:'线性灯具与吊装件',full:'Suspended linear lighting',b:'26',floor:'2F',eye:[19.12,7.52,-5.19],aim:[19.33,8.46,-7.3],lens:48,parent:'sewing',links:['cassette','sewing','hardware']},
 ];
+if(fitoutRelease){
+  type Spot = [number,number,number];
+  const items:typeof closeups=[];
+  function add(key:string,ref:string,id:string,zh:string,en:string,title:string,full:string,parent:string,
+      links:string[],eye:Spot,aim:Spot,lens=54){
+    const f=fitoutRelease!.floors[key];
+    const opening=f.proposal?.find(p=>p.ref===ref);
+    const xy=opening?[opening.seg[0],(opening.seg[1]+opening.seg[3])/2]:
+      ref==='center'?[f.width/2,f.depth/2]:f.details[ref];
+    if(!xy)throw Error('缺少导览构件 '+key+' '+ref);
+    const world=([dx,dy,h]:Spot)=>[f.origin[0]+xy[0]+dx,f.level+h,-f.origin[1]-xy[1]-dy];
+    const [b,floor]=key.split('-');
+    items.push({id,zh,en,title,full,parent,links,b,floor,eye:world(eye),aim:world(aim),lens});
+  }
+  if(fitoutRelease.floors['26-2F'].proposal?.length){
+    add('26-2F','GC-02','sewingLight','车缝借光','Sewing windows','车缝区 · 拟增观察窗','Sewing area · proposed internal windows',
+      'sewing',['sewing','demountable','observation'],[-6.94,-3.85,1.93],[0,.21,1.56],58);
+  }
+  if(fitoutRelease.floors['26-1F'].exposed){
+    add('26-1F','center','soffit','注塑原顶','Open soffit','注塑一层 · 明装无吊顶（梁位示意）','Injection area · exposed soffit, indicative beam positions',
+      'press',['dustWall','press','bridge'],[-1.8,-17.1,2.2],[1.8,-5.75,4.04],63);
+  }
+  add('28-2F','J05','observation','洁净观察窗','Flush glazing','双面齐平乙级防火窗 · J05','Flush fire-rated observation window · J05',
+    'production',['returnAir','assemblyWall','production'],[-1.46,1.36,1.53],[0,-.14,1.42],63);
+  add('28-2F','R04','returnAir','回风柱','Air return','低位回风百叶 · R04','Low-level return grille · R04',
+    'production',['observation','assemblyWall','production'],[-1.17,1.46,1.12],[-.16,-.15,.68],66);
+  add('26-3F','J05','assemblyWall','岩棉彩钢板','Steel panels','岩棉芯洁净彩钢板与观察窗','Rock wool cleanroom panels and glazing',
+    'packing',['returnAir','observation','packing'],[-1.48,2.38,1.54],[0,.18,1.36],60);
+  add('26-1F','M1221a','dustWall','注塑隔墙','Injection area','注塑防尘区 · 彩钢板与砌块复合隔墙','Injection area · lined masonry wall',
+    'press',['press','inspection','assemblyWall'],[-1.95,-3.48,1.57],[0,-1.3,1.46],62);
+  add('28-1F','C2810','inspection','检验窗','Inspection','检验区观察窗 · C2810','Inspection window · C2810',
+    'warehouse',['batteryDoor','dustWall','warehouse'],[.8,-2.66,1.56],[-.25,0,1.34],56);
+  add('28-1F','M1221b','batteryDoor','电池仓门','Fire doors','电池仓甲级防火门与防静电房单扇门','Battery store and ESD room doors',
+    'warehouse',['inspection','hardware','warehouse'],[-2.8,-1.6,1.57],[-.54,1.46,1.24]);
+  add('26-2F','demag','demountable','装配式隔墙','Partitions','冲磁房与排废房 · 装配式隔墙','Demountable partitions',
+    'sewing',['sewing','assemblyWall','hardware'],[-1.65,-.92,1.52],[0,.15,1.29],64);
+  add('28-3F','BL6028','officeGlass','玻璃隔断','Glass wall','实验室落地玻璃隔断 · BL6028','Full height glass partition · BL6028',
+    'office',['office','inside','inspection'],[2.02,-2.8,1.53],[0,.02,1.35]);
+  closeups.unshift(...items);
+}
 export function detailsMenu(main:HTMLElement,tr:(zh:string,en:string)=>string,go:(id:string)=>void){
   const menu=document.createElement('select');menu.id='details6';
   const title=tr('建筑细节','Details');menu.setAttribute('aria-label',title);

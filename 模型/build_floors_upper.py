@@ -267,7 +267,7 @@ def font(key="cnb"):
     paths = {"cn": r"C:\Windows\Fonts\msyh.ttc", "cnb": r"C:\Windows\Fonts\msyhbd.ttc"}
     if key not in FONTS:
         try:
-            FONTS[key] = bpy.data.fonts.load(paths[key], check_existing=True)
+            FONTS[key] = bpy.data.fonts.load(os.environ.get("FU_FONT") or paths[key], check_existing=True)
         except Exception:
             FONTS[key] = None
     return FONTS[key]
@@ -593,7 +593,11 @@ def toilet_fixtures(mb, key):
             mb.pbox(x0, y0, x1, y1, 0.46, 1.04, "toilet")
             continue
         x, y = (x0+x1)/2, (y0+y1)/2
-        if key == "26栋2F":
+        if key == "28栋1F":
+            north = y > sum(wc["clip"][1::2]) / 2
+            front = wc["clip"][3] - 1.23 if north else wc["clip"][1] + 1.33
+            cubicle_leaf(mb, x-.30, front, math.radians(15 if north else -15))
+        elif key == "26栋2F":
             north = y > 48
             cubicle_leaf(mb, x+0.30, 48.69 if north else 47.35, math.radians(165 if north else 195))
         else:
@@ -613,7 +617,23 @@ def toilet_fixtures(mb, key):
         for x in basins:
             mb.pbox(x-0.225, b+0.06, x+0.225, b+0.41, 0.82, 0.86, "toilet")
 
-    if key == "26栋2F":
+    if key == "28栋1F":
+        x0, y0, _, y1 = wc["clip"]
+        counter(x0+3.31, y1-.55, x0+4.84, y1, [x0+3.70, x0+4.45])
+        for north in (True, False):
+            wall = y1 if north else y0+.10
+            front = wall + (-1.23 if north else 1.23)
+            start = x0+.1
+            for fx in sorted(wc["fixtures"], key=lambda f: f["box"][0]):
+                a,b,c,d = fx["box"]
+                if ((b+d) > y0+y1) != north:
+                    continue
+                x = (a+c)/2
+                mb.pbox(x+.525, min(front,wall), x+.545, max(front,wall), WC_BOTTOM, WC_TOP, "part")
+                mb.pbox(start, front-.01, x-.30, front+.01, WC_BOTTOM, WC_TOP, "part")
+                start = x+.30
+            mb.pbox(start, front-.01, x0+3.31, front+.01, WC_BOTTOM, WC_TOP, "part")
+    elif key == "26栋2F":
         counter(15.60, 49.29, 17.72, 49.89, [16.241, 17.086])
         for wall, front in [(46.13, 47.30), (49.89, 48.74)]:
             end = 12.58
@@ -641,11 +661,12 @@ def toilet_fixtures(mb, key):
         counter(14.87+dx, 46.19, 16.01+dx, 46.69, [15.44+dx])
 
 
-def cores(mb, Ct):
+def cores(mb, Ct, fitted=False):
     toilet_fixtures(mb, CUR["key"])
     for c in fl_cores(CUR["fl"]):
         r = c["rects"][0]
-        mb.pbox(r[0], r[1], r[2], r[3], 0, 0.004, "core_fl")
+        if not fitted:
+            mb.pbox(r[0], r[1], r[2], r[3], 0, 0.004, "core_fl")
         cdoor = c["doors"][0] if c["doors"] else [r[0], r[3], r[2], r[3]]
         if "楼梯" in c["name"]:
             stairs(mb, r, cdoor)
@@ -2388,7 +2409,8 @@ def label_en(r, a, span, cross, cap):
 
 
 # =============================================================================== 组装、导出
-def build_floor(key):
+def build_floor(key, fitted=False):
+    """fitted 时由 fitout 程序按门窗表和最新机电数据提供围护及装修层。"""
     global H_EXT
     fl = FLOORS[key]
     H_EXT = fl.get("clear_h", 3.9)                      # 11-17：层内净高按实测图（楼板底）
@@ -2397,20 +2419,25 @@ def build_floor(key):
     C = coll(key)
     Ct = coll(key + "_文字")
     mb = MB()
-    shell(mb, key)
-    mb.build(key + "_结构", C)
-    floors(mb, fl)
-    mb.build(key + "_地面", C)
-    cores(mb, Ct)
+    if not fitted:
+        shell(mb, key)
+        mb.build(key + "_结构", C)
+        floors(mb, fl)
+        mb.build(key + "_地面", C)
+    cores(mb, Ct, fitted)
     mb.build(key + "_楼梯电梯", C)
     bridge(mb, Ct, key, C)
     mb.build(key + "_连廊", C)
-    extra = entries_model(mb, fl, Ct)
-    walls(mb, fl, extra)
-    fences(mb, fl)
-    mb.build(key + "_隔墙", C)
-    door_leaves(mb, fl)
-    mb.build(key + "_门扇", C)                          # 没有门扇的楼层不出这个物体（MB.build 没面就不建）
+    if not fitted:
+        extra = entries_model(mb, fl, Ct)
+        walls(mb, fl, extra)
+        fences(mb, fl)
+        mb.build(key + "_隔墙", C)
+        door_leaves(mb, fl)
+        mb.build(key + "_门扇", C)
+    else:
+        fences(mb, fl)
+        mb.build(key + "_围网", C)
     lines_model(mb, fl, Ct)
     mbp = MB()
     equip_model(mb, fl, mbp)
@@ -2434,9 +2461,10 @@ def build():
     print("BUILD_OK")
 
 
-def export_web():
+def export_web(extras=False, keys=None, output=None):
     """每层一个 GLB：文字转扁平网格（不挤出、降低曲线精度）。"""
-    os.makedirs(WEB_DIR, exist_ok=True)
+    output = output or WEB_DIR
+    os.makedirs(output, exist_ok=True)
     dg = bpy.context.evaluated_depsgraph_get()
     for ob in [o for o in bpy.data.objects if o.type == "FONT"]:
         ob.data.extrude = 0.0
@@ -2449,14 +2477,23 @@ def export_web():
         for c in ob.users_collection:
             c.objects.link(nob)
         bpy.data.objects.remove(ob)
-    for key, fk in FILE_KEY.items():
+    for key, fk in (keys or FILE_KEY).items():
         show = (key, key + "_文字")
-        for lc in bpy.context.view_layer.layer_collection.children:
-            lc.exclude = lc.name not in show
-        path = os.path.join(WEB_DIR, fk + ".glb")
-        bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_visible=True, export_apply=True,
+        if extras:
+            # 新版按工种分多级子集合，避免顶层 exclude 影响子集合的可见性。
+            bpy.context.view_layer.update()
+            bpy.ops.object.select_all(action="DESELECT")
+            for name in show:
+                if name in bpy.data.collections:
+                    for ob in bpy.data.collections[name].all_objects:
+                        ob.select_set(True)
+        else:
+            for lc in bpy.context.view_layer.layer_collection.children:
+                lc.exclude = lc.name not in show
+        path = os.path.join(output, fk + ".glb")
+        bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=extras, use_visible=True, export_apply=True,
                                   export_yup=True, export_texcoords=False, export_normals=True,
-                                  export_cameras=False, export_lights=False)
+                                  export_cameras=False, export_lights=False, export_extras=extras)
         print("web saved", path, os.path.getsize(path))
 
 

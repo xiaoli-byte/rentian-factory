@@ -22,6 +22,7 @@ export function upgrade({base,doc,content,patch,inject}:Context){
     "import { streetV6 } from './streetV6';",
     "import { surfacesV6 } from './surfacesV6';",
     'function detailBuilding(root:THREE.Object3D,k:string){',
+    '  if(fitoutRelease && (k==="1F" || fitoutRelease.floors[k]))return;',
     '  surfacesV6(root,k,k==="1F"?mats1:undefined); doorsV6(root,k,k==="1F"?L:undefined); windowsV6(root,k); liftV6(root,k);',
     '}', 'import { makeTour }'
   ].join('\n'));
@@ -38,7 +39,7 @@ export function upgrade({base,doc,content,patch,inject}:Context){
     .replace('import ADJUST from \'./fit_adjust.json\';', "import { fixturesV6,lampPositionsV6 } from './fixturesV6';\nimport { useField } from './lightFieldV6';")
     .replace(/  const lamp=new THREE\.MeshStandardMaterial.*\n  const channel=.*\n/,'')
     .replace('    key.intensity=fill.intensity=0;', '    key.intensity=fill.intensity=0;useField();')
-    .replace('const lampCoords:THREE.Vector3[]=[];', 'const lamps=lampPositionsV6(id,height);\n    const lampCoords=lamps.map(({x,y,h})=>V(xx+x,floor+h-.26,-yy-y));\n    useField(id,lamps,xx,-yy,floor,height,width,depth);')
+    .replace('const lampCoords:THREE.Vector3[]=[];', 'const lamps=lampPositionsV6(id,height);\n    const lampCoords=lamps.map(({x,y,h})=>V(xx+x,floor+h-.26,-yy-y));\n    useField(id,lamps,xx,-yy,floor,height,width,depth,fitted?.proposal);')
     .replace('    const hangers:THREE.Matrix4[]=[];\n','')
     .replace(/    for\(const \[x0,y0,w,d\] of fit\.lamps\)\{[\s\S]*?(?=    if\(!cache\.has\(id\)\))/,'')
     .replace(/      if\(hangers\.length\)\{[\s\S]*?(?=      for\(const \[mat,matrices\])/,'      fixturesV6(group,id,height);\n')

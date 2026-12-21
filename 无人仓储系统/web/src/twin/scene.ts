@@ -10,7 +10,7 @@ export interface CellGeo {
   id: string; kind: string; row: string; wx: number; d: 1 | -1; yc: number; L: number; W: number; H: number;
   xr: number; ly: number; c0: number; ce: number; xv: number; xn: number; xb: number; xs: number; stop: { x: number; y: number; yaw: number };
 }
-export interface Room { name: string; kind: 'wall' | 'open' | 'walk' | 'core'; rects: number[][]; doors?: number[][]; area?: number; need?: number; note?: string; fence?: boolean; racks?: number[][]; benches?: number[][] }
+export interface Room { name: string; kind: 'wall' | 'open' | 'walk' | 'core'; rects: number[][]; doors?: number[][]; area?: number; need?: number; note?: string; fence?: boolean; racks?: number[][]; benches?: number[][]; glazing?: 'full' | 'upper'; windows?: number[][] }
 type Open = Record<string, Array<[number, number, number]>>;
 export interface Layout {
   buildings: Array<{ id: string; model: string; use: string; ox: number; oy: number; w: number; d: number; open: Open; cols?: number[][] }>;
@@ -343,9 +343,16 @@ function craneBridge(scene: THREE.Scene, K: NonNullable<Layout['CRANE26']>, c: N
   return D;
 }
 
-export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { site?: boolean; shell?: boolean } = {}) {
+export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { site?: boolean; shell?: boolean; fitted?: boolean } = {}) {
+  // 装修 GLB 自带门窗、楼梯、风淋和分区面层。保留设备、围网、物流和划线，不修改仿真共用的布局。
+  if (opts.fitted) L = { ...L, WALL26: [], XDOOR26: [], SEAL26: [], CARGO26: [],
+    PART26: [], EXIT26: [], FIRE26: undefined, CAT_ZONES: [] };
   const b = new Batcher(mats);
-  const B = b.B.bind(b), C = b.C.bind(b), S = b.S.bind(b);
+  const B: Batcher['B'] = (...args) => {
+    if (opts.fitted && /^(zone|zoneW|zoneR|zoneG)$/.test(args[6])) return;
+    b.B(...args);
+  };
+  const C = b.C.bind(b), S = b.S.bind(b);
   // 成品托盘货架上的货单独一组（fgStatic）：有仿真的页面把它藏掉，改由 FgDyn 按仿真画
   const fb = L.FG_POS?.length ? new Batcher(mats) : null;
   const [b28, b26] = L.buildings;
@@ -393,7 +400,7 @@ export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { s
   // 12-16 两栋连廊门洞改 3.2 m 高（12-15 用户「按照3200」，layout.ts OPEN28 / layout_26.py；输送线底下净高同日调到 2.2 m，箱顶约 3.05 m）。
   // 厂区三维页（shell: false）的楼外壳是厂区模型（build_campus.py 11-19 导出的 网页/model/*.glb），连廊门洞还开到 3.6 m、墙厚 0.2 m →
   // 在洞口上面补一截墙（同 SEAL26 补墙）。自己画外壳的页面按 open 的高度开洞，不用补。厂区模型重新导出、门洞改到 3.2 以后删掉这段
-  if (opts.shell === false) {
+  if (opts.shell === false && !opts.fitted) {
     const SHELL_LINK_H = 3.6, WT = 0.2;
     const heads: Array<[typeof b28, 'N' | 'S', [number, number]]> = [[b26, 'N', L.LINK_X], [b28, 'S', L.LINK28_X]];
     for (const [bd, side, lx] of heads) for (const [a, c, h] of bd.open[side] || []) {
@@ -414,6 +421,7 @@ export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { s
   const rooms = (list: Room[], toW: (r: number[]) => number[], bd: typeof b28) => {
     for (const r0 of list) {
       const r: Room = { ...r0, rects: r0.rects.map(toW), doors: (r0.doors ?? []).map(toW), racks: (r0.racks ?? []).map(toW), windows: (r0.windows ?? []).map(toW) };
+      if (opts.fitted && (r.kind === 'core' || r.name === '洗手间')) continue;
       if (r.kind === 'core' && (r.name.includes('楼梯') || r.name.includes('电房'))) {   // 电房（11-11：两栋的电房都不能拆）和楼梯间一样画成到顶的实心块
         // 12-04 用户截图框住两栋 1F 两个楼梯间朝车间那面「我记得两栋楼的这里都是有门的，为什么你不画出来，你先去看原始图纸」：
         // 匠芯 11-13 实测原始平面图（26栋、28栋 一楼）和 1幢消防图上，西北、西南楼梯间朝车间那面墙西头都有门，往楼梯间里开
@@ -638,6 +646,7 @@ export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { s
         for (let yy = y0 + 0.2; yy + 1.1 <= y1 - 0.2 + 1e-6; yy += 1.2) { B(x1 - 0.5, yy, 0, x1 - 0.04, yy + 1.1, 1.65, 'vest'); B(x1 - 0.52, yy + 0.53, 0.75, x1 - 0.5, yy + 0.57, 1.2, 'dark'); }
         B(x0 + 0.25, y0 + 0.1, 0, x0 + 1.55, y0 + 0.95, 0.3, 'dark');
       }
+      if (opts.fitted && !r.fence) continue;
       const wallH = r.name === '电子仓防静电房' || r.name === '成品仓' ? 4.2 : 3.0;   // 11-17 防静电房的隔断在货架中缝、封到梁底（货架 3.4 m 高，3 m 的墙会埋在货架里）；11-18 成品仓隔墙到顶
       // 西墙人员门南端为轴向西开，电池仓双扇甲级防火门向南开，均画全开状态复核通道。门段已经换成世界坐标。
       const storageDoors = (r.doors ?? []).filter(([x0, y0, x1, y1]) =>
@@ -711,7 +720,7 @@ export function buildStatic(scene: THREE.Scene, L: Layout, mats: Mats, opts: { s
     }
   };
   rooms(L.ROOMS28, (q) => [q[0] + b28.ox, q[1] + b28.oy, q[2] + b28.ox, q[3] + b28.oy], b28);
-  if (L.ESD28) for (const [x0, y0, x1] of L.ESD28.doors) {   // 11-17 防静电房两头的快速卷帘门：门头封板 + 卷帘箱 + 两边导轨（门开着画，机器人照常进出）
+  if (!opts.fitted && L.ESD28) for (const [x0, y0, x1] of L.ESD28.doors) {   // 11-17 防静电房两头的快速卷帘门：门头封板 + 卷帘箱 + 两边导轨（门开着画，机器人照常进出）
     // 12-16 两樘合成一樘 3.69 × 4.0 m（wh28_unmanned.ts ESD28）：门洞净高 3.8 → 4.0（导轨到 4.0，门头封板 4.0 到隔墙顶 4.2，卷帘箱贴在门头外面）。此前门洞按 3.8 画
     const [a, b, y] = [x0 + b28.ox, x1 + b28.ox, y0 + b28.oy], dh = 4.0;
     B(a, y - 0.06, dh, b, y + 0.06, 4.2, 'part'); B(a, y - 0.2, dh, b, y + 0.2, 4.2, 'dark');
