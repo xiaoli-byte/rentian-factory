@@ -4,6 +4,15 @@
 !/.gitignore
 !/README.md
 
+# 供部署机直接拉取的静态包。仅放行该版本的网页分卷及还原工具。
+!/deploy/
+/deploy/*
+!/deploy/.gitattributes
+!/deploy/README.md
+!/deploy/unpack.py
+!/deploy/release.json
+!/deploy/rentian-site-20261221-05.zip.[0-9][0-9][0-9]
+
 # 通用
 __pycache__/
 *.pyc
