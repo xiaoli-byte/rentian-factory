@@ -2060,3 +2060,37 @@ NOTES.update({'12-17 南墙挪到东墙壁柱（ly 10.76–11.28）北面：中�
     "South wall moved to the north face of the east-wall pilaster (y 10.76–11.28) on 17 Dec: central feeding room x 20.36–26.85, y 11.38–24.66, 6.49 × 13.28 ≈ 86 m² (the north wall is on the south face of another east-wall pilaster, which belongs entirely to the mould store and carries the south end of crane 3). Walled in (200 mm blockwork to the slab soffit); the west wall is also the edge of the clean zone and has 5 observation windows along its whole length (fixed class A fire windows 2250 × 1800, sill 0.8 m). The south wall is the raw-material store's north wall, with a 2.4 m class A fire door to the store (held open, closes on alarm); at the west end of the north wall a 1.6 m class A fire door faces the east aisle (opens into the feeding room); the mould store is to the north. 4 central dryers, a dehumidifier unit and 3 vacuum pumps stand against the east wall with the distribution station in front and a shelf rack in the north part; the strip added on the west (about 1.7 m wide) is kept clear for pallet jacks and people. The feeding room is outside the clean zone: trucks park at the north-east corner; resin comes in by pallet jack through the north-east exit, along the east aisle and through the feeding room's north door, then through the feeding room into the raw-material store (the intake door in the store's east wall was dropped on 17 Dec); bag opening and vacuum-pump exhaust need local extraction. Pipes run about 3.9 m up: from the distribution station west along the store's north wall, through the feeding room's west wall (edge of the clean zone), south along the store's west wall, west at the south end into the pipe gallery (about 2.6 m up), then north along it with one branch per machine. Pallet count and dryer and pump numbers are estimates (no consumption data yet); to be set by the moulding department",
     '12-17 品质室并进来（用户框成「原材料仓库」），北墙挪到东墙壁柱北面（「柱子左边划线给中央供料」）：东南角，lx 20.36–26.85、ly 4.1–11.38，6.49 × 7.28 ≈ 47 ㎡，南边是电房；整托树脂 7 托（西墙边 4 托、中间 2 托、东北角 1 托，离墙 ≥ 0.5 m），按丙类中间仓库做（塑料粒子是丙类，GB 50016 第 3.3.6 条：用防火墙和耐火极限 ≥ 1.50 h 的不燃楼板与其他部位分隔）；墙 200 厚砌块到楼板底，西墙同时是洁净区的边，西墙 3 樘观察窗（固定式甲级防火窗 1950 × 1800，窗台 0.8 m，同供料间西墙），南墙是电房北墙（现有墙，按防火墙要求核）。只有北墙一樘 2.4 m 甲级防火门通中央供料间（平时开着、报警自动关）：12-17 东外墙进料门取消，原料从东北出口进、经东侧通道和供料间进仓；面积 ≤ 100 ㎡ 设 1 个出口，请消防设计核。最终以消防设计 / 审图为准；托盘数是估的':
     'Raw-material store, QC room merged in on 17 Dec (the user marked both as one "raw-material warehouse"), north wall moved to the north face of the east-wall pilaster ("give the part left of that column to central feeding"): SE corner, x 20.36–26.85, y 4.1–11.38, 6.49 × 7.28 ≈ 47 m², with the electrical room to the south; 7 full pallets of resin (4 along the west wall, 2 in the middle, 1 in the NE corner, ≥ 0.5 m off the walls). Built as a class C intermediate store (plastic pellets are class C; GB 50016 cl. 3.3.6: separated from other parts by fire walls and a non-combustible floor of ≥ 1.50 h); 200 mm blockwork walls to the slab soffit, the west wall also being the edge of the clean zone, with 3 observation windows (fixed class A fire windows 1950 × 1800, sill 0.8 m, as in the feeding room\'s west wall); the south wall is the electrical room\'s north wall (existing wall, to be checked against fire-wall requirements). The only door is a 2.4 m class A fire door in the north wall to the central feeding room (held open, closes on alarm): the intake door in the east external wall was dropped on 17 Dec, so resin comes in through the north-east exit, the east aisle and the feeding room; one exit for ≤ 100 m², to be confirmed by the fire designer. Final details per the fire design / plan review; pallet count is an estimate'})
+
+# 12-21 重新生成厂区三维页时补：12-18 之后三处门的变更和一处副标题（layout.ts FIRE26 / RAW26 note、wh28 电池仓 note、floors_upper 28栋2F 副标题）
+# 供料间两樘门统一成 2 m 双扇、原料改从原材料仓东外墙进料门进仓
+_derive_many("12-17 南墙挪到东墙壁柱（ly 10.76–11.28）北面：中央供料间", [
+    ("一樘 2.4 m 甲级防火门通原材料仓（常开、火灾自动关）", "一樘 2 m 双扇甲级防火门通原材料仓（常开、火灾自动关）",
+     "with a 2.4 m class A fire door to the store (held open, closes on alarm)",
+     "with a 2 m double-leaf class A fire door to the store (held open, closes on alarm)"),
+    ("北墙西头一樘 1.6 m 甲级防火门对东侧通道（往供料间里开），北边是模仓", "北墙西头一樘 2 m 双扇甲级防火门向东侧通道开，北边是模仓",
+     "a 1.6 m class A fire door faces the east aisle (opens into the feeding room)",
+     "a 2 m double-leaf class A fire door opens towards the east aisle"),
+    ("供料间在洁净区外：货车停楼东北，原料地牛从东北出口进、沿东侧通道进供料间北门，再穿过供料间进原材料仓（12-17 原材料仓东外墙进料门取消）；",
+     "供料间在洁净区外：原料从原材料仓东外墙进料门进仓；",
+     "trucks park at the north-east corner; resin comes in by pallet jack through the north-east exit, along the east aisle and through the feeding room's north door, "
+     "then through the feeding room into the raw-material store (the intake door in the store's east wall was dropped on 17 Dec); ",
+     "resin comes in through the intake door in the raw-material store's east external wall; "),
+])
+# 原材料仓北墙门改 2 m 双扇，东外墙原窗南端改 2 m 外开双扇进料门
+_derive_many("12-17 品质室并进来（用户框成「原材料仓库」），北墙挪到东墙壁柱北面", [
+    ("只有北墙一樘 2.4 m 甲级防火门通中央供料间（平时开着、报警自动关）：12-17 东外墙进料门取消，原料从东北出口进、经东侧通道和供料间进仓；面积 ≤ 100 ㎡ 设 1 个出口，请消防设计核。最终以消防设计 / 审图为准；托盘数是估的",
+     "北墙 2 m 双扇甲级防火门通中央供料间（常开、报警自动关）。东外墙原窗南端改 2 m 外开双扇进料门，不计疏散，结构及消防待复核。托盘数暂估",
+     "The only door is a 2.4 m class A fire door in the north wall to the central feeding room (held open, closes on alarm): the intake door in the east external wall was dropped on 17 Dec, "
+     "so resin comes in through the north-east exit, the east aisle and the feeding room; one exit for ≤ 100 m², to be confirmed by the fire designer. Final details per the fire design / plan review; pallet count is an estimate",
+     "A 2 m double-leaf class A fire door in the north wall leads to the central feeding room (held open, closes on alarm). The south end of the former window in the east external wall "
+     "becomes a 2 m outward-opening double-leaf intake door, not counted as an escape exit; structure and fire safety still to be re-checked. Pallet count is provisional"),
+])
+# 28栋1F 电池仓门改成退入仓内的门凹、1.5 m 双扇甲级防火门向通道外开
+_derive_many("东北角（实测这一跨 8.6 m 敞开）", [
+    ("西段新砌防火墙，防火门开西段对主通道东头；约 52 ㎡（11-27 原来南边的通道东段并进来）；",
+     "西段退入仓内形成门凹，设 1.5 m 双扇甲级防火门，两扇均向电池仓通道外开，常闭，设闭门器和顺序器，两门全开后保留连续 2 m 净通道，安装后含五金复测；",
+     "the west part is a new fire wall with the fire door facing the east end of the main aisle; about 52 m² (11-27: the east part of the aisle to the south merged in); ",
+     "the west part is set back into the store to form a door recess with a 1.5 m double-leaf class A fire door, both leaves opening outwards into the battery-store aisle, normally closed, "
+     "with door closers and a door coordinator; with both leaves fully open a continuous 2 m clear passage remains, to be re-measured after installation with the hardware fitted; "),
+])
+NAMES.update({"塑料包胶类组装车间（十万级无尘）+ 包装车间、老化房": "Plastic & overmold assembly (ISO 8 cleanroom) + packaging, burn-in room"})
