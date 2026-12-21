@@ -9,6 +9,11 @@ const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySe
 const all = (sel: string) => Array.from(document.querySelectorAll<HTMLButtonElement>(sel));
 const press = (el: HTMLElement, on: boolean) => el.setAttribute('aria-pressed', String(on));
 const manifest: Record<string, FitoutFloor> = JSON.parse($('#floors').textContent!);
+const scheduled = !!manifest['26-2F']?.scheduled;
+if (scheduled) {
+  $('#date').innerHTML = '<b>2026.12.21</b><br />变更 05 会审';
+  $('#proposed').textContent = '12.21 观察窗 × 3';
+}
 const stage = $('main');
 const { scene, renderer, camera, resize, draw, setup } = studio(stage);
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -228,7 +233,7 @@ function identify(o: THREE.Object3D, material?: THREE.MeshStandardMaterial) {
     title(o),
     message +
       (p.face ? ' · 朝' + p.face + '，前留 600 mm' : '') +
-      (p.fire && !message.includes(p.fire) ? ' · ' + p.fire : '') +
+      (p.fire && !message.includes(p.fire) ? ' · ' + (p.fire==='待核'?'防火等级待核':p.fire) : '') +
       source,
     sample?.name ? label(sample.name) : data.floor,
     sample?.color?.getStyle() || '#c6d0cd',
@@ -303,12 +308,22 @@ function addOriginalWalls(){
     model.add(filler);
   }
 }
+function countLabel() {
+  const original=data.scheduled&&!proposed;
+  const count=Object.values(data.audit.schedule).reduce((a, b) => a + b, 0) - (original ? 3 : 0);
+  return count + ' 处' + (original?'（12.20 原墙）':data.scheduled?'（含 3 樘借光窗）':hasOption()?'　另拟增 3 樘':'');
+}
+function totals(){
+  $('#total').textContent = keyName(key) + '　门窗及洞口 ' + countLabel() +
+    (data.audit.returns ? '　回风柱 ' + data.audit.returns + ' 根' : '');
+}
 function optionInfo(){
-  if(proposed)showInfo('车缝区借光 · 拟增 3 樘观察窗',
-    '每樘 3,600 × 1,600 mm，窗台 900 mm，窗顶 2,500 mm。借光效果示意，开洞及防火要求待设计复核。',
+  if(proposed)showInfo(data.scheduled?'车缝区借光 · 变更 05 会审':'车缝区借光 · 拟增 3 樘观察窗',
+    (data.scheduled?'GC-01 至 GC-03 已列入建施-03。':'')+
+    '每樘 3,600 × 1,600 mm，窗台 900 mm，窗顶 2,500 mm。开洞及防火要求待设计复核。',
     '固定透明玻璃　/　铝合金三分格（拟选）','#b6d8da');
   else showInfo('12.20 原图 · 车缝与裁切隔墙',
-    '原墙三跨未开窗，南端通行洞口保留。切换至拟增方案可在同一视角比较。','原隔墙　/　厚 100 mm','#e6e4dc');
+    '原墙三跨未开窗，南端通行洞口保留。切换到开窗方案可在同一视角比较。','原隔墙　/　厚 100 mm','#e6e4dc');
 }
 function scheme(next:boolean,announce=true){
   if(!hasOption())return;
@@ -318,7 +333,8 @@ function scheme(next:boolean,announce=true){
   for(const obj of groups('issued')) obj.visible=!proposed;
   press($('#proposed'),proposed);press($('#issued'),!proposed);
   setup(key,data,proposed);
-  if(announce){selected=undefined;optionInfo();}
+  totals();
+  if(announce){views=presets();selected=undefined;optionInfo();}
   render();
 }
 $('#issued').onclick=()=>scheme(false);
@@ -480,9 +496,9 @@ function presets() {
       const q=at('proposal','GC-02');
       const mobile=camera.aspect<.83;
       add('车缝借光',mobile?[q.x-7.12,q.y+.3,1.92]:[q.x-6.94,q.y-3.85,1.93],
-        [q.x,q.y+.21,1.56],'车缝区借光','固定观察窗比选','透明玻璃','#b6d8da',{fov:58,gear:true});
+        [q.x,q.y+.21,1.56],'车缝区借光',data.scheduled?'固定借光观察窗 · 变更 05':'固定观察窗比选','透明玻璃','#b6d8da',{fov:58,gear:true});
       add('三跨全景',mobile?[q.x-24.6,q.y-.6,17.6]:[q.x-14.7,q.y-.6,11.1],[q.x,q.y-.25,1.33],
-        '三跨墙与两侧机位','保留结构柱、南端通行洞口和现有设备。北侧窗避开高周波机位。','柱间固定窗比选','#b6d8da',
+        '三跨墙与两侧机位','保留结构柱、南端通行洞口和现有设备。北侧窗避开高周波机位。',data.scheduled?'三跨固定窗 · 变更 05':'柱间固定窗比选','#b6d8da',
         {fov:mobile?58:49,noTop:true,gear:true});
       add('窗边细节',[q.x-3.45,q.y-1.65,1.58],[q.x,q.y,1.58],
         'GC-02 · 车缝侧','三分格固定观察窗，不改动对面外墙窗洞。','透明玻璃','#b6d8da',{fov:52});
@@ -558,12 +574,10 @@ function presets() {
     wide ? [x - 43, y - 10, 43] : [x + 3, y - 25, 58],
     [x, y, 0.6],
     keyName(key) + ' · 全层布置',
-    '本层门窗及洞口 ' +
-      Object.values(a.schedule).reduce((a, b) => a + b, 0) +
-      ' 处，平开门扇 ' +
+    '本层门窗及洞口 ' + countLabel() + '，平开门扇 ' +
       a.leaves +
       ' 片。' +
-      (a.returns ? '回风柱 ' + a.returns + ' 根。' : '') + (hasOption()?'另有 3 樘拟增观察窗。':'')+
+      (a.returns ? '回风柱 ' + a.returns + ' 根。' : '') +
       '点击构件可查看做法。',
     data.floor,
     '#b1bdbc',
@@ -677,7 +691,7 @@ function list() {
   container.replaceChildren();
   const match = input.value.toLowerCase().trim();
   for (const [key, group] of Object.entries({
-    '拟增观察窗（不计入原图）':['proposal'],
+    [data.scheduled?'车缝观察窗（建施-03）':'拟增观察窗（不计入原图）']:['proposal'],
     门与洞口: ['portal', 'shower'],
     观察窗与玻璃隔断: ['window'],
     回风柱与接口: ['riser', 'joint'],
@@ -782,12 +796,7 @@ async function load(k: string, index = 0) {
         return button;
       }),
     );
-    $('#total').textContent =
-      keyName(k) +
-      '　门窗及洞口 ' +
-      Object.values(data.audit.schedule).reduce((a, b) => a + b, 0) +
-      ' 处' +
-      (data.audit.returns ? '　回风柱 ' + data.audit.returns + ' 根' : '') + (hasOption()?'　另拟增 3 樘':'');
+    totals();
     view(index);
     draw();
     status.hidden = true;

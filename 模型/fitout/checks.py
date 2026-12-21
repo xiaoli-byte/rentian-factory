@@ -1,6 +1,7 @@
 """在导出前核对模型实体、立面开孔、通顶回风柱以及桥架改线。"""
 
 from collections import Counter
+
 from shapely.geometry import box
 
 
@@ -41,9 +42,11 @@ def verify(f, parts, design):
         from shapely.geometry import LineString
 
         check(
-            f.key == "26栋2F" and len(proposals) == 3 and all("code" not in p for p in proposals),
+            f.key == "26栋2F"
+            and len(proposals) == 3
+            and all(p.get("code") == (p["ref"] if f.scheduled else None) for p in proposals),
             f.key,
-            "拟增观察窗不得计入发图门窗表",
+            "车缝窗与本版门窗表不符",
         )
         for w in f.options:
             r = Run.segment(w["seg"], w["depth"])

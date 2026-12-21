@@ -115,13 +115,26 @@ const ready=path.join(staging,'ready.json');
 const useRelease=!process.argv.includes('--v61')&&!process.argv.includes('--pbr-floors')
   && !process.argv.includes('--legacy-floors') && (!!argPath('--fitout')||(!fromHead&&existsSync(ready)));
 const floorKeys=['26-1F','26-2F','26-3F','28-1F','28-2F','28-3F'];
+let rev05=false;
+const modelVersions:Record<string,string>={};
 if(useRelease){
   const release=JSON.parse(readFileSync(ready,'utf8'));
+  rev05=!!release.floors['26-2F']?.scheduled;
   const filename=base+'campus_data.json';
   const data=JSON.parse(get(filename).toString('utf8'));
   for(const k of floorKeys){
     const q=release.floors[k], [b,lv]=k.split('-');
     if(!q?.lamps?.length||!q?.audit||!existsSync(path.join(staging,k+'.glb'))) throw Error('缺少本批装修模型 '+k);
+    const model=readFileSync(path.join(staging,k+'.glb'));
+    modelVersions['floors/'+k+'.json']=createHash('sha256').update(model).digest('hex').slice(0,16);
+    if(rev05 && k==='26-2F'){
+      const ids=['GC-01','GC-02','GC-03'];
+      const scene=JSON.parse(model.toString('utf8',20,20+model.readUInt32LE(12)));
+      const windows=scene.nodes.filter((n:any)=>n.extras?.layer==='proposal');
+      if(q.proposal?.length!==3||windows.length!==3||ids.some(id=>q.audit.schedule[id]!==1||
+        !q.proposal.some((item:any)=>item.ref===id)||!windows.some((n:any)=>n.extras.code===id)))
+        throw Error('变更 05 门窗表与 26-2F 实际模型不符');
+    }
     data.blevels[b][lv]=q.level;
     data.fitout[k]={...data.fitout[k],lamps:q.lamps,ac:q.ac,pipes:[],ceiling:q.audit.returns>0||k==='28-3F'};
     if(q.audit.returns)data.floors[k].title=data.floors[k].title.replace('（无尘）','（十万级无尘）');
@@ -130,6 +143,8 @@ if(useRelease){
   content.set(filename,Buffer.from(JSON.stringify(data)));
   console.log('六层装修模型',staging);
 }
+if(process.argv.includes('--revision-05')&&!rev05)
+  throw Error('变更 05 需要用新版 CAD 生成的 --fitout 目录或 RT_FIT_DIR，不能回退到旧模型');
 const source=get(base+'campus.ts').toString('utf8').replaceAll('\r\n','\n');
 const section=(s:string,first:string,last:string,payload:string)=>{
   const a=s.indexOf(first),b=s.indexOf(last,a+first.length);
@@ -245,7 +260,9 @@ if(splitDir){
  // 模型：原来从页面里的 base64 块解码，改成按需下载同名文件（内容仍是 gzip，后面的解压不变）
  patch(doc,s=>s.replace(/const node=document\.getElementById\(id\);[\s\S]*?bytes\[i\]=raw\.charCodeAt\(i\);/,
    "const res=await fetch(assetUrl(id));if(!res.ok)throw Error('Missing model '+id);const bytes=new Uint8Array(await res.arrayBuffer());")
-  .replace('export async function dataModel',"const assetUrl=(id:string)=>'data/'+id.replace(/[^\\w.-]/g,'-')+'.bin';\nexport async function dataModel"));
+  .replace('export async function dataModel',
+    'const modelVersions:Record<string,string>='+JSON.stringify(modelVersions)+';\n'+
+    "const assetUrl=(id:string)=>'data/'+id.replace(/[^\\w.-]/g,'-')+'.bin'+(modelVersions[id]?'?v='+modelVersions[id]:'');\nexport async function dataModel"));
  // 渲染图直接用图片地址；设备图鉴打开时才取五个设备模型，转成它要的 base64
  patch(base+'tourShellV5.tsx',s=>s
   .replace("img.src='data:image/jpeg;base64,'+extract('pic'+current)","img.src='data/v5-pic'+current+'.jpg'")
@@ -406,7 +423,8 @@ if(splitDir){
   console.log('SPLIT',count,'files',(bytes/1048576).toFixed(1),'MB');
   embed='';
 }
-const title='<title>稔田厂区三维'+(v61?' · 观察窗方案':'')+'</title>';
+const title='<title>稔田厂区三维'+(v61?' · 观察窗方案':'')+'</title>'+
+  (rev05?'<meta name="rentian-revision" content="20261221-05-review">':'');
 const tpl=get(base+'campus.template.html').toString('utf8').replace(/<title>.*?<\/title>/,title).replace(/<link [^>]*>/g,'')
   .replace(/<script type="importmap">[\s\S]*?<\/script>/,'')
   .replace(/(<button data-v="s1"[^]*?<\/button>)/,'$1'+['2','3'].map((n,i)=>'<button data-v="s'+n+'" aria-pressed="false"><span lang="zh">方案'+'二三'[i]+'</span><span lang="en">Option '+n+'</span></button>').join(''))

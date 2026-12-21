@@ -11,6 +11,7 @@ export interface BorrowedWindow {
 }
 export interface FitoutFloor {
   proposal?: BorrowedWindow[];
+  scheduled?: boolean;
   exposed?: boolean;
   width: number;
   depth: number;

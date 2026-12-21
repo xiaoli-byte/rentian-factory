@@ -26,7 +26,10 @@ if(fitoutRelease){
     items.push({id,zh,en,title,full,parent,links,b,floor,eye:world(eye),aim:world(aim),lens});
   }
   if(fitoutRelease.floors['26-2F'].proposal?.length){
-    add('26-2F','GC-02','sewingLight','车缝借光','Sewing windows','车缝区 · 拟增观察窗','Sewing area · proposed internal windows',
+    const revised=fitoutRelease.floors['26-2F'].scheduled;
+    add('26-2F','GC-02','sewingLight','车缝借光','Sewing windows',
+      revised?'车缝区 · 3 樘固定观察窗（变更 05 会审）':'车缝区 · 拟增观察窗',
+      revised?'Sewing area · three windows (Rev. 05, for review)':'Sewing area · proposed internal windows',
       'sewing',['sewing','demountable','observation'],[-6.94,-3.85,1.93],[0,.21,1.56],58);
   }
   if(fitoutRelease.floors['26-1F'].exposed){

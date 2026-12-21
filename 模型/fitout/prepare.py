@@ -1,15 +1,16 @@
 """从本地出图工作副本提取六层的构件数据。输出仅写本地，不修改出图工作副本。"""
 
 import argparse
-from collections import Counter
 import io
 import json
-from pathlib import Path
 import sys
+from collections import Counter
+from pathlib import Path
 from zipfile import ZipFile
-from door_arcs import Plan
 
 import ezdxf
+import sewing_schedule as sewing
+from door_arcs import Plan
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -20,8 +21,16 @@ def verify_schedule(archive, schedule):
         (path,) = [n for n in z.namelist() if "门窗表" in n and n.lower().endswith(".dxf")]
         doc = ezdxf.read(io.StringIO(z.read(path).decode("utf-8-sig")))
         (sheet,) = [n for n in z.namelist() if "新建墙体图" in n and n.lower().endswith(".dxf")]
-        plan = Plan(ezdxf.read(io.StringIO(z.read(sheet).decode("utf-8-sig"))))
+        wall = ezdxf.read(io.StringIO(z.read(sheet).decode("utf-8-sig")))
+        plan = Plan(wall)
     texts = list(doc.modelspace().query("TEXT"))
+    # 12.20 版仍允许单独比选。新版必须在门窗表和墙图同时出现三个编号。
+    listed = set(sewing.CODES).intersection(t.dxf.text for t in texts)
+    if listed or sewing.FRAME in wall.layers:
+        sewing.require(
+            listed == set(sewing.CODES) and sewing.FRAME in wall.layers, "车缝观察窗的表与墙图不一致", listed
+        )
+        schedule.extend(sewing.rows())
     (heading,) = [
         e
         for e in texts
@@ -58,6 +67,19 @@ def verify_schedule(archive, schedule):
     return counts, plan
 
 
+def check_sewing_plans(archive, windows):
+    with ZipFile(archive) as z:
+        for prefix, kind in (
+            ("01建施", "新建墙体图"),
+            ("01建施", "平面布置图"),
+            ("10平面布置", "厂区平面布置图"),
+        ):
+            (name,) = [n for n in z.namelist() if prefix in n and kind in n and n.lower().endswith(".dxf")]
+            doc = ezdxf.read(io.StringIO(z.read(name).decode("utf-8-sig")))
+            sewing.verify_plan(doc.modelspace(), windows)
+            print("已核对车缝三窗", name, flush=True)
+
+
 def details(parts):
     """导览只取模型中实际存在的构件中心，不再维护一套固定的全厂坐标。"""
     result = {}
@@ -92,14 +114,14 @@ def prepare(source, archive, out, sewing_windows=False):
     import make_hvac_system as hv
     import make_mep_coord as mc
     import make_power_system as ps
-    from architecture import Floor, dc, finish, cad
-    from services import services
+    from architecture import Floor, cad, dc, finish
     from checks import verify
+    from services import services
 
     out.mkdir(exist_ok=True, parents=True)
     for stale in ("release.json", "ready.json", "26-1F.equipment.glb", "28-1F.equipment.glb"):
         (out / stale).unlink(missing_ok=True)
-    schedule = dc.schedule_rows()
+    schedule = list(dc.schedule_rows())
     target, plan = verify_schedule(archive, schedule)
     notes = {row[0]: row[7] for row in schedule if row[7]}
     h, d, p = hv.get_design(), mc.get_design(), ps.get_design()
@@ -110,7 +132,10 @@ def prepare(source, archive, out, sewing_windows=False):
     for key in dc.ORDER:
         f = Floor(key, h, d)
         f.arcs = plan.match(f)
-        f.fit(sewing_windows)
+        revision = key == "26栋2F" and sewing.CODES[0] in target
+        f.fit(sewing_windows or revision, scheduled=revision)
+        if revision:
+            check_sewing_plans(archive, f.options)
         services(f, h, d, p)
         parts = [part.encode() for part in f.parts if part.boxes or part.faces or part.cylinders]
         for part in parts:
@@ -134,6 +159,7 @@ def prepare(source, archive, out, sewing_windows=False):
             ac=f.ac,
             daylight=f.daylight,
             proposal=f.options,
+            scheduled=revision,
             exposed=any(part["props"]["layer"] == "beams" for part in parts),
             details=details(parts),
             audit=audit,
@@ -169,10 +195,10 @@ def prepare(source, archive, out, sewing_windows=False):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--source", type=Path, default=ROOT, help="发图时使用的项目根目录")
-    ap.add_argument("--cad", type=Path, required=True, help="随变更-04 发出的全套 CAD 压缩包")
+    ap.add_argument("--cad", type=Path, required=True, help="变更-04 原版或变更-05 会审版全套 CAD 压缩包")
     ap.add_argument("--out", type=Path, default=ROOT / ".local" / "fitout")
     ap.add_argument(
-        "--sewing-windows", action="store_true", help="附加 26 栋二层车缝借光观察窗比选，保留原门窗表"
+        "--sewing-windows", action="store_true", help="对变更-04 附加车缝借光比选。变更-05 依据门窗表自动建窗"
     )
     args = ap.parse_args()
     prepare(args.source.resolve(), args.cad.resolve(), args.out.resolve(), args.sewing_windows)

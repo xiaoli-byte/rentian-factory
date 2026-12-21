@@ -1,11 +1,11 @@
 """不依赖 Blender 的导出回读。检查 GLB 实际顶点，不只清点构件属性。"""
 
 import argparse
-from collections import Counter
 import json
 import math
-from pathlib import Path
 import struct
+from collections import Counter
+from pathlib import Path
 
 from checks import check
 
@@ -111,7 +111,8 @@ def verify_floor(file, expected, prepared):
                     "防火门五金",
                 )
         if layer == "proposal":
-            check("code" not in prop and {"clear", "gasket", "al"} <= attrs.keys(), key, name, "借光窗做法")
+            check(code == (prop["ref"] if expected.get("scheduled") else None), key, name, "观察窗表号")
+            check({"clear", "gasket", "al"} <= attrs.keys(), key, name, "借光窗做法")
             (x, u), (y, v), (z, h) = bounds(p for a in primitives for p in vertices(doc, buf, a))
             (plan,) = [q for q in expected["proposal"] if q["ref"] == prop["ref"]]
             check(
@@ -222,7 +223,7 @@ def verify_floor(file, expected, prepared):
     check(layers["shell"] and layers["top"] and layers["lights"] and layers["tray"], key, "缺少主体或机电")
     if key.endswith("1F"):
         check(layers["equipment"] > 0, key, "缺少首层设备")
-    check(layers["proposal"] == len(expected.get("proposal", [])), key, "拟增窗漏导")
+    check(layers["proposal"] == len(expected.get("proposal", [])), key, "借光窗漏导")
     if key == "26-1F":
         check(layers["beams"] == 2 and near(expected["slab"], 5.2), key, "注塑原顶或梁缺失")
         check(

@@ -24,7 +24,27 @@ node 网页/campus-src/buildFitout.mjs
 
 默认输出在 `.local/fitout`，单文件和分层模型在其 `交付` 子目录。更换目录时，给 `prepare.py` 传 `--out 目录`、给 `equipment.mjs` 传同一目录作首个参数，并为 Blender 和网页构建设置 `RT_FIT_DIR`。回读程序接受同一目录作为位置参数。
 
-如需车缝隔墙借光比选，给 `prepare.py` 增加 `--sewing-windows` 并重新执行后续步骤。仅此模式增加三扇固定观察窗。它们属于独立的 `proposal` 图层，保留既有门窗表。会审页内可原位切换实墙和拟增窗，Blender 和 GLB 默认显示该次选择的版本。比较两版实体时请用不同输出目录。
+## 变更 05 会审稿
+
+变更 04 的 CAD 保留原墙。以这个 CAD 准备模型时，加 `--sewing-windows` 可以比较三个柱间开窗的效果，原门窗表维持 142 处。变更 05 的 CAD 会自动识别三樘已经列入门窗表的固定观察窗，整套 145 处。模型读取前核对新建墙体图与两份平面布置图的窗号、窗框和墙体断口。构件表中可检索 GC-01 至 GC-03，会审页可在同一视角切回原墙。
+
+有变更 05 的全套 CAD 时，直接按上面的生成流程设置 `CAD` 即可。需要从 12 月 20 日发图包重制时，另需 PyMuPDF 和支持中文的 CAD 字体。将 `BASE_CAD` 和 `BASE_PDF` 指向该包的 29 份 DXF 压缩包与 223 页合订本。以下命令在项目根目录运行，`DESIGN` 和 `BLENDER` 仍按上文设置。
+
+```sh
+python3 模型/fitout/prepare.py --source "$DESIGN" --cad "$BASE_CAD" --sewing-windows --out .local/study
+node 模型/fitout/equipment.mjs .local/study
+RT_FIT_DIR="$PWD/.local/study" RT_DESIGN_MODEL="$DESIGN/模型" "$BLENDER" -b --factory-startup --python-exit-code 1 -P 模型/fitout/build_blender.py
+python3 模型/fitout/revise_drawings.py --source "$DESIGN" --cad "$BASE_CAD" --pdf "$BASE_PDF" --model .local/study --out .local/review05
+python3 模型/fitout/prepare.py --source "$DESIGN" --cad .local/review05/00_*.zip
+node 模型/fitout/equipment.mjs
+RT_DESIGN_MODEL="$DESIGN/模型" "$BLENDER" -b --factory-startup --python-exit-code 1 -P 模型/fitout/build_blender.py
+python3 模型/fitout/verify_glb.py
+node 网页/campus-src/buildFitout.mjs
+```
+
+出图使用新目录，输出全套 PDF、分册、8 页改图摘录、变更附图和 CAD 压缩包。建施-11 的定位以原结构柱内边为准。配套二层底图只同步建筑窗位及图签，保留各专业布置和既有报建底图的待审属性。施工前须由设计单位核定防火分隔、开洞条件、玻璃及构造。工程图、效果图、模型和现场数据不随源码提交。
+
+`python3 -m unittest discover -s 模型/fitout` 可使用虚拟柱网及门窗数据运行回归测试。网页发布方式见[三维站点部署说明](../../网页/campus-src/monitor/deployment/README.md)。
 
 ## 厂区漫游与检查
 

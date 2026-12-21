@@ -1,14 +1,23 @@
 """按建施、装施和机电共用的楼内坐标生成可单独选择的装修构件。"""
 
-from dataclasses import replace
 import math
-from shapely.geometry import box
+from dataclasses import replace
 
 import door_codes as dc
+import height_table as ht
 import make_cad_dxf as cad
 import make_fitout_set as finish
-import height_table as ht
-from geometry import Part, Run, glazing, leaf, union, rectangles, borrowed_light, same_line
+from geometry import (
+    Part,
+    Run,
+    borrowed_light,
+    glazing,
+    leaf,
+    rectangles,
+    same_line,
+    union,
+)
+from shapely.geometry import box
 
 
 class Floor:
@@ -51,7 +60,8 @@ class Floor:
     def local(self, rect):
         return tuple(round(v - self.origin[i % 2], 6) for i, v in enumerate(rect))
 
-    def fit(self, sewing_windows=False):
+    def fit(self, sewing_windows=False, scheduled=False):
+        self.scheduled = scheduled
         self.ground()
         self.envelope()
         if sewing_windows and self.key == "26栋2F":
@@ -381,15 +391,22 @@ class Floor:
         for w in self.options:
             r = Run.segment(w["seg"], w["depth"])
             p = self.part(
-                w["ref"] + " · 拟增借光观察窗",
+                w["ref"] + (" · 固定借光观察窗" if self.scheduled else " · 拟增借光观察窗"),
                 "proposal",
                 ref=w["ref"],
                 head=w["top"],
                 sill=w["sill"],
                 width=round((r.b - r.a) * 1000),
                 depth=w["depth"],
-                info="拟增固定观察窗 · 3600×1600 mm · 窗台 900 mm · 窗顶 2500 mm",
-                review="借光比选，未列入建施-03。开洞条件、过梁、玻璃及防火要求待设计复核。",
+                info=("固定借光观察窗" if self.scheduled else "拟增固定观察窗")
+                + " · 3600×1600 mm · 窗台 900 mm · 窗顶 2500 mm",
+                review=(
+                    "变更-05 会审稿，详见建施-03、11、17、22。"
+                    if self.scheduled
+                    else "借光比选，未列入建施-03。"
+                )
+                + "开洞条件、过梁、玻璃及防火要求待设计复核。",
+                **({"code": w["ref"], "fire": "待核"} if self.scheduled else {}),
             )
             glazing(p, r, w["sill"], w["top"], "borrowed", glass="clear")
         for i, w in enumerate(self.windows):
