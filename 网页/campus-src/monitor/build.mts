@@ -67,12 +67,13 @@ for (const file of files) {
   sources.set(file,blobs.toString('utf8',end+1,end+1+len).replaceAll('\r\n','\n'));
   pos=end+len+2;
 }
-let main=sources.get(base+'campus.ts')!.replace("location.hash === '#zh' ? 'zh' : 'en'", "location.hash === '#en' ? 'en' : 'zh'")
-  .replace("if (location.hash !== '#en' && localStorage.getItem('rt-lang') === 'zh') LANG = 'zh';", "if (localStorage.getItem('rt-lang') === 'en') LANG = 'en';");
+let main=sources.get(base+'campus.ts')!;
 const insert=(marker:string, code:string)=>{
   if(!main.includes(marker)||main.indexOf(marker)!==main.lastIndexOf(marker))throw Error('Check campus.ts: '+marker);
   main=main.replace(marker,()=>code);
 };
+insert("location.hash === '#zh' ? 'zh' : 'en'",'firstLang()');
+insert("if (location.hash !== '#en' && localStorage.getItem('rt-lang') === 'zh') LANG = 'zh';",'');
 insert('const clock = new THREE.Clock();', local('bridge.tsx')+'\nconst clock = new THREE.Clock();');
 insert('placeLabels(c, W, H);\n});','placeLabels(c, W, H); monitor.project(c,W,H);\n});');
 insert('void apply().then(() => { frame(); ui(); if (!/nodemo/.test(location.hash)) void setDemo(true); });','monitor.open();');

@@ -17,7 +17,7 @@ import { createCleanCeiling } from './clean';
 import { createStory, type StoryName } from './story';
 import { buildVisual, VM_STD, type VFloor, type VisObj } from './visual';
 import { buildSiteVis, trimSite, SITE_STD, SITE_LABELS, type SiteVis } from './site_vm';   // 12-04 室外目视化（停车、车行道划线、人行道、访客路线、标牌）
-import { langChanged, setTip } from './bilingual';
+import { firstLang, langChanged, saveLang, setTip } from './bilingual';
 import DATA from './campus_data.json';
 
 type Mode = 'bird' | 'plan' | 'walk' | 'layers';
@@ -56,7 +56,7 @@ let demo = false, live: Live | null = null, hudT = 0;     // 演示模式（见�
 const show = { labels: true, dims: true, vis: true, fit: false, ph: false, ceil: false };   // 12-03 用户：灯 / 空调、占位框、洁净吊顶默认不展示   // ceil：12-02 26栋1F 洁净吊顶（./clean.ts）     // vis：目视化（11-27，./visual.ts）；fit：装修公司的灯、空调（11-30，./fitout.ts）；ph：设备尺寸表的占位框（12-01）
 const phObjs: THREE.Object3D[] = [];                                           // 楼上各层模型里的 <楼层>_设备占位
 // 中英文（11-03：要中英双语）：模板里的静态文字写两份；这里的文字走 tr()，切换时重画标签、左栏、提示（平面图每帧重画）。
-// 默认英文（11-04）；链接带 #zh 或上次选了中文就用中文。
+// 默认英文（11-04）；链接带 #zh 或上次选了中文就用中文。厂区三维页和监控页打包时把下面两行换成 firstLang()（./bilingual.ts，按地区定默认语言）。
 let LANG: 'zh' | 'en' = location.hash === '#zh' ? 'zh' : 'en';
 try { if (location.hash !== '#en' && localStorage.getItem('rt-lang') === 'zh') LANG = 'zh'; } catch { /* 隐私模式读不了，用默认 */ }
 const tr = (zh: string, en: string) => (LANG === 'en' ? en : zh);
@@ -1665,7 +1665,6 @@ function setLang(l: 'zh' | 'en') {
   LANG = l;
   document.documentElement.dataset.lang = l;
   document.documentElement.lang = l === 'en' ? 'en' : 'zh-CN';
-  try { localStorage.setItem('rt-lang', l); } catch { /* 存不了就只管这一次 */ }
   seg('langs', l);
   for (const lb of labs) labText(lb);
   renderLegend(); renderFloors(); renderExt(); renderFlow();
@@ -1675,7 +1674,7 @@ function setLang(l: 'zh' | 'en') {
   langChanged();
   ui();
 }
-bind('langs', (v) => setLang(v as 'zh' | 'en'));
+bind('langs', (v) => { saveLang(v as 'zh' | 'en'); setLang(v as 'zh' | 'en'); });
 setLang(LANG);
 
 // ---------------------------------------------------------------- 循环

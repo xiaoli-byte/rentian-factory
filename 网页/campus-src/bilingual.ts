@@ -18,6 +18,28 @@ function showTip(el: HTMLElement) {
   if (el.hasAttribute('aria-label')) el.setAttribute('aria-label', text);
 }
 
+/** 打开页面时用哪种语言：链接带 #en / #zh → 自己选过的 → 所在地区。
+ *  地区看设备时区，不查 IP，也不请求外部定位服务：大陆、港澳台用中文；其他地区看浏览器语言，是中文就用中文，不是就用英文。 */
+const CHINA = /^(Asia\/(Shanghai|Chongqing|Chungking|Harbin|Urumqi|Kashgar|Hong_Kong|Macau|Macao|Taipei)|PRC|Hongkong|ROC)$/;
+export function firstLang(): 'zh' | 'en' {
+  const link = /^#(zh|en)$/.exec(location.hash)?.[1] as 'zh' | 'en' | undefined;
+  if (link) { saveLang(link); return link; }
+  if (/[?&]film=1/.test(location.search)) return 'zh';        // 录影片用，固定中文
+  try {
+    const picked = localStorage.getItem('rt-lang-pick');
+    if (picked === 'zh' || picked === 'en') return picked;
+    // 12-23 之前每次打开都会自动存 rt-lang，存着 zh 不代表选过；当时默认中文，所以存着 en 的一定是选过
+    if (localStorage.getItem('rt-lang') === 'en') return 'en';
+  } catch { /* 隐私模式读不了，按地区 */ }
+  let zone = '';
+  try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { /* 取不到就只看浏览器语言 */ }
+  return CHINA.test(zone) || /^zh\b/i.test(navigator.language || '') ? 'zh' : 'en';
+}
+/** 只在用户点了切换、或用 #en / #zh 链接打开时存。rt-lang 是同一网址下其他页面在用的，一起写。 */
+export function saveLang(l: 'zh' | 'en') {
+  try { localStorage.setItem('rt-lang-pick', l); localStorage.setItem('rt-lang', l); } catch { /* 存不了就只管这一次 */ }
+}
+
 const jobs: (() => void)[] = [];
 /** 登记时先跑一次，以后每次切换再跑。 */
 export function onLang(job: () => void) { jobs.push(job); job(); }

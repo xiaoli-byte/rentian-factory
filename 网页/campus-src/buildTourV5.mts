@@ -174,8 +174,8 @@ inject('void apply().then(() => { frame(); ui(); if (!/nodemo/.test(location.has
     reset:(bb,ff,ss)=>{mode='bird';bld=bb;floor=ff;scheme=ss;tween=null;OBS=null;keys.clear();},
     getScheme:()=>scheme, getDemo:()=>demo,
   });`);
-inject("location.hash === '#zh' ? 'zh' : 'en'", "location.hash === '#en' ? 'en' : 'zh'");
-inject("if (location.hash !== '#en' && localStorage.getItem('rt-lang') === 'zh') LANG = 'zh';", "if (location.hash !== '#zh' && !/[?&]film=1/.test(location.search) && localStorage.getItem('rt-lang') === 'en') LANG = 'en';");
+inject("location.hash === '#zh' ? 'zh' : 'en'", "firstLang()");
+inject("if (location.hash !== '#en' && localStorage.getItem('rt-lang') === 'zh') LANG = 'zh';", "");
 inject('get obs() { return OBS; }','get obs() { return OBS; },cells1,loadExt,apply');
 if(!splitDir) inject('const cap = tr(...c); return','const cap = tr(...c); src = (document.getElementById(src) as HTMLScriptElement).textContent!; return');
 inject('renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));','renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));');
@@ -421,7 +421,11 @@ const tpl=get(base+'campus.template.html').toString('utf8').replace(/<title>.*?<
   .replace(/<script type="importmap">[\s\S]*?<\/script>/,'')
   .replace(/(<button data-v="s1"[^]*?<\/button>)/,'$1'+['2','3'].map((n,i)=>'<button data-v="s'+n+'" aria-pressed="false"><span lang="zh">方案'+'二三'[i]+'</span><span lang="en">Option '+n+'</span></button>').join(''))
   .replace('<script type="module">/*__BUNDLE__*/</script>',()=>embed+'<script>'+script+'</script>');
-const html='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'+tpl.replace('</style>','</style></head><body>')+'<!--\n'+three('LICENSE')+'\n--></body></html>';
+// 主程序在页面最后，网速慢时要等几秒。语言在页头先定好，免得英文访客先看到一条中文工具栏。
+const early=(await esbuild.transform(get(base+'bilingual.ts').toString('utf8')+"\nroot.dataset.lang=firstLang();root.lang=isEn()?'en':'zh-CN';",
+  {loader:'ts',format:'iife',minify:true,treeShaking:true,charset:'utf8',target:'es2020'})).code.trim();
+if(!early.includes('timeZone')||early.length>2000)throw Error('Check bilingual.ts firstLang');
+const html='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script>'+early+'</script>'+tpl.replace('</style>','</style></head><body>')+'<!--\n'+three('LICENSE')+'\n--></body></html>';
 if(splitDir){
   if(process.env.CAMPUS_SITE_ZIP){
     const archive=path.resolve(process.env.CAMPUS_SITE_ZIP);

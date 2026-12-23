@@ -31,7 +31,7 @@
 | `网页/稔田生产布局.html` | 生产布局（与 `生产布局v2.html` 相同） | `模型/factory_layout_v2.py`、`模型/export_layout_page_v2.py` |
 | `网页/film/index.html` | 录屏用的自动播放影片（约 3 分 10 秒）：对话 → 现场实拍 → 消防图 → 实地扫描测绘成 CAD → 图纸设计调整 → 三维工厂 → 仓储 / 注塑（含中排行车换模）/ 配送 | 页面本身；素材由 `模型/make_film_assets.py` 生成，三维部分嵌的是 `网页/film/3d/` 里的一份单文件三维页（摆镜头用；要更新，先 `node 网页/campus-src/buildTourV5.mts --zip 网页/稔田厂区_整厂三维漫游.zip`，再运行 `make_film_assets.py`） |
 
-厂区三维页有中英两版，默认中文，右上角 EN / 中文 切换，选择记在浏览器里；链接末尾加 `#en` 直接打开英文版。文字写法见 `网页/campus-src/bilingual.ts`：加界面文字时中英一起写。设备图鉴和渲染图说明的英文在 `equipmentEn.ts`，摄像头位置名称的英文在 `monitor/places.ts`，按中文原文对照，没对上的显示中文，所以这些中文改了要同步改对照。
+厂区三维页有中英两版，右上角 EN / 中文 切换，选择记在浏览器里；链接末尾加 `#en` 或 `#zh` 直接指定语言。没选过的按所在地区：设备时区在大陆、港澳台的显示中文，其他地区看浏览器语言，是中文就显示中文，不是就显示英文（`bilingual.ts` 的 `firstLang()`，不查 IP）。文字写法见 `网页/campus-src/bilingual.ts`：加界面文字时中英一起写。设备图鉴和渲染图说明的英文在 `equipmentEn.ts`，摄像头位置名称的英文在 `monitor/places.ts`，按中文原文对照，没对上的显示中文，所以这些中文改了要同步改对照。
 
 本地预览：
 
