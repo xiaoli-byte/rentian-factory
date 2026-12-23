@@ -13,7 +13,8 @@ body:not(.cam-on) :is(.cam-ui,#cam-exit), .cam-on :is(#opts,#side,#sideBtn,#lege
 .cam-ui button:disabled,#goLive:disabled,#cam-exit:disabled{opacity:.46;cursor:default}
 #goLive,.cam-ui button.cam-primary,.cam-ui button[aria-pressed=true]:not(.cam-quality){background:var(--pine,#146749);color:#fff;border-color:transparent}
 #goLive:hover,.cam-ui button.cam-primary:hover{background:#0b5038}
-#cam-exit{border-color:var(--line);margin-left:auto}
+#cam-end{display:flex;gap:6px;margin-left:auto}
+#cam-end button{border-color:var(--line)}
 #cam-nav,#cam-sites,#cam-views{display:flex;align-items:center;gap:3px}
 #cam-nav{gap:14px;min-width:0;overflow:auto;scrollbar-width:thin}
 #cam-sites,#cam-views{background:var(--soft);border-radius:9px;padding:3px}

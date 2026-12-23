@@ -175,7 +175,7 @@ inject('void apply().then(() => { frame(); ui(); if (!/nodemo/.test(location.has
     getScheme:()=>scheme, getDemo:()=>demo,
   });`);
 inject("location.hash === '#zh' ? 'zh' : 'en'", "location.hash === '#en' ? 'en' : 'zh'");
-inject("if (location.hash !== '#en' && localStorage.getItem('rt-lang') === 'zh') LANG = 'zh';", "if (!location.hash && localStorage.getItem('rt-lang') === 'en') LANG = 'en';");
+inject("if (location.hash !== '#en' && localStorage.getItem('rt-lang') === 'zh') LANG = 'zh';", "if (location.hash !== '#zh' && !/[?&]film=1/.test(location.search) && localStorage.getItem('rt-lang') === 'en') LANG = 'en';");
 inject('get obs() { return OBS; }','get obs() { return OBS; },cells1,loadExt,apply');
 if(!splitDir) inject('const cap = tr(...c); return','const cap = tr(...c); src = (document.getElementById(src) as HTMLScriptElement).textContent!; return');
 inject('renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));','renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));');
@@ -287,7 +287,7 @@ const siteMonitor=process.argv.includes('--site-monitor');
 if(siteMonitor && (!splitDir || inPlace || process.argv.includes('--local-monitor')))
   throw Error('--site-monitor 需单独指定 --split <新目录>');
 if(siteMonitor || (splitDir && !process.env.CAMPUS_SITE_ZIP && (inPlace || process.argv.includes('--local-monitor')))){
-  for(const file of ['preview.tsx','monitor.tsx','player.tsx','styles.mts','transport.tsx']){
+  for(const file of ['preview.tsx','monitor.tsx','player.tsx','places.ts','styles.mts','transport.tsx']){
     const sourceFile=siteMonitor && file==='transport.tsx'?'siteTransport.tsx':file;
     const src=readFileSync(path.join(import.meta.dirname,'monitor',sourceFile),'utf8');
     content.set(base+'monitor/'+file.replace(/\.mts$/,'.ts'),Buffer.from(src.replace('__CAMPUS_KEY__','')));

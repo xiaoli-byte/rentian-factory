@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { CellDyn } from '../../无人仓储系统/web/src/twin/scene';
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { bi, langButton, onLang, switchLang } from './bilingual';
 const V = (x:number,y:number,z:number)=>new THREE.Vector3(x,y,z);
 const q = new URLSearchParams(location.search);
 const embedded=(window as any).__filmEmbedded || q.get('film')==='1';
@@ -176,19 +177,25 @@ export function studioControls(api:{
   const controls=document.createElement('nav');
   controls.id='cinema';
   const schemeNames=['asis','eco','s1','s2','s3'];
-  controls.innerHTML='<div class="doc-head"><strong>'+tr('稔田厂区','Rentian')+'</strong><span id="doc-level"></span></div>'+
+  controls.innerHTML='<div class="doc-head"><strong>'+bi('稔田厂区','Rentian')+'</strong><span id="doc-level"></span></div>'+
     '<div class="doc-tools"><select id="doc-scheme" aria-label="外墙方案 / Facade">'+
-    schemeNames.map((id,i)=>'<option value="'+id+'">'+tr(['现状','经济版','方案一','方案二','方案三'][i],['As is','Economy','Option 1','Option 2','Option 3'][i])+'</option>').join('')+
-    '</select><button id="doc-interface">'+tr('楼层与演示','Floor controls')+'</button></div>'+
-    '<div class="doc-shots">'+shots.map((s,i)=>'<button data-shot="'+s.id+'"><small>0'+(i+1)+'</small>'+tr(s.zh,s.en)+'</button>').join('')+'</div>';
+    schemeNames.map(id=>'<option value="'+id+'"></option>').join('')+
+    '</select><button id="doc-interface">'+bi('楼层与演示','Floor controls')+'</button>'+langButton('doc-lang')+'</div>'+
+    '<div class="doc-shots">'+shots.map((s,i)=>'<button data-shot="'+s.id+'"><small>0'+(i+1)+'</small>'+bi(s.zh,s.en)+'</button>').join('')+'</div>';
   stage.append(controls);
   const select=controls.querySelector('select')!;
+  const title=document.title;
+  onLang(()=>{
+    document.title=tr(title,'Rentian site in 3D');
+    schemeNames.forEach((_,i)=>select.options[i].text=tr(['现状','经济版','方案一','方案二','方案三'][i],['As is','Economy','Option 1','Option 2','Option 3'][i]));
+  });
+  controls.querySelector<HTMLElement>('#doc-lang')!.onclick=switchLang;
   const back=document.createElement('button');back.id='doc-back';back.innerHTML='<span lang="zh">镜头</span><span lang="en">Shots</span>';
   document.querySelector('header .brand')!.after(back);
   let current=shots.find(s=>s.id===q.get('shot'))??shots[0];
   let scheme=schemeNames.includes(q.get('scheme')||'')?q.get('scheme')!:'s1';
   let serial=0,oldLabels=api.show.labels;
-  const stamp=(s:Shot)=>{controls.querySelector('#doc-level')!.textContent=s.floor==='all'?tr('建筑外景','Exterior'):s.b+tr(' 栋  ·  ','  /  ')+s.floor;};
+  const stamp=(s:Shot)=>{controls.querySelector('#doc-level')!.innerHTML=s.floor==='all'?bi('建筑外景','Exterior'):bi(s.b+' 栋  ·  '+s.floor,s.b+'  /  '+s.floor);};
   async function move(s:Shot,repeat=false){
     const n=++serial;current=s;
     const first=!document.body.classList.contains('doc');
@@ -240,7 +247,7 @@ const STYLE=`
 #cinema button,#cinema select,#cinema .doc-shots{pointer-events:auto}
 #cinema .doc-head{position:absolute;top:24px;left:30px;display:flex;gap:16px;align-items:center;text-shadow:0 1px 3px #0006}
 .doc-head strong{letter-spacing:.09em;font-size:19px;font-weight:650}
-.doc-head span{font-size:13px;border-left:1px solid #ffffff80;padding-left:16px}
+.doc-head>span{font-size:13px;border-left:1px solid #ffffff80;padding-left:16px}
 .doc-tools{position:absolute;top:20px;right:24px;display:flex;gap:7px}
 .doc-tools select,.doc-tools button,.doc-shots{border:1px solid #ffffff38;color:#f6f9f9;background:#0a1a24df;border-radius:9px;backdrop-filter:blur(17px);box-shadow:0 4px 16px #15202314}
 .doc-tools select,.doc-tools button{padding:9px 14px;font:inherit;cursor:pointer}
@@ -251,7 +258,7 @@ const STYLE=`
 .doc-shots button:hover,.doc-tools button:hover{background:#43585f}
 .doc-shots button[aria-pressed=true]{background:#f3f6f4;color:#0c2025}
 .doc-shots button[aria-pressed=true] small{color:#387c77}
-@media(max-width:700px){#cinema .doc-head{left:15px;top:17px;gap:9px}.doc-head span{display:none}.doc-head strong{font-size:16px}.doc-tools{top:12px;right:12px}.doc-tools select,.doc-tools button{padding:7px 10px;font-size:12px}.doc-shots{bottom:14px;display:grid;grid-template-columns:repeat(4,minmax(50px,1fr));width:min(95vw,410px)}.doc-shots button{padding:9px 0;justify-content:center;font-size:12px}.doc-shots button small{display:none}}
+@media(max-width:700px){#cinema .doc-head{left:15px;top:17px;gap:9px}.doc-head>span{display:none}.doc-head strong{font-size:16px}.doc-tools{top:12px;right:12px}.doc-tools select,.doc-tools button{padding:7px 10px;font-size:12px}.doc-shots{bottom:14px;display:grid;grid-template-columns:repeat(4,minmax(50px,1fr));width:min(95vw,410px)}.doc-shots button{padding:9px 0;justify-content:center;font-size:12px}.doc-shots button small{display:none}}
 `;
 import { FIT, fitoutRelease } from './fitout';
 import ADJUST from './fit_adjust.json';

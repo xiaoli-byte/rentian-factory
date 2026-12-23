@@ -17,6 +17,7 @@ import { createCleanCeiling } from './clean';
 import { createStory, type StoryName } from './story';
 import { buildVisual, VM_STD, type VFloor, type VisObj } from './visual';
 import { buildSiteVis, trimSite, SITE_STD, SITE_LABELS, type SiteVis } from './site_vm';   // 12-04 室外目视化（停车、车行道划线、人行道、访客路线、标牌）
+import { langChanged, setTip } from './bilingual';
 import DATA from './campus_data.json';
 
 type Mode = 'bird' | 'plan' | 'walk' | 'layers';
@@ -1484,7 +1485,7 @@ bind('schemes', (v) => { scheme = v; void apply(); });
 if(fitoutRelease) {
   for(const [v,zh,en] of [['ceil','吊顶','Ceilings'],['fit','灯 / 机电','Lights / MEP']]){
     const button=document.querySelector<HTMLElement>('#shows [data-v="'+v+'"]')!;
-    button.title=zh+' / '+en;
+    setTip(button,zh,en);
     button.querySelector('[lang=zh]')!.textContent=zh;
     button.querySelector('[lang=en]')!.textContent=en;
   }
@@ -1671,6 +1672,7 @@ function setLang(l: 'zh' | 'en') {
   if (!loadingEl.hidden && !loadFailed) loadingEl.textContent = tr('正在载入模型…', 'Loading model…');
   $('#north').title = tr('北', 'N');
   for (const t of upTexts) t.visible = show.labels && mode !== 'plan' && t.userData.en === (l === 'en');
+  langChanged();
   ui();
 }
 bind('langs', (v) => setLang(v as 'zh' | 'en'));

@@ -104,7 +104,7 @@ export function addObservationStudy({base,doc,content,patch,inject}:Context){
   patch(base+'tourShellV5.tsx',s=>s
     .replace("['dual','bridge']","['dual','bridge','observation']")
     .replace("['gate','south','lift']","['gate','south','observation','lift']")
-    .replace("    action(pic?tr(", "    if(s.id!=='observation'&&!s.id.startsWith('window'))action(pic?tr("));
+    .replace("    action(pic?bi(", "    if(s.id!=='observation'&&!s.id.startsWith('window'))action(pic?bi("));
   patch(doc,s=>s
     .replace("s.id===q.get('shot')","s.id===(q.get('shot')||'observation')")
     .replace("s.floor!=='1F'||s.id==='agv'","s.floor!=='1F'||s.id==='agv'||s.id==='observation'||s.id.startsWith('window')")

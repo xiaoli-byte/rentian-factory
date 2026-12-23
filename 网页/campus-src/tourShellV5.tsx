@@ -1,5 +1,7 @@
 import * as T from 'three';
 import {fitoutRelease} from './fitout';
+import {bi,isEn,tip} from './bilingual';
+import {capsEn,translateReader} from './equipmentEn';
 const glyphs:any={
  cubes:'M12 2 3 7v10l9 5 9-5V7L12 2ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5v5',
  stack:'M2 8 12 3l10 5-10 5L2 8ZM2 12l10 5 10-5M2 16l10 5 10-5',
@@ -67,7 +69,7 @@ export function ui5(api:any,block:Function){
  pane.addEventListener('cancel',e=>{e.preventDefault();back()});
  function modal(title:string){
    lastActive=document.activeElement;block(true);opening++;
-   pane.innerHTML='<div class="bar5"><button id="return5">'+ic('left')+tr('返回厂区','Back to tour')+'</button><span>'+title+'</span><button aria-label="关闭" id="x5">'+ic('close')+'</button></div><div id="inner5"><span class="wait5">'+tr('正在打开…','Opening…')+'</span></div>';
+   pane.innerHTML='<div class="bar5"><button id="return5">'+ic('left')+tr('返回厂区','Back to tour')+'</button><span>'+title+'</span><button '+tip('关闭','Close')+' id="x5">'+ic('close')+'</button></div><div id="inner5"><span class="wait5">'+tr('正在打开…','Opening…')+'</span></div>';
    $('#return5').onclick=back;$('#x5').onclick=back;pane.showModal();return opening;
  }
  async function inspect(id:string){
@@ -77,7 +79,13 @@ export function ui5(api:any,block:Function){
     let html=await loadText('reader');if(v!==opening)return;
     html=html.replace('__OPEN__',id).replace('Fe||"dual"','Fe||"'+id+'"').replace('new URLSearchParams(location.search).get("model")||location.hash.slice(1)','""');
     html=html.replace(/__M_(\w+)__/g,(_,k)=>extract(k));
-    const frame=document.createElement('iframe');frame.title='三维设备';frame.allowFullscreen=true;
+    const frame:any=document.createElement('iframe');frame.title=tr('三维设备','3D equipment');
+    // 图鉴是素材包里的独立网页，只有中文。英文版在它解析时逐处换字，不改它的程序和模型部件名。
+    if(isEn()){
+      frame.translateReader=translateReader;
+      html=html.replace('<html lang="zh-CN">','<html lang="en">').replace('<head>','<head><script>frameElement.translateReader(document)</script>');
+    }
+    frame.allowFullscreen=true;
     frame.srcdoc=html;frame.onload=()=>{if(v!==opening)return;
         frame.contentWindow?.addEventListener('keydown',e=>{if(e.key==='Escape'&&!frame.contentDocument?.querySelector('dialog[open]')){e.preventDefault();back()}});
     };$('#inner5').replaceChildren(frame);
@@ -86,13 +94,14 @@ export function ui5(api:any,block:Function){
  function slide(pos:number){
     current=(pos+22)%23+1;
     const img=$('#image5') as HTMLImageElement;
-    img.src='data:image/jpeg;base64,'+extract('pic'+current);img.alt=caps[current-1];
-    $('#title5').textContent=String(current).padStart(2,'0')+' / 23　'+caps[current-1];
+    img.src='data:image/jpeg;base64,'+extract('pic'+current);
+    const zh=caps[current-1],en=capsEn[zh]??zh;img.alt=tr(zh,en);
+    $('#title5').textContent=String(current).padStart(2,'0')+' / 23　'+tr(zh,en);
  }
  async function still(pos:number){
    const v=modal(tr('渲染对照 · 机位示意','Reference renders'));
    if(!caps.length)caps=JSON.parse(await loadText('caps'));if(opening!==v)return;
-   $('#inner5').innerHTML='<div id="pics5"><img id="image5"><div><button aria-label="上一张" id="prev5">'+ic('left')+'</button><span id="title5"></span><button aria-label="下一张" id="next5">'+ic('right')+'</button></div></div>';
+   $('#inner5').innerHTML='<div id="pics5"><img id="image5"><div><button '+tip('上一张','Previous')+' id="prev5">'+ic('left')+'</button><span id="title5"></span><button '+tip('下一张','Next')+' id="next5">'+ic('right')+'</button></div></div>';
    $('#prev5').onclick=()=>slide(current-1);$('#next5').onclick=()=>slide(current+1);
    $('#image5').onclick=()=>slide(current+1);slide(pos||1);
  }
@@ -109,7 +118,7 @@ export function ui5(api:any,block:Function){
     if(!trip)return;
     const {C,home,delta,yaw}=trip;C.mesh.position.copy(home);C.mesh.rotation.y=yaw;
     cam.position.sub(delta);orbit.target.sub(delta);trip=null;
-    const b=$('[data-jump=trip]');if(b)b.textContent=tr('跟车演示','Ride along');
+    const b=$('[data-jump=trip]');if(b)b.innerHTML=ic('turn')+bi('跟车演示','Ride along');
  }
  function runTrip(){
    if(trip){endTrip();return}
@@ -125,7 +134,7 @@ export function ui5(api:any,block:Function){
       const d=u.length()/1.35+.48;timeline.push({time,d,a:next,b:next,from,to});time+=d;angle=next;
    }
    stop();trip={C,yaw:C.mesh.rotation.y,home:C.mesh.position.clone(),delta:new T.Vector3(),timeline,t:0,stamp:performance.now()};
-   $('[data-jump=trip]').textContent=tr('结束跟车','Stop');
+   $('[data-jump=trip]').innerHTML=bi('结束跟车','Stop');
  }
  function ride(){
     if(!trip)return;
@@ -167,15 +176,15 @@ export function ui5(api:any,block:Function){
  function bind(n:any,list:any,move:any){
     nav=n;shots=list;go=(id:string)=>{const s=list.find((s:any)=>s.id===id);if(s)void move(s)};
     nav.insertAdjacentHTML('beforeend','<div id="pins5"></div>');
-    pin('press',12, -10,tr('26 栋','Bldg 26'));pin('warehouse',12,-49,tr('28 栋','Bldg 28'));
+    pin('press',12, -10,bi('26 栋','Bldg 26'));pin('warehouse',12,-49,bi('28 栋','Bldg 28'));
     const head=nav.querySelector('.doc-head');
     head.insertAdjacentHTML('afterbegin','<i class="badge5">'+ic('cubes')+'</i>');
     const main=nav.querySelector('.doc-tools');
-    main.insertAdjacentHTML('afterbegin','<button id="catalog5">'+ic('cubes')+tr('设备图鉴','Models')+'</button>');
-    const old=$('#doc-interface');old.innerHTML=ic('stack')+tr('楼层与演示','Floors');
+    main.insertAdjacentHTML('afterbegin','<button id="catalog5">'+ic('cubes')+bi('设备图鉴','Models')+'</button>');
+    const old=$('#doc-interface');old.innerHTML=ic('stack')+bi('楼层与演示','Floors');
     nav.insertAdjacentHTML('beforeend','<div id="info5"><span id="label5"></span><h1 id="heading5"></h1><div id="links5"></div></div><div id="tools5"></div><div id="busy5" role="status"></div>');
     $('#catalog5').onclick=()=>inspect(data[shot.id][3]||'dual');
-    $('#tools5').innerHTML=[['spin','turn','旋转','Orbit'],['top','up','俯视','Top'],['reset','redo','复位','Reset'],['plus','more','放大','Zoom in'],['minus','less','缩小','Zoom out'],['full','screen','全屏','Full screen']].map(([a,b,c,d])=>'<button title="'+tr(c,d)+'" aria-label="'+tr(c,d)+'" id="'+a+'5">'+ic(b)+'</button>').join('');
+    $('#tools5').innerHTML=[['spin','turn','旋转','Orbit'],['top','up','俯视','Top'],['reset','redo','复位','Reset'],['plus','more','放大','Zoom in'],['minus','less','缩小','Zoom out'],['full','screen','全屏','Full screen']].map(([a,b,c,d])=>'<button '+tip(c,d)+' id="'+a+'5">'+ic(b)+'</button>').join('');
     $('#spin5').onclick=()=>{orbit.autoRotate=!orbit.autoRotate;orbit.autoRotateSpeed=.58;$('#spin5').setAttribute('aria-pressed',String(orbit.autoRotate))};
     $('#top5').onclick=()=>{
        stop();endTrip();if(lastCam){set(...lastCam);lastCam=null;}
@@ -192,33 +201,33 @@ export function ui5(api:any,block:Function){
     $('#full5').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
     for(const id of ['plus','minus'])$('#'+id+'5').onclick=()=>{cam.position.sub(orbit.target).multiplyScalar(id==='plus'?.78:1.28).add(orbit.target);orbit.update();api.markShadow()};
     for(const el of nav.querySelectorAll('.doc-shots button'))el.querySelector('small')!.textContent=el.querySelector('small')!.textContent.trim();
-    const launch=document.createElement('button');launch.id='expert5';launch.textContent=tr('设备图鉴','Models');$('#doc-back').after(launch);launch.onclick=()=>inspect('dual');
+    const launch=document.createElement('button');launch.id='expert5';launch.innerHTML=bi('设备图鉴','Models');$('#doc-back').after(launch);launch.onclick=()=>inspect('dual');
  }
 
  let timed:any;
  function start(s:any){
     endTrip();shot=s;lastCam=null;stop();$('#top5')?.setAttribute('aria-pressed','false');
     clearTimeout(timed);$('#busy5').hidden=true;
-    timed=setTimeout(()=>{$('#busy5').textContent=tr('载入中  ·  ','Loading  ·  ')+tr(s.zh,s.en);$('#busy5').hidden=false},210);
+    timed=setTimeout(()=>{$('#busy5').innerHTML=bi('载入中  ·  '+s.zh,'Loading  ·  '+s.en);$('#busy5').hidden=false},210);
  }
  function show(s:any,replay:any,scheme:string){
     clearTimeout(timed);$('#busy5').hidden=true;
     repeat=replay;shot=s;
     const [title,english,pic,model,links]=data[s.id];
-    $('#heading5').textContent=tr(title,english);
+    $('#heading5').innerHTML=bi(title,english);
     const idx=['asis','eco','s1','s2','s3'].indexOf(scheme);
-    $('#label5').textContent=s.floor==='all'?tr('建筑外景','EXTERIOR')+'   /   '+tr(['现状','经济版','方案一','方案二','方案三'][idx],['Original','Economy','Option 1','Option 2','Option 3'][idx]):s.id==='agv'?tr('物流初稿   /   方案对照','EARLY LAYOUT   /   STUDY'):tr(s.b+' 栋','BLDG '+s.b)+'   /   '+s.floor;
+    $('#label5').innerHTML=s.floor==='all'?bi('建筑外景   /   '+['现状','经济版','方案一','方案二','方案三'][idx],'EXTERIOR   /   '+['As is','Economy','Option 1','Option 2','Option 3'][idx]):s.id==='agv'?bi('物流初稿   /   方案对照','EARLY LAYOUT   /   STUDY'):bi(s.b+' 栋   /   '+s.floor,'BLDG '+s.b+'   /   '+s.floor);
     const box=$('#links5');box.replaceChildren();
     const action=(label:string,fn:any,glyph:string,id:string)=>{
       const btn=document.createElement('button');btn.innerHTML=(glyph?ic(glyph):'')+label;btn.onclick=fn;btn.dataset.jump=id;box.append(btn);
     };
-    if(model==='oht')action(tr('跟车演示','Ride along'),runTrip,'turn','trip');
-    if(model)action(tr('查看部件','Inspect'),()=>inspect(model),'cubes','inspect');
+    if(model==='oht')action(bi('跟车演示','Ride along'),runTrip,'turn','trip');
+    if(model)action(bi('查看部件','Inspect'),()=>inspect(model),'cubes','inspect');
     for(const id of links){
        const next=shots.find((x:any)=>x.id===id);
-       action(id==='agv'?tr('海康 · 初稿','AGV study'):tr(next.zh,next.en),()=>go(id),'',id)
+       action(id==='agv'?bi('海康 · 初稿','AGV study'):bi(next.zh,next.en),()=>go(id),'',id)
     }
-    action(pic?tr('渲染对照','Renders'):tr('设备图册','Gallery'),()=>still(pic||1),'pics','still');
+    action(pic?bi('渲染对照','Renders'):bi('设备图册','Gallery'),()=>still(pic||1),'pics','still');
     const selected=parent[s.id]||s.id;
     for(const b of nav.querySelectorAll('[data-shot]'))b.setAttribute('aria-pressed',String(b.dataset.shot===selected));
     $('#doc-level').textContent='V5';

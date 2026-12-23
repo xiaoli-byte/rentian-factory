@@ -1,13 +1,17 @@
 import type {Vector3, Camera} from 'three';
 import {api,viewer,siteView} from './player';
+import {bi,langButton,onLang,setTip,switchLang,tip,tr} from '../bilingual';
+import {basisText,placeName} from './places';
 
 type Point={site:string;x:number;y:number;angle:number|null;name:string;tilt?:number|null;pending?:boolean;basis?:string};
-const compass=['北','东北','东','东南','南','西南','西','西北'];
+const compass=[['北','N'],['东北','NE'],['东','E'],['东南','SE'],['南','S'],['西南','SW'],['西','W'],['西北','NW']];
 function heading(a:number|null){
-  return a===null?'':compass[Math.round(a/45)%8]+' '+a+'°';
+  if(a===null)return '';
+  const [zh,en]=compass[Math.round(a/45)%8];
+  return tr(zh,en)+' '+a+'°';
 }
 function inclination(a?:number|null){
-  return a==null?'':a===0?'平视':(a<0?'仰':'俯')+Math.abs(a)+'°';
+  return a==null?'':a===0?tr('平视','level'):(a<0?tr('仰','up '):tr('俯','down '))+Math.abs(a)+'°';
 }
 const direction=(p:Point)=>[heading(p.angle),inclination(p.tilt)].filter(Boolean).join(' · ');
 type Model={
@@ -17,8 +21,11 @@ type Model={
   change(site:string,plan:boolean):Promise<void>;height(site:string):number;
   ground(x:number,y:number,site:string):{x:number;y:number}|null;fit():void;
 };
-const sites:Record<string,string>={'yard':'室外','26-1F':'26 栋 1F','26-2F':'26 栋 2F','26-3F':'26 栋 3F',
-  '28-1F':'28 栋 1F','28-2F':'28 栋 2F','28-3F':'28 栋 3F'};
+const sites:Record<string,[string,string]>={yard:['室外','Outdoor']};
+for(const b of ['26','28'])for(const lv of ['1F','2F','3F'])sites[b+'-'+lv]=[b+' 栋 '+lv,'Bldg '+b+' '+lv];
+const siteName=(site:string)=>tr(...sites[site]);
+const filters=[['all','全部通道','All channels'],['pending','待确认','Pending'],['free','待定位','Not placed'],
+  ['placed','已定位','Placed'],['here','当前区域','This area'],['down','离线','Offline']];
 const channels=Array.from({length:40},(_,i)=>i+1);
 const code=(id:number)=>'D'+String(id).padStart(2,'0');
 const icon=(path:string)=>'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>';
@@ -30,57 +37,52 @@ const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(
 export function installMonitor(model:Model){
   const {stage,canvas}=model;
   const home=document.querySelector('header.top')!;
-  home.insertAdjacentHTML('afterbegin','<button id="goLive">'+camera+' 实时监控</button>');
+  home.insertAdjacentHTML('afterbegin','<button id="goLive">'+camera+' '+bi('实时监控','Live view')+'</button>');
   home.insertAdjacentHTML('beforeend',`
     <div id="cam-nav" class="cam-ui">
-      <div id="cam-sites">${Object.entries(sites).map(([k,v])=>'<button data-site="'+k+'">'+v+'</button>').join('')}</div>
-      <div id="cam-views"><button id="cam-3d">三维</button><button id="cam-plan">俯视</button></div>
-      <button id="cam-structure" title="显示楼层实测柱网与点位距墙距离" aria-pressed="false">柱网</button>
-      <button id="cam-labels" aria-pressed="false">标注</button>
-      <button id="cam-fit" title="视图复位" aria-label="视图复位">${fit}</button>
+      <div id="cam-sites">${Object.entries(sites).map(([k,v])=>'<button data-site="'+k+'">'+bi(...v)+'</button>').join('')}</div>
+      <div id="cam-views"><button id="cam-3d">${bi('三维','3D')}</button><button id="cam-plan">${bi('俯视','Plan')}</button></div>
+      <button id="cam-structure" aria-pressed="false">${bi('柱网','Grid')}</button>
+      <button id="cam-labels" aria-pressed="false">${bi('标注','Labels')}</button>
+      <button id="cam-fit" ${tip('视图复位','Reset view')}>${fit}</button>
     </div>
-    <button id="cam-exit">返回模型</button>`);
+    <div id="cam-end" class="cam-ui">${langButton('cam-lang')}<button id="cam-exit">${bi('返回模型','Back to model')}</button></div>`);
   $('side').insertAdjacentHTML('afterend',`
   <aside id="cam-panel" class="cam-ui">
-    <div class="cam-head"><b>${camera} 实时监控</b><span id="cam-online" aria-live="polite">获取通道状态…</span></div>
+    <div class="cam-head"><b>${camera} ${bi('实时监控','Live view')}</b><span id="cam-online" aria-live="polite">${bi('获取通道状态…','Checking channels…')}</span></div>
     <section id="cam-video" data-state="wait">
-      <canvas width="640" height="360" aria-label="摄像头实时画面"></canvas>
+      <canvas width="640" height="360" ${tip('摄像头实时画面','Live camera picture')}></canvas>
       <div class="cam-message" role="status"></div>
-      <div class="cam-caption"><b id="cam-id"></b><span class="cam-state">连接中</span></div>
+      <div class="cam-caption"><b id="cam-id"></b><span class="cam-state"></span></div>
       <div class="cam-controls">
-        <button id="cam-prev" title="上一通道" aria-label="上一通道">${icon('M15 5l-7 7 7 7')}</button>
-        <button id="cam-next" title="下一通道" aria-label="下一通道">${icon('M9 5l7 7-7 7')}</button>
-        <button class="cam-quality" title="切换到高清主码流" aria-pressed="false">流畅</button>
-        <button class="cam-reload" title="重新连接" aria-label="重新连接">${icon('M20 10a8 8 0 1 0 0 5 M20 4v6h-6')}</button>
-        <button class="cam-expand" title="全屏 / 退出全屏" aria-label="切换全屏">${fit}</button>
+        <button id="cam-prev" ${tip('上一通道','Previous channel')}>${icon('M15 5l-7 7 7 7')}</button>
+        <button id="cam-next" ${tip('下一通道','Next channel')}>${icon('M9 5l7 7-7 7')}</button>
+        <button class="cam-quality" aria-pressed="false"></button>
+        <button class="cam-reload" ${tip('重新连接','Reconnect')}>${icon('M20 10a8 8 0 1 0 0 5 M20 4v6h-6')}</button>
+        <button class="cam-expand" ${tip('全屏 / 退出全屏','Full screen on / off')}>${fit}</button>
       </div>
     </section>
     <div id="cam-location"><div><b id="cam-place"></b><small id="cam-desc"></small></div>
-      <button id="cam-edit" class="cam-primary">${pin}<span id="cam-action">定位</span></button></div>
+      <button id="cam-edit" class="cam-primary">${pin}<span id="cam-action"></span></button></div>
     <div id="cam-evidence" hidden>
       <div><b id="cam-source"></b><span id="cam-basis"></span></div>
-      <button id="cam-confirm">确认位置</button>
+      <button id="cam-confirm">${bi('确认位置','Confirm position')}</button>
     </div>
     <div id="cam-editor" hidden>
-      <div><b id="cam-edit-name"></b><button id="cam-cancel">取消</button></div>
-      <input id="cam-name" maxlength="40" placeholder="位置名称（选填，例如西门入口）" aria-label="位置名称">
+      <div><b id="cam-edit-name"></b><button id="cam-cancel">${bi('取消','Cancel')}</button></div>
+      <input id="cam-name" maxlength="40" ${tip('位置名称','Place name')}>
       <div class="cam-fields">
-        <label>朝向 ° <input id="cam-angle" type="number" min="0" max="359" step="1" placeholder="未设" aria-label="朝向角度，从北顺时针"></label>
-        <label>俯仰 ° <input id="cam-tilt" type="number" min="-90" max="90" step="1" placeholder="未设" aria-label="俯仰角度，向下为正"></label>
-        <button id="cam-remove">解除定位</button>
+        <label>${bi('朝向 °','Heading °')} <input id="cam-angle" type="number" min="0" max="359" step="1" ${tip('朝向角度，从北顺时针','Heading in degrees, clockwise from north')}></label>
+        <label>${bi('俯仰 °','Tilt °')} <input id="cam-tilt" type="number" min="-90" max="90" step="1" ${tip('俯仰角度，向下为正','Tilt in degrees, down is positive')}></label>
+        <button id="cam-remove">${bi('解除定位','Remove position')}</button>
       </div>
-      <small id="cam-bearings">北 0° · 东 90° · 南 180° · 西 270°　俯视为正，仰视为负</small>
-      <div><button id="cam-save">保存位置</button><button id="cam-forward" class="cam-primary">保存并定位下一路</button></div>
+      <small id="cam-bearings">${bi('北 0° · 东 90° · 南 180° · 西 270°　俯视为正，仰视为负','N 0° · E 90° · S 180° · W 270°　Tilt: down positive, up negative')}</small>
+      <div><button id="cam-save">${bi('保存位置','Save position')}</button><button id="cam-forward" class="cam-primary">${bi('保存并定位下一路','Save and place next')}</button></div>
     </div>
     <div id="cam-alert" role="status" hidden></div>
     <div class="cam-listhead">
-      <b>通道 <span id="cam-count"></span></b>
-      <select id="cam-filter" aria-label="筛选通道">
-        <option value="all">全部通道</option><option value="pending" id="cam-pending">待确认</option>
-        <option value="free">待定位</option>
-        <option value="placed">已定位</option><option value="here">当前区域</option>
-        <option value="down">离线</option>
-      </select>
+      <b>${bi('通道','Channels')} <span id="cam-count"></span></b>
+      <select id="cam-filter" ${tip('筛选通道','Filter channels')}>${filters.map(([key])=>'<option value="'+key+'"></option>').join('')}</select>
     </div>
     <div id="cam-grid"></div>
     <div id="cam-empty" hidden></div>
@@ -89,7 +91,7 @@ export function installMonitor(model:Model){
   stage.insertAdjacentHTML('beforeend',`
     <svg id="cam-axes" class="cam-ui" aria-hidden="true"></svg>
     <div id="cam-pins" class="cam-ui"></div>
-    <div id="cam-north" class="cam-ui" title="模型北向"><i></i><b>北</b></div>
+    <div id="cam-north" class="cam-ui" ${tip('模型北向','Model north')}><i></i><b>${bi('北','N')}</b></div>
     <div id="cam-tip" class="cam-ui"></div>`);
   const player=viewer($('cam-video'));
   const filter=$<HTMLSelectElement>('cam-filter'),title=$<HTMLInputElement>('cam-name'),angle=$<HTMLInputElement>('cam-angle'),tilt=$<HTMLInputElement>('cam-tilt');
@@ -103,18 +105,21 @@ export function installMonitor(model:Model){
   const pins=new Map<number,{el:HTMLButtonElement;anchor:HTMLElement;line:HTMLElement;arrow:HTMLElement;point:Point}>();
   let lastProjection='',axesOn=false;
   const v=model.vector;
-  function note(msg=''){
-    $('cam-alert').textContent=msg;$('cam-alert').hidden=!msg;
+  function note(zh='',en=''){
+    $('cam-alert').innerHTML=zh&&bi(zh,en);$('cam-alert').hidden=!zh;
   }
   function grid(){
     const known=Object.values(status);
     const count=known.filter(Boolean).length;
-    $('cam-online').textContent=known.length?count+' / 40 在线'+(known.length<40?' · '+(40-known.length)+' 未知':''):'在线状态未知';
+    $('cam-online').textContent=known.length?count+' / 40 '+tr('在线','online')+(known.length<40?' · '+(40-known.length)+' '+tr('未知','unknown'):''):tr('在线状态未知','Status unknown');
     $('cam-online').classList.toggle('warn',count!==40);
     const total=Object.keys(points).length;
     const pending=Object.values(points).filter(p=>p.pending).length;
-    $('cam-count').textContent=total+' / 40 已标'+(pending?' · '+pending+' 待确认':'');
-    $('cam-pending').textContent='待确认 ('+pending+')';
+    $('cam-count').textContent=total+' / 40 '+tr('已标','placed')+(pending?' · '+pending+' '+tr('待确认','pending'):'');
+    filters.forEach(([key,zh,en],i)=>{
+      const text=tr(zh,en)+(key==='pending'?' ('+pending+')':'');
+      if(filter.options[i].text!==text)filter.options[i].text=text;
+    });
     $('cam-progress').style.setProperty('--done',total/40*100+'%');
     let visible=0;
     for(const [id,btn] of buttons){
@@ -125,12 +130,12 @@ export function installMonitor(model:Model){
       btn.setAttribute('aria-pressed',String(id===selected));
       btn.dataset.online=String(status[id]);
       btn.classList.toggle('placed',!!p);btn.classList.toggle('pending',!!p?.pending);
-      btn.title=[code(id),status[id]===undefined?'状态未知':status[id]?'在线':'离线',p?sites[p.site]:'待定位',p?.name,p?direction(p):'',p?.pending?'待确认':''].filter(Boolean).join(' · ');
+      btn.title=[code(id),status[id]===undefined?tr('状态未知','status unknown'):status[id]?tr('在线','online'):tr('离线','offline'),p?siteName(p.site):tr('待定位','not placed'),p&&placeName(p.name),p?direction(p):'',p?.pending?tr('待确认','pending'):''].filter(Boolean).join(' · ');
       btn.setAttribute('aria-label',btn.title);
       btn.disabled=saving;
     }
     $('cam-empty').hidden=visible>0;
-    $('cam-empty').textContent=filter.value==='down'?(known.length===40?'所有通道在线':'暂无已确认离线的通道'):filter.value==='pending'?'没有待确认的点位':filter.value==='free'?'全部通道已定位':'暂无匹配的通道';
+    $('cam-empty').textContent=filter.value==='down'?(known.length===40?tr('所有通道在线','All channels are online'):tr('暂无已确认离线的通道','No channel is confirmed offline')):filter.value==='pending'?tr('没有待确认的点位','No positions pending'):filter.value==='free'?tr('全部通道已定位','All channels are placed'):tr('暂无匹配的通道','No matching channels');
   }
   function rebuild(){
     pins.clear();$('cam-pins').replaceChildren();lastProjection='';
@@ -142,7 +147,7 @@ export function installMonitor(model:Model){
       el.className='cam-pin'+state;
       el.innerHTML=camera+code(id);
       el.dataset.id=String(id);el.setAttribute('aria-pressed',String(id===selected));
-      el.title=[code(id),point.name,direction(point),point.pending?'待确认':''].filter(Boolean).join(' · ');
+      el.title=[code(id),placeName(point.name),direction(point),point.pending?tr('待确认','pending'):''].filter(Boolean).join(' · ');
       el.setAttribute('aria-label',el.title);el.hidden=true;el.disabled=editing;
       el.onclick=()=>choose(id,false);
       const anchor=document.createElement('div');
@@ -179,7 +184,9 @@ export function installMonitor(model:Model){
     const {x,y}=model.axes(p.site);
     const a=p.x-x[0],b=x[x.length-1]-p.x,d=p.y-y[0],e=y[y.length-1]-p.y;
     if(Math.min(a,b,d,e)<0)return '';
-    return '距'+(a<=b?'西':'东')+'墙约 '+Math.min(a,b).toFixed(1)+' m · 距'+(d<=e?'南':'北')+'墙约 '+Math.min(d,e).toFixed(1)+' m';
+    const we=Math.min(a,b).toFixed(1),sn=Math.min(d,e).toFixed(1);
+    return tr('距'+(a<=b?'西':'东')+'墙约 '+we+' m · 距'+(d<=e?'南':'北')+'墙约 '+sn+' m',
+      'about '+we+' m from the '+(a<=b?'west':'east')+' wall, '+sn+' m from the '+(d<=e?'south':'north')+' wall');
   }
   // Draw each arrow in the projected floor plane. Only the callout is
   // displaced to avoid neighbours. The dot stays on the measured x/y.
@@ -246,19 +253,19 @@ export function installMonitor(model:Model){
   function refreshPanel(){
     const p=points[selected];
     $('cam-id').textContent=code(selected);
-    $('cam-place').textContent=p?(p.name||sites[p.site]):'待定位';
-    $('cam-desc').textContent=p?[p.name?sites[p.site]:'已定位',direction(p)].filter(Boolean).join(' · '):'对照实时画面，在模型上标记位置';
+    $('cam-place').textContent=$('cam-place').title=p?(p.name?placeName(p.name):siteName(p.site)):tr('待定位','Not placed');
+    $('cam-desc').textContent=p?[p.name?siteName(p.site):tr('已定位','Placed'),direction(p)].filter(Boolean).join(' · '):tr('对照实时画面，在模型上标记位置','Compare with the live picture and mark the position on the model');
     $('cam-evidence').hidden=editing||(!p?.basis&&!p?.pending);
     $('cam-evidence').classList.toggle('pending',!!p?.pending);
-    $('cam-basis').textContent=p?.basis||'';
-    $('cam-source').textContent=p?.pending?'待确认':'画面估算';
+    $('cam-basis').textContent=basisText(p?.basis);
+    $('cam-source').textContent=p?.pending?tr('待确认','Pending'):tr('画面估算','Estimated');
     $('cam-confirm').hidden=siteView||!p?.pending;
     $('cam-edit').hidden=siteView;
     $('cam-confirm').toggleAttribute('disabled',saving||busy||!loaded||revision<0||site!==p?.site);
-    $('cam-action').textContent=p?'调整':'定位';
+    $('cam-action').textContent=p?tr('调整','Adjust'):tr('定位','Place');
     $('cam-location').hidden=editing;$('cam-editor').hidden=!editing;
     $('cam-remove').hidden=!p;
-    $('cam-edit-name').textContent=code(selected)+' · '+sites[site];
+    $('cam-edit-name').textContent=code(selected)+' · '+siteName(site);
     const next=channels.some(i=>i!==selected&&!points[i]);
     $('cam-forward').hidden=!next;
     for(const key of ['cam-forward','cam-save'])$(key).toggleAttribute('disabled',!draft||saving||busy||!loaded||!validAngles());
@@ -273,8 +280,9 @@ export function installMonitor(model:Model){
     $('cam-north').hidden=plan;
     const current=editing?draft:p;
     const hint=axesOn&&site!=='yard'&&current?.site===site?distances(current):'';
-    $('cam-tip').textContent=busy?'切换模型中…':hint?code(selected)+' · '+hint:editing?(draft?'再次点击可调整位置，确认后保存':'选择上方区域，再点击摄像头的安装位置'):
-      pins.size?(plan?'圆点为安装位置 · 箭头为镜头朝向':'点击点位看实时画面 · 箭头为朝向'):'';
+    $('cam-tip').textContent=busy?tr('切换模型中…','Switching model…'):hint?code(selected)+' · '+hint:
+      editing?(draft?tr('再次点击可调整位置，确认后保存','Click again to move it, then save'):tr('选择上方区域，再点击摄像头的安装位置','Choose an area above, then click where the camera is mounted')):
+      pins.size?(plan?tr('圆点为安装位置 · 箭头为镜头朝向','Dot: mounting position · Arrow: camera direction'):tr('点击点位看实时画面 · 箭头为朝向','Select a camera for its live picture · Arrow: direction')):'';
     $('cam-tip').hidden=!$('cam-tip').textContent;
     stage.classList.toggle('cam-editing',editing);
     grid();
@@ -289,7 +297,7 @@ export function installMonitor(model:Model){
     transition=transition.then(async()=>{
       if(!active||seq!==cycle)return;
       try{await model.change(area,top);loaded=true}
-      catch{note('模型加载失败，请刷新网页。实时通道可继续使用。')}
+      catch{note('模型加载失败，请刷新网页。实时通道可继续使用。','The model failed to load. Refresh the page; live channels still work.')}
       if(seq===cycle){busy=false;rebuild();refreshPanel()}
     });
   }
@@ -297,7 +305,7 @@ export function installMonitor(model:Model){
     editing=false;draft=null;note();rebuild();refreshPanel();
   }
   function canDrop(){
-    return !editing||!draft||confirm('放弃当前未保存的位置更改？');
+    return !editing||!draft||confirm(tr('放弃当前未保存的位置更改？','Discard the unsaved position change?'));
   }
   function choose(id:number,follow=true){
     if(saving||!canDrop())return;
@@ -328,7 +336,7 @@ export function installMonitor(model:Model){
   async function save(action:'next'|'stay'|'remove'|'confirm'){
     const confirmOnly=action==='confirm',remove=action==='remove';
     if(siteView||saving||revision<0||(confirmOnly?(editing||!points[selected]?.pending||points[selected].site!==site):!editing))return;
-    if(remove&&!confirm('解除 '+code(selected)+' 的位置关联？实时画面不受影响。'))return;
+    if(remove&&!confirm(tr('解除 '+code(selected)+' 的位置关联？实时画面不受影响。','Remove the position of '+code(selected)+'? The live picture is not affected.')))return;
     if(!remove&&(busy||!loaded||(!confirmOnly&&(!draft||!validAngles()))))return;
     // A manual save or confirmation supersedes the inferred position.
     let point:Point|null=null;
@@ -354,9 +362,9 @@ export function installMonitor(model:Model){
     }catch(e){
       saving=false;
       if((e as Error).message==='409'){
-        try{await reload();cancel();note('其他窗口已修改点位，已重新加载。请核对后再定位。')}
-        catch{note('读取位置失败，请刷新重试。')}
-      }else note('位置未保存，请检查本机服务后重试。');
+        try{await reload();cancel();note('其他窗口已修改点位，已重新加载。请核对后再定位。','Positions were changed in another window and have been reloaded. Check them before placing again.')}
+        catch{note('读取位置失败，请刷新重试。','Positions could not be read. Refresh and try again.')}
+      }else note('位置未保存，请检查本机服务后重试。','Position not saved. Check the local service and try again.');
     }finally{saving=false;refreshPanel()}
   }
   let start:{x:number;y:number;pointer:number}|null=null;
@@ -374,7 +382,7 @@ export function installMonitor(model:Model){
     if(!p)return;
     if(site==='yard'?(p.x< -40||p.x>65||p.y< -60||p.y>110):
       (p.x< -6||p.x>34||(site.startsWith('26')?(p.y< -36||p.y>26):(p.y<24||p.y>85)))){
-      note('超出所选区域，请切换楼栋或重新点选。');return;
+      note('超出所选区域，请切换楼栋或重新点选。','Outside the selected area. Switch building or click again.');return;
     }
     draft={...p,name:title.value.trim(),site,angle:value(angle),tilt:value(tilt)};
     note();rebuild();refreshPanel();
@@ -452,7 +460,8 @@ export function installMonitor(model:Model){
         choose(channels.find(i=>points[i]?.pending)!,false);
       }
       view(points[selected]?.site??site,false);
-    }catch{revision=-1;view(site,false);note(siteView?'点位暂时无法加载，请稍后重新进入监控。':'无法读取点位。请运行“启动稔田三维监控”，再重新进入监控。')}
+    }catch{revision=-1;view(site,false);siteView?note('点位暂时无法加载，请稍后重新进入监控。','Camera positions are unavailable. Reopen the live view later.'):
+      note('无法读取点位。请运行“启动稔田三维监控”，再重新进入监控。','Camera positions could not be read. Run “启动稔田三维监控.cmd”, then reopen the live view.')}
   }
   window.addEventListener('hashchange',()=>{
     if(!active||editing||saving)return;
@@ -463,6 +472,13 @@ export function installMonitor(model:Model){
       filter.value='pending';grid();if(first)choose(first);
     }
   });
+  onLang(()=>{
+    title.placeholder=tr('位置名称（选填，例如西门入口）','Place name (optional, e.g. West gate)');
+    angle.placeholder=tilt.placeholder=tr('未设','Not set');
+    if(active){rebuild();refreshPanel()}
+  });
+  $('cam-lang').onclick=switchLang;
+  setTip($('cam-structure'),'显示楼层实测柱网与点位距墙距离','Show the surveyed column grid and distances to the walls');
   $('goLive').onclick=()=>void open();
   $('cam-exit').onclick=async()=>{
     if(saving||!canDrop())return;

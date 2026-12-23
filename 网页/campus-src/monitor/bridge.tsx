@@ -1,19 +1,17 @@
 // This adapter runs in the scope of campus.ts. All geometry and navigation
 // still use the original model, including building-specific floor heights.
 import {installMonitor} from './monitor/monitor';
-let priorView: {mode:Mode; floor:typeof floor; bld:typeof bld; dims:boolean; labels:boolean; demo:boolean; lang:typeof LANG};
+let priorView: {mode:Mode; floor:typeof floor; bld:typeof bld; dims:boolean; labels:boolean; demo:boolean};
 const monitor=installMonitor({
   stage, canvas:renderer.domElement, vector:cam.position.clone(),
   enter(){
-    priorView={mode,floor,bld,dims:show.dims,labels:show.labels,demo,lang:LANG};
+    priorView={mode,floor,bld,dims:show.dims,labels:show.labels,demo};
     if(demo) void setDemo(false);
-    if(LANG!=='zh')setLang('zh');
     show.dims=false; show.labels=false;
     if(document.pointerLockElement)document.exitPointerLock();
   },
   async leave(){
     show.dims=priorView.dims; show.labels=priorView.labels;
-    if(LANG!==priorView.lang)setLang(priorView.lang);
     floor=priorView.floor; bld=priorView.bld;
     await setMode(priorView.mode);
     if(priorView.demo)await setDemo(true);

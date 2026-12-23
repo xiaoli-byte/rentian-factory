@@ -1,4 +1,5 @@
 import {fitoutRelease} from './fitout';
+import {onLang} from './bilingual';
 
 // Eye and aim are in the campus coordinate system, metres, +Y up.
 export const closeups=[
@@ -56,9 +57,12 @@ if(fitoutRelease){
 }
 export function detailsMenu(main:HTMLElement,tr:(zh:string,en:string)=>string,go:(id:string)=>void){
   const menu=document.createElement('select');menu.id='details6';
-  const title=tr('建筑细节','Details');menu.setAttribute('aria-label',title);
-  const opt=new Option(title,'');opt.disabled=true;menu.add(opt);
-  for(const item of closeups)menu.add(new Option(tr(item.zh,item.en),item.id));
+  const opt=new Option('','');opt.disabled=true;menu.add(opt);
+  for(const item of closeups)menu.add(new Option('',item.id));
+  onLang(()=>{
+    opt.text=tr('建筑细节','Details');menu.setAttribute('aria-label',opt.text);
+    closeups.forEach((item,i)=>menu.options[i+1].text=tr(item.zh,item.en));
+  });
   menu.onchange=()=>go(menu.value);
   main.prepend(menu);
   const style=document.createElement('style');
@@ -78,6 +82,8 @@ export function detailsMenu(main:HTMLElement,tr:(zh:string,en:string)=>string,go
       #cinema .doc-head{display:none}
       #cinema .doc-tools{left:0;right:0;justify-content:center;transform:none;gap:4px;flex-wrap:wrap}
       #cinema #details6{width:81px}
+      /* 一行放不下，切换语言的按钮放到第二行右边，和视角按钮并排 */
+      #cinema #doc-lang{position:absolute;right:10px;top:calc(max(57px,env(safe-area-inset-top) + 48px) - 11px);min-height:42px;padding:6px 10px}
       #cinema .doc-tools>*{padding:6px;font-size:11px}
     }
   `;

@@ -2,6 +2,7 @@ import type {Camera,PerspectiveCamera,Vector3} from 'three';
 import {installMonitor} from './monitor';
 import {localTour,siteView} from './player';
 import styles from './styles';
+import {setTip} from '../bilingual';
 
 type View={mode:string;bld:string;floor:string;demo:boolean;lang:string};
 type Host={
@@ -110,7 +111,7 @@ export function mountPreview(h:Host){
     const live=document.createElement('button');
     live.id='tour-live';live.type='button';
     live.innerHTML=button('goLive')!.innerHTML;
-    live.title='查看 40 路实时画面及安装位置';
+    setTip(live,'查看 40 路实时画面及安装位置','40 live cameras and where they are mounted');
     live.onclick=()=>button('goLive')!.click();
     toolbar.prepend(live);
   }

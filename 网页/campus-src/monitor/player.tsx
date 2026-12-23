@@ -1,4 +1,5 @@
 import {api} from './transport';
+import {bi,setTip} from '../bilingual';
 export {api,localTour,siteView} from './transport';
 
 export function viewer(shell:HTMLElement){
@@ -10,29 +11,29 @@ export function viewer(shell:HTMLElement){
   const expand=shell.querySelector<HTMLButtonElement>('.cam-expand')!;
   const retry=shell.querySelector<HTMLButtonElement>('.cam-reload')!;
   let active=0,hd=false,controller:AbortController|undefined,reconnect=0,watch=0,errors=0;
-  function display(state:string,text:string){
+  function display(state:string,zh:string,en:string){
     shell.dataset.state=state;
-    label.textContent=state==='live'?'实时':state==='error'?'中断':state==='wait'?'连接中':'已暂停';
-    info.textContent=text;
+    label.innerHTML=state==='live'?bi('实时','Live'):state==='error'?bi('中断','Lost'):state==='wait'?bi('连接中','Connecting'):bi('已暂停','Paused');
+    info.innerHTML=bi(zh,en);
     info.hidden=state==='live';
     if(state!=='live')context.clearRect(0,0,canvas.width,canvas.height);
   }
   function stop(){
     controller?.abort();controller=undefined;
     clearTimeout(reconnect);clearTimeout(watch);
-    display('off','已暂停');
+    display('off','已暂停','Paused');
   }
   async function play(){
     stop();
     if(!active||document.hidden)return;
     const task=controller=new AbortController();
-    display('wait','正在连接 '+(hd?'高清':'流畅')+' 画面…');
+    display('wait','正在连接 '+(hd?'高清':'流畅')+' 画面…','Connecting in '+(hd?'HD':'SD')+'…');
     watch=window.setTimeout(()=>task.abort(),13000);
     try{
       const r=await api('live/'+active+'/'+(hd?'hd':'sd'),undefined,task.signal);
       if(r.status===204){
         clearTimeout(watch);
-        if(controller===task)display('off','本机未配置录像机或视频组件，可查看和调整点位。');
+        if(controller===task)display('off','本机未配置录像机或视频组件，可查看和调整点位。','No recorder or video component is set up on this computer. Positions can still be viewed and adjusted.');
         return;
       }
       const reader=r.body!.getReader();
@@ -63,7 +64,7 @@ export function viewer(shell:HTMLElement){
             canvas.width=image.width;canvas.height=image.height;
           }
           context.drawImage(image,0,0);image.close();
-          if(shell.dataset.state!=='live')display('live','');
+          if(shell.dataset.state!=='live')display('live','','');
           errors=0;
           clearTimeout(watch);watch=window.setTimeout(()=>task.abort(),5500);
         }
@@ -71,15 +72,19 @@ export function viewer(shell:HTMLElement){
     }catch{
       if(task!==controller)return;
       task.abort();clearTimeout(watch);
-      display('error',hd?'高清中断，正在重连。可切换至流畅':'画面中断，正在重连…');
+      if(hd)display('error','高清中断，正在重连。可切换至流畅','HD lost, reconnecting. You can switch to SD.');
+      else display('error','画面中断，正在重连…','Picture lost, reconnecting…');
       reconnect=window.setTimeout(play,Math.min(15000,2000*++errors));
     }
   }
-  quality.onclick=()=>{
-    hd=!hd;quality.textContent=hd?'高清':'流畅';
-    quality.title=hd?'切换到流畅子码流':'切换到高清主码流';
-    quality.setAttribute('aria-pressed',String(hd));void play();
-  };
+  function showQuality(){
+    quality.innerHTML=hd?bi('高清','HD'):bi('流畅','SD');
+    if(hd)setTip(quality,'切换到流畅子码流','Switch to SD (sub stream)');
+    else setTip(quality,'切换到高清主码流','Switch to HD (main stream)');
+    quality.setAttribute('aria-pressed',String(hd));
+  }
+  showQuality();
+  quality.onclick=()=>{hd=!hd;showQuality();void play()};
   retry.onclick=()=>void play();
   expand.onclick=async()=>{
     try{
@@ -99,7 +104,7 @@ export function viewer(shell:HTMLElement){
     if(!switching){void play();return}
     // Clear the old channel immediately but coalesce rapid floor or arrow changes.
     stop();
-    display('wait','切换通道中…');
+    display('wait','切换通道中…','Switching channel…');
     reconnect=window.setTimeout(play,260);
   };
 }
