@@ -11,7 +11,7 @@
 !/deploy/README.md
 !/deploy/unpack.py
 !/deploy/release.json
-!/deploy/rentian-site-20261221-05.zip.[0-9][0-9][0-9]
+!/deploy/rentian-site-20261223-2.zip.[0-9][0-9][0-9]
 
 # 通用
 __pycache__/
