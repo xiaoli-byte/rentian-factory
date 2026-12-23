@@ -263,17 +263,9 @@ if(splitDir){
   .replace('export async function dataModel',
     'const modelVersions:Record<string,string>='+JSON.stringify(modelVersions)+';\n'+
     "const assetUrl=(id:string)=>'data/'+id.replace(/[^\\w.-]/g,'-')+'.bin'+(modelVersions[id]?'?v='+modelVersions[id]:'');\nexport async function dataModel"));
- // 渲染图直接用图片地址；设备图鉴打开时才取五个设备模型，转成它要的 base64
- patch(base+'tourShellV5.tsx',s=>s
-  .replace("img.src='data:image/jpeg;base64,'+extract('pic'+current)","img.src='data/v5-pic'+current+'.jpg'")
-  .replace("html=html.replace(/__M_(\\w+)__/g,(_,k)=>extract(k));",
-   `const keys=[...new Set([...html.matchAll(/__M_(\\w+)__/g)].map(m=>m[1]))];
-    const b64=async(k:string)=>{const r=await fetch('data/v5-'+k+'.bin');if(!r.ok)throw Error('Missing model '+k);const blob=await r.blob();
-      return await new Promise<string>((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.onerror=()=>no(fr.error);fr.readAsDataURL(blob)})};
-    const got:any=Object.fromEntries(await Promise.all(keys.map(async k=>[k,await b64(k)])));if(v!==opening)return;
-    html=html.replace(/__M_(\\w+)__/g,(_,k)=>got[k]);`));
- const shell=get(base+'tourShellV5.tsx').toString('utf8');
- if(shell.includes("extract('pic'")||shell.includes('=>extract(k)'))throw Error('split: tourShellV5 anchors');
+ // 渲染图直接用图片地址；设备图鉴的模型由 fetchGlb 按需取，两种包写法一样，这里不用改
+ patch(base+'tourShellV5.tsx',s=>s.replace("img.src='data:image/jpeg;base64,'+extract('pic'+current)","img.src='data/v5-pic'+current+'.jpg'"));
+ if(get(base+'tourShellV5.tsx').toString('utf8').includes("extract('pic'"))throw Error('split: tourShellV5 anchors');
 }
 // 12-16 不再分版本：原 V6 的建筑细节和摄影布光总是打进去（--v6 不用再加）。--v61 另加观察窗方案。
 const v61=process.argv.includes('--v61');

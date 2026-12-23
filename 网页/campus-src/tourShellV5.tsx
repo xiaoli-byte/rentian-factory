@@ -78,8 +78,15 @@ export function ui5(api:any,block:Function){
    try{
     let html=await loadText('reader');if(v!==opening)return;
     html=html.replace('__OPEN__',id).replace('Fe||"dual"','Fe||"'+id+'"').replace('new URLSearchParams(location.search).get("model")||location.hash.slice(1)','""');
-    html=html.replace(/__M_(\w+)__/g,(_,k)=>extract(k));
+    // 五个模型的 base64 约 28 MB，不拼进 srcdoc：它会整份留在 iframe 的属性里，自动化工具每查一次这个节点就要传一遍，
+    // 传多了 Chrome 的标签页进程会崩。阅读器要用哪个模型，再从外层页面取解压好的 GLB。
+    const decode='let e=pe("bin-"+i.id).textContent,t=atob(e),n=new Uint8Array(t.length);for(let y=0;y<n.length;y++)n[y]=t.charCodeAt(y);let s=typeof DecompressionStream=="function"?await new Response(new Blob([n]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer():xu(n).buffer;';
+    if(!html.includes(decode))throw Error('v5-reader: model loader changed');
+    // 复制成 iframe 自己的 ArrayBuffer，GLTFLoader 用 instanceof 判断，不认外层页面的。
+    html=html.replace(decode,()=>'let s=new Uint8Array(await frameElement.readModel(i.id)).slice().buffer;')
+      .replace(/<script type="application\/octet-stream" id="bin-\w+">__M_\w+__<\/script>\n?/g,'');
     const frame:any=document.createElement('iframe');frame.title=tr('三维设备','3D equipment');
+    frame.readModel=(k:string)=>fetchGlb('v5-'+k);
     // 图鉴是素材包里的独立网页，只有中文。英文版在它解析时逐处换字，不改它的程序和模型部件名。
     if(isEn()){
       frame.translateReader=translateReader;
