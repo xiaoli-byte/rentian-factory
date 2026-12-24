@@ -1,6 +1,6 @@
 # 稔田厂区三维监控发布包
 
-目标站点为 https://rentian-factory.kaiyanmedical.com.cn/ 。首页保留三维漫游、渲染图和设备图鉴，右上角可进入实时监控。直接访问 `/#live` 查看全部通道，`/#review` 仅显示待核对的点位，`/#D10` 打开指定通道。
+目标站点为 https://rentian-factory.kaiyanmedical.com.cn/ 。首页保留三维漫游、渲染图和设备图鉴，右上角可进入实时监控。直接访问 `/#live` 查看全部通道，`/#review` 仅显示待核对的点位，`/#D10` 打开指定通道。其他网站按语言跳转时，英文链到 `/en/`，中文链到 `/zh/`。
 
 ## 静态更新（变更 05 会审版 + 中英双语）
 
@@ -13,7 +13,7 @@ node 网页/campus-src/buildTourV5.mts --site-monitor --revision-05 --fitout .lo
 python3 网页/campus-src/monitor/deployment/package_site.py --static-only .local/www05 .local/website05.zip
 ```
 
-`--revision-05` 校验会审版标记及窗号。楼层请求按实际 GLB 内容附带版本参数。`--static-only` 只封装静态资源和校验清单，核对六层资源版本、三樘固定窗以及注塑区无吊顶的模型，不读录像机配置或点位库。完整服务包仍然使用原来的三个位置参数。
+`--revision-05` 校验会审版标记及窗号。楼层请求按实际 GLB 内容附带版本参数。`--static-only` 只封装静态资源和校验清单，核对六层资源版本、三樘固定窗以及注塑区无吊顶的模型，不读录像机配置或点位库。两种封装都会写入 `www/en/index.html` 和 `www/zh/index.html` 两个语言入口页，它们转到首页并带上 `#en` / `#zh`。完整服务包仍然使用原来的三个位置参数。
 
 ## 访问范围
 

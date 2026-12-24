@@ -9,7 +9,7 @@ from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
 HERE = Path(__file__).resolve().parent
-ASSET = re.compile(r"www/(?:index\.html|data/[a-zA-Z0-9_.-]+\.(?:bin|jpg)|(?:img|layout2)/[a-zA-Z0-9_.-]+\.jpg)")
+ASSET = re.compile(r"www/(?:(?:(?:en|zh)/)?index\.html|data/[a-zA-Z0-9_.-]+\.(?:bin|jpg)|(?:img|layout2)/[a-zA-Z0-9_.-]+\.jpg)")
 
 
 def restore(folder, output, release):

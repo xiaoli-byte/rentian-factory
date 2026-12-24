@@ -1,6 +1,7 @@
 """Static model release tests. No point database, network or service configuration."""
 
 import gzip
+import importlib.util
 import json
 import struct
 import tempfile
@@ -53,6 +54,33 @@ class StaticSiteTest(unittest.TestCase):
                 self.assertEqual(set(z.namelist()), set(files) | {"SHA256SUMS"})
                 for key, data in files.items():
                     self.assertIn(sha256(data).hexdigest(), z.read("SHA256SUMS").decode())
+
+    def test_language_entries_survive_the_deploy_side_restore(self):
+        # deploy/unpack.py has its own list of allowed paths; a page it rejects never reaches the server.
+        spec = importlib.util.spec_from_file_location(
+            "unpack", Path(__file__).resolve().parents[4] / "deploy" / "unpack.py"
+        )
+        unpack = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(unpack)
+        entries = package_site.language_entries()
+        self.assertEqual(set(entries), {"www/en/index.html", "www/zh/index.html"})
+        for lang in ("en", "zh"):
+            self.assertIn(f"location.replace('../'+location.search+'#{lang}')", entries[f"www/{lang}/index.html"].decode())
+        home = b'<!doctype html><meta name="rentian-revision" content="r1">'
+        files = {"www/index.html": home, "www/data/a.bin": b"sample", **entries}
+        with tempfile.TemporaryDirectory() as tmp:
+            part = Path(tmp) / "rentian-site-1.zip.001"
+            package_site.archive_files(dict(files), part)
+            release = {
+                "archive": "rentian-site-1.zip",
+                "revision": "r1",
+                "parts": 1,
+                "files": len(files),
+                "sha256": sha256(part.read_bytes()).hexdigest(),
+            }
+            unpack.restore(Path(tmp), Path(tmp) / "out", release)
+            for name, data in files.items():
+                self.assertEqual((Path(tmp) / "out" / name).read_bytes(), data)
 
 
 if __name__ == "__main__":

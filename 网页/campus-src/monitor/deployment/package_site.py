@@ -16,6 +16,23 @@ HERE = Path(__file__).resolve().parent
 
 ASSET = re.compile(r"(?:data/[a-z0-9_.-]+\.(?:bin|jpg)|(?:img|layout2)/[a-z0-9_.-]+\.jpg)", re.I)
 
+# /en/ and /zh/ are the links other sites use to open one language. Each hands over to the home page
+# with #en or #zh, which is what the home page reads to set the language and remember it.
+LANGUAGES = {"en": ("en", "Rentian site in 3D"), "zh": ("zh-CN", "稔田厂区三维")}
+ENTRY = (
+    '<!doctype html><html lang="{tag}"><head><meta charset="utf-8"><title>{title}</title>'
+    '<meta name="robots" content="noindex">'
+    "<script>location.replace('../'+location.search+'#{lang}')</script></head>"
+    '<body><a href="../#{lang}">{title}</a></body></html>\n'
+)
+
+
+def language_entries():
+    return {
+        f"www/{lang}/index.html": ENTRY.format(lang=lang, tag=tag, title=title).encode()
+        for lang, (tag, title) in LANGUAGES.items()
+    }
+
 
 def site_files(site):
     """Only the files that already belong in the public web root."""
@@ -55,6 +72,9 @@ def site_files(site):
         raise ValueError("Missing model assets")
     if 'name="rentian-revision" content="20261221-05-review"' in text:
         check_floors(files, text)
+    if "rt-lang-pick" not in text:
+        raise RuntimeError("Expected the bilingual home page: /en/ and /zh/ rely on its #en and #zh links")
+    files.update(language_entries())
     return files
 
 
